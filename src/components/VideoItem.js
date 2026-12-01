@@ -17,6 +17,24 @@ import {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
+// Pause indicator: a frosted circle with a rounded play glyph that pops in.
+function PlayBadge() {
+  const scale = useRef(new Animated.Value(0.6)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.spring(scale, { toValue: 1, friction: 6, tension: 120, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: 140, useNativeDriver: true }),
+    ]).start();
+  }, [scale, opacity]);
+
+  return (
+    <Animated.View style={[styles.playBadge, { opacity, transform: [{ scale }] }]}>
+      <Ionicons name="play" size={40} color="#fff" style={styles.playBadgeGlyph} />
+    </Animated.View>
+  );
+}
+
 function formatTime(seconds) {
   const total = Math.max(0, Math.floor(seconds || 0));
   const h = Math.floor(total / 3600);
@@ -401,7 +419,7 @@ function ActiveVideoItem({
           )}
           {isPausedByUser && isActive && !isLongPressing && (
             <View style={styles.pauseOverlay}>
-              <Text style={styles.playIcon}>▶</Text>
+              <PlayBadge />
               <TouchableOpacity style={styles.fitToggle} onPress={toggleFit} activeOpacity={0.7}>
                 <Ionicons
                   name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
@@ -795,13 +813,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.1)',
   },
-  playIcon: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 70,
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 10,
+  playBadge: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(20,20,20,0.45)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
+  // The play triangle looks off-centre in a circle unless nudged right.
+  playBadgeGlyph: { marginLeft: 5 },
   fitToggle: {
     position: 'absolute',
     bottom: 120,
