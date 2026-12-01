@@ -66,6 +66,14 @@ function ActiveVideoItem({
   const [isSeeking, setIsSeeking] = useState(false);
   // Horizontal swipe-to-seek preview: { target, delta } while a swipe is in progress.
   const [swipeSeek, setSwipeSeek] = useState(null);
+  const videoViewRef = useRef(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  // Real pixel size: from the media metadata when we have it, otherwise filled
+  // in from the decoder once the video track is known.
+  const [videoSize, setVideoSize] = useState(
+    asset.width > 0 && asset.height > 0 ? { width: asset.width, height: asset.height } : null
+  );
+  const isLandscapeVideo = !!videoSize && videoSize.width > videoSize.height;
   const videoOpacity = useRef(new Animated.Value(0)).current;
   const progressInterval = useRef(null);
   const fastForwardInterval = useRef(null);
@@ -115,7 +123,18 @@ function ActiveVideoItem({
       }
     });
 
-    return () => subscription.remove();
+    // Dimensions fallback for assets that carry no width/height metadata.
+    const trackSub = p.addListener('videoTrackChange', ({ videoTrack }) => {
+      const size = videoTrack?.size;
+      if (size?.width > 0 && size?.height > 0) {
+        setVideoSize((prev) => prev ?? { width: size.width, height: size.height });
+      }
+    });
+
+    return () => {
+      subscription.remove();
+      trackSub.remove();
+    };
   });
 
   const [heartPos, setHeartPos] = useState({ x: 0, y: 0 });
@@ -370,11 +389,21 @@ function ActiveVideoItem({
     <View style={styles.videoContainer}>
       <Animated.View style={[styles.video, { opacity: videoOpacity }]}>
         <VideoView
+          ref={videoViewRef}
           style={styles.video}
           player={player}
           showsControls={false}
           nativeControls={false}
           contentFit={contentFit}
+          // Fullscreen rotates the screen to landscape; native controls (seek,
+          // exit) are always shown by the platform while in fullscreen.
+          fullscreenOptions={{ enable: true, orientation: 'landscape' }}
+          onFullscreenEnter={() => {
+            setIsFullscreen(true);
+            player.play();
+            setIsPausedByUser(false);
+          }}
+          onFullscreenExit={() => setIsFullscreen(false)}
         />
       </Animated.View>
 
@@ -420,7 +449,10 @@ function ActiveVideoItem({
           {isPausedByUser && isActive && !isLongPressing && (
             <View style={styles.pauseOverlay}>
               <PlayBadge />
-              <TouchableOpacity style={styles.fitToggle} onPress={toggleFit} activeOpacity={0.7}>
+              <TouchableOpacity
+                style={[styles.fitToggle, isLandscapeVideo && styles.fitToggleRaised]}
+                onPress={toggleFit}
+                activeOpacity={0.7}>
                 <Ionicons
                   name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
                   size={18}
@@ -431,6 +463,19 @@ function ActiveVideoItem({
           )}
         </Pressable>
       </View>
+
+      {isLandscapeVideo && isActive && !isLongPressing && !isFullscreen && (
+        <TouchableOpacity
+          style={styles.fullscreenButton}
+          activeOpacity={0.75}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            videoViewRef.current?.enterFullscreen();
+          }}>
+          <Ionicons name="expand" size={16} color="#fff" />
+          <Text style={styles.fullscreenText}>Fullscreen</Text>
+        </TouchableOpacity>
+      )}
 
       {swipeSeek && (
         <View style={styles.swipeSeekBadge} pointerEvents="none">
@@ -759,7 +804,7 @@ const styles = StyleSheet.create({
   captionBox: {
     position: 'absolute',
     left: 16,
-    right: 72,
+    right: 140,
     bottom: 156,
     zIndex: 120,
   },
@@ -827,7 +872,7 @@ const styles = StyleSheet.create({
   playBadgeGlyph: { marginLeft: 5 },
   fitToggle: {
     position: 'absolute',
-    bottom: 120,
+    bottom: 168,
     right: 20,
     backgroundColor: 'rgba(30, 30, 30, 0.7)',
     width: 32,
@@ -839,6 +884,23 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.15)',
     zIndex: 100,
   },
+  fitToggleRaised: { bottom: 214 },
+  fullscreenButton: {
+    position: 'absolute',
+    right: 16,
+    bottom: 166,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 22,
+    backgroundColor: 'rgba(30, 30, 30, 0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    zIndex: 280,
+  },
+  fullscreenText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   heartBurst: {
     position: 'absolute',
     width: 90,

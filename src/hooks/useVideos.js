@@ -215,6 +215,8 @@ export const useVideos = () => {
       id: asset.id,
       uri: asset.uri,
       filename: asset.filename || `Scanned Video ${index + 1}`,
+      width: asset.width,
+      height: asset.height,
     }));
   };
 
@@ -292,6 +294,8 @@ export const useVideos = () => {
         id: asset.id,
         uri: asset.uri,
         filename: asset.filename || `Scanned Video`,
+        width: asset.width,
+        height: asset.height,
       }));
 
       return {
