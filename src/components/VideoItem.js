@@ -54,7 +54,7 @@ function ActiveVideoItem({
   onLongPressStateChange,
   onMediaError,
 }) {
-  const isRemote = asset.source === 'discord';
+  const isRemote = asset.source === 'discord' || asset.source === 'pikpak';
   const [contentFit, setContentFit] = useState(defaultFit);
   const [isBuffering, setIsBuffering] = useState(isRemote);
   const [playError, setPlayError] = useState(null);
@@ -625,10 +625,12 @@ function DiscordCaption({ asset }) {
   return (
     <View style={styles.captionBox} pointerEvents="none">
       <Text style={styles.captionAuthor} numberOfLines={1}>
-        @{asset.author}
-        <Text style={styles.captionChannel}>{`  ·  #${asset.channelName}`}</Text>
+        {asset.source === 'pikpak' ? asset.filename : `@${asset.author}`}
+        <Text style={styles.captionChannel}>
+          {asset.source === 'pikpak' ? `  ·  ${asset.channelName}` : `  ·  #${asset.channelName}`}
+        </Text>
       </Text>
-      {!!asset.caption && (
+      {!!asset.caption && asset.source !== 'pikpak' && (
         <Text style={styles.captionText} numberOfLines={3}>
           {asset.caption}
         </Text>
@@ -639,7 +641,8 @@ function DiscordCaption({ asset }) {
 
 function VideoThumbnail({ asset, contentFit, opacity = 1, pointerEvents = 'auto' }) {
   // Never hand a remote video file to <Image>: it would download the whole clip.
-  const thumbUri = asset.source === 'discord' ? asset.posterUri : asset.uri;
+  const thumbUri =
+    asset.source === 'discord' || asset.source === 'pikpak' ? asset.posterUri : asset.uri;
   if (!thumbUri) {
     return (
       <Animated.View
@@ -684,7 +687,7 @@ export default function VideoItem({
 }) {
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const isImage = asset.kind === 'image';
-  const showCaption = asset.source === 'discord' && !hideOverlay;
+  const showCaption = (asset.source === 'discord' || asset.source === 'pikpak') && !hideOverlay;
   const posterOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {

@@ -20,8 +20,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AlbumChips from '../components/AlbumChips';
 import ChannelChips from '../components/ChannelChips';
 import DiscordSettings from '../components/DiscordSettings';
+import PikpakSettings from '../components/PikpakSettings';
 import VideoFeed from '../components/VideoFeed';
 import { useDiscordFeed } from '../hooks/useDiscordFeed';
+import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
 import { ensureMediaPermission, getNativePermission } from '../utils/mediaPermissions';
 
@@ -48,12 +50,67 @@ export default function HomeScreen() {
   const discord = useDiscordFeed(isDiscord);
   const [isDiscordSettingsVisible, setIsDiscordSettingsVisible] = useState(false);
 
+  const isPikpak = appMode === 'pikpak';
+  const pikpak = usePikpakFeed(isPikpak);
+  const [isPikpakSettingsVisible, setIsPikpakSettingsVisible] = useState(false);
+  // Whichever remote source (Discord / PikPak) currently feeds the player.
+  const isRemote = isDiscord || isPikpak;
+  const remote = isPikpak ? pikpak : discord;
+  const remoteMeta = isPikpak
+    ? {
+        color: '#ff8a3d',
+        soft: 'rgba(255,138,61,0.6)',
+        icon: 'cloud',
+        loading: 'MEMUAT VIDEO PIKPAK...',
+        setupTitle: 'Sambungkan PikPak',
+        setupText: 'Masuk dengan akunmu lalu pilih folder yang mau diputar.',
+        errorTitle: 'Gagal Memuat PikPak',
+        emptyText: 'Tidak ada video di folder ini (atau semuanya sudah disembunyikan).',
+        settings: 'Pengaturan PikPak',
+        openSettings: () => setIsPikpakSettingsVisible(true),
+      }
+    : {
+        color: '#5865F2',
+        soft: 'rgba(88,101,242,0.6)',
+        icon: 'logo-discord',
+        loading: 'MEMUAT CHANNEL DISCORD...',
+        setupTitle: 'Sambungkan Discord',
+        setupText: 'Isi token bot dan channel yang mau diputar.',
+        errorTitle: 'Gagal Memuat Channel',
+        emptyText:
+          'Tidak ada video atau gambar di channel ini (atau semuanya sudah disembunyikan).',
+        settings: 'Pengaturan Discord',
+        openSettings: () => setIsDiscordSettingsVisible(true),
+      };
+
   // Surface "load more" failures without kicking the user out of the feed.
   useEffect(() => {
-    if (isDiscord && discord.error && discord.items.length > 0) {
-      ToastAndroid.show(discord.error, ToastAndroid.LONG);
+    if (isRemote && remote.error && remote.items.length > 0) {
+      ToastAndroid.show(remote.error, ToastAndroid.LONG);
     }
-  }, [isDiscord, discord.error, discord.items.length]);
+  }, [isRemote, remote.error, remote.items.length]);
+
+  const openPikpakSettings = () => {
+    setIsSettingsVisible(false);
+    setIsPikpakSettingsVisible(true);
+  };
+
+  const handleSavedPikpak = async () => {
+    if (!isPikpak) await enableMode('pikpak');
+    else pikpak.refresh();
+    setIsPikpakSettingsVisible(false);
+  };
+
+  function renderPikpakSettings() {
+    return (
+      <PikpakSettings
+        visible={isPikpakSettingsVisible}
+        onClose={() => setIsPikpakSettingsVisible(false)}
+        feed={pikpak}
+        onSaved={handleSavedPikpak}
+      />
+    );
+  }
 
   const openDiscordSettings = () => {
     setIsSettingsVisible(false);
@@ -244,52 +301,51 @@ export default function HomeScreen() {
     );
   }
 
-  if (isDiscord && discord.items.length === 0) {
-    if (discord.loading) {
+  if (isRemote && remote.items.length === 0) {
+    if (remote.loading) {
       return (
         <View style={[styles.centered, { backgroundColor: '#000' }]}>
-          <ActivityIndicator size="large" color="#5865F2" />
+          <ActivityIndicator size="large" color={remoteMeta.color} />
           <Text
             style={[
               styles.text,
               { fontSize: 13, letterSpacing: 3, opacity: 0.7, fontWeight: '600', marginTop: 24 },
             ]}>
-            MEMUAT CHANNEL DISCORD...
+            {remoteMeta.loading}
           </Text>
           {renderDiscordSettings()}
+          {renderPikpakSettings()}
         </View>
       );
     }
     return (
       <View style={styles.centered}>
         <View style={styles.emptyStateIcon}>
-          <Ionicons name="logo-discord" size={64} color="rgba(88,101,242,0.6)" />
+          <Ionicons name={remoteMeta.icon} size={64} color={remoteMeta.soft} />
         </View>
         <Text style={styles.text}>
-          {!discord.isConfigured
-            ? 'Sambungkan Discord'
-            : discord.error
-              ? 'Gagal Memuat Channel'
+          {!remote.isConfigured
+            ? remoteMeta.setupTitle
+            : remote.error
+              ? remoteMeta.errorTitle
               : 'Belum Ada Media'}
         </Text>
         <Text style={styles.subtext}>
-          {!discord.isConfigured
-            ? 'Isi token bot dan channel yang mau diputar.'
-            : discord.error ||
-              discord.notice ||
-              'Tidak ada video atau gambar di channel ini (atau semuanya sudah disembunyikan).'}
+          {!remote.isConfigured
+            ? remoteMeta.setupText
+            : remote.error || remote.notice || remoteMeta.emptyText}
         </Text>
-        {!!discord.error && !!discord.notice && (
-          <Text style={[styles.subtext, { marginTop: -16 }]}>{discord.notice}</Text>
+        {!!remote.error && !!remote.notice && (
+          <Text style={[styles.subtext, { marginTop: -16 }]}>{remote.notice}</Text>
         )}
         <TouchableOpacity
-          style={[styles.buttonMain, { backgroundColor: '#5865F2' }]}
-          onPress={() => setIsDiscordSettingsVisible(true)}>
+          style={[styles.buttonMain, { backgroundColor: remoteMeta.color }]}
+          onPress={remoteMeta.openSettings}>
           <Ionicons name="settings-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
-          <Text style={[styles.buttonMainText, { color: '#fff' }]}>Pengaturan Discord</Text>
+          <Text style={[styles.buttonMainText, { color: '#fff' }]}>{remoteMeta.settings}</Text>
         </TouchableOpacity>
-        {discord.isConfigured && (
-          <TouchableOpacity style={styles.buttonOutline} onPress={discord.refresh}>
+        {remote.isConfigured && (
+          <TouchableOpacity style={styles.buttonOutline} onPress={remote.refresh}>
             <Ionicons name="refresh" size={20} color="#fff" style={{ marginRight: 8 }} />
             <Text style={styles.buttonOutlineText}>Muat Ulang</Text>
           </TouchableOpacity>
@@ -299,6 +355,7 @@ export default function HomeScreen() {
           <Text style={styles.buttonOutlineText}>Kembali ke Galeri HP</Text>
         </TouchableOpacity>
         {renderDiscordSettings()}
+        {renderPikpakSettings()}
       </View>
     );
   }
@@ -316,7 +373,7 @@ export default function HomeScreen() {
   }
 
   // Raw routing page safely awaiting routing protocol instructions natively
-  if (!isDiscord && (appMode === null || videos.length === 0)) {
+  if (!isRemote && (appMode === null || videos.length === 0)) {
     return (
       <View style={styles.centered}>
         <View style={styles.emptyStateIcon}>
@@ -407,9 +464,17 @@ export default function HomeScreen() {
           <Text style={styles.buttonOutlineText}>Putar dari Channel Discord</Text>
         </TouchableOpacity>
 
+        <TouchableOpacity
+          style={[styles.buttonOutline, { borderColor: 'rgba(255,138,61,0.6)' }]}
+          onPress={() => setIsPikpakSettingsVisible(true)}>
+          <Ionicons name="cloud" size={20} color="#ff8a3d" style={{ marginRight: 8 }} />
+          <Text style={styles.buttonOutlineText}>Putar dari PikPak</Text>
+        </TouchableOpacity>
+
         {/* Picker Modal positioned for early access */}
         {renderPickerModal()}
         {renderDiscordSettings()}
+        {renderPikpakSettings()}
       </View>
     );
   }
@@ -492,15 +557,15 @@ export default function HomeScreen() {
     <View style={styles.container}>
       {/* Passing global settings layout efficiently beneath to structure raw render configs */}
       <VideoFeed
-        key={isDiscord ? `discord-${discord.feedVersion}` : 'local'}
-        videos={isDiscord ? discord.items : filteredVideos}
+        key={isRemote ? `${appMode}-${remote.feedVersion}` : 'local'}
+        videos={isRemote ? remote.items : filteredVideos}
         defaultFit={defaultFit}
-        initialVideoId={isDiscord && discord.feedVersion > 1 ? null : initialVideoId}
+        initialVideoId={isRemote && remote.feedVersion > 1 ? null : initialVideoId}
         playbackSpeed={playbackSpeed}
-        onVideoDeleted={isDiscord ? discord.hideItem : deleteVideo}
+        onVideoDeleted={isRemote ? remote.hideItem : deleteVideo}
         onLongPressStateChange={setIsLongPressing}
-        onEndReached={isDiscord ? discord.loadMore : undefined}
-        onMediaError={isDiscord ? discord.onMediaError : undefined}
+        onEndReached={isRemote ? remote.loadMore : undefined}
+        onMediaError={isRemote ? remote.onMediaError : undefined}
       />
 
       {!isLongPressing && (
@@ -516,7 +581,7 @@ export default function HomeScreen() {
                 activeChannelId={discord.config.activeChannelId}
                 onSelect={discord.selectChannel}
               />
-            ) : (
+            ) : isPikpak ? null : (
               <AlbumChips selectedAlbumId={selectedAlbumId} onSelect={handleAlbumSelect} />
             )}
           </View>
@@ -527,12 +592,12 @@ export default function HomeScreen() {
                 <Ionicons name="add" size={24} color="#fff" />
               </TouchableOpacity>
             )}
-            {isDiscord && (
+            {isRemote && (
               <TouchableOpacity
                 style={styles.addMoreButton}
-                onPress={discord.refresh}
-                disabled={discord.loading}>
-                {discord.loading || discord.loadingMore ? (
+                onPress={remote.refresh}
+                disabled={remote.loading}>
+                {remote.loading || remote.loadingMore ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
                   <Ionicons name="refresh" size={20} color="#fff" />
@@ -542,7 +607,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={[
                 styles.addMoreButton,
-                { marginTop: appMode === 'manual' || isDiscord ? 15 : 0 },
+                { marginTop: appMode === 'manual' || isRemote ? 15 : 0 },
               ]}
               onPress={() => setIsSettingsVisible(true)}>
               <Ionicons name="settings-outline" size={20} color="rgba(255,255,255,0.7)" />
@@ -554,6 +619,7 @@ export default function HomeScreen() {
       {/* Picker Modal Integration */}
       {renderPickerModal()}
       {renderDiscordSettings()}
+      {renderPikpakSettings()}
 
       {/* Settings — Full Screen */}
       <Modal visible={isSettingsVisible} transparent={false} animationType="slide">
@@ -745,6 +811,31 @@ export default function HomeScreen() {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  style={[styles.actionRow, isPikpak && styles.actionRowActive, { marginTop: 10 }]}
+                  onPress={openPikpakSettings}>
+                  <View style={styles.actionRowLeft}>
+                    <View
+                      style={[
+                        styles.iconCircle,
+                        { backgroundColor: isPikpak ? '#ff8a3d' : '#262626' },
+                      ]}>
+                      <Ionicons name="cloud" size={16} color={isPikpak ? '#fff' : '#aaa'} />
+                    </View>
+                    <View>
+                      <Text style={[styles.actionTitle, isPikpak && { color: '#000' }]}>
+                        PikPak
+                      </Text>
+                      <Text style={[styles.actionSub, isPikpak && { color: '#444' }]}>
+                        {pikpak.loggedIn
+                          ? `${pikpak.username || 'Sudah masuk'} · ${pikpak.config.folderName}`
+                          : 'Putar video dari akun PikPak'}
+                      </Text>
+                    </View>
+                  </View>
+                  {isPikpak && <Ionicons name="checkmark-circle" size={24} color="#000" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   style={[
                     styles.actionRow,
                     {
@@ -755,7 +846,7 @@ export default function HomeScreen() {
                   ]}
                   onPress={() => {
                     setIsSettingsVisible(false);
-                    if (isDiscord) discord.refresh();
+                    if (isRemote) remote.refresh();
                     else autoScanGallery(); // Forces a re-bind of all native URIs
                   }}>
                   <View style={styles.actionRowLeft}>

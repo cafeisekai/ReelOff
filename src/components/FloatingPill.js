@@ -22,6 +22,8 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
   const [modalVisible, setModalVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const isDiscord = activeAsset?.source === 'discord';
+  const isPikpak = activeAsset?.source === 'pikpak';
+  const isRemote = isDiscord || isPikpak;
 
   const isFavorited = activeAsset ? favorites.has(activeAsset.id) : false;
 
@@ -35,9 +37,13 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (!activeAsset || !activeAsset.uri) return;
 
-    if (isDiscord) {
-      // Share the message link instead of a signed CDN URL that expires in ~24h.
-      Share.share({ message: activeAsset.messageUrl || activeAsset.uri }).catch(() => {});
+    if (isRemote) {
+      // Discord: share the message link instead of a signed CDN URL that expires in ~24h.
+      // PikPak: only a temporary signed link exists, so share that with the name.
+      const message = isDiscord
+        ? activeAsset.messageUrl || activeAsset.uri
+        : `${activeAsset.filename}\n${activeAsset.uri}`;
+      Share.share({ message }).catch(() => {});
       return;
     }
 
@@ -89,7 +95,7 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!activeAsset) return;
 
-    if (isDiscord) {
+    if (isRemote) {
       // Remote media can't be deleted from here — just hide it from this feed.
       setModalVisible(false);
       onDeleteVideo?.(activeAsset.id);
@@ -157,7 +163,7 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
         <Pressable style={styles.modalOverlay} onPress={() => setModalVisible(false)}>
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{isDiscord ? 'Detail Media' : 'Video Details'}</Text>
+              <Text style={styles.modalTitle}>{isRemote ? 'Detail Media' : 'Video Details'}</Text>
               <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeButton}>
                 <Ionicons name="close" size={24} color="#aaa" />
               </TouchableOpacity>
@@ -171,7 +177,20 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
             </View>
 
             {/* Metadata rows */}
-            {isDiscord ? (
+            {isPikpak ? (
+              <View style={styles.metadataRow}>
+                <Ionicons name="cloud" size={20} color="#ff8a3d" style={styles.metaIcon} />
+                <View style={styles.metaTextContainer}>
+                  <Text style={styles.metaLabel}>Dari PikPak</Text>
+                  <Text style={styles.metaValue} numberOfLines={2}>
+                    {activeAsset.filename}
+                  </Text>
+                  <Text style={[styles.metaValue, { color: '#888', fontSize: 13 }]}>
+                    Folder: {activeAsset.channelName}
+                  </Text>
+                </View>
+              </View>
+            ) : isDiscord ? (
               <View style={styles.metadataRow}>
                 <Ionicons name="logo-discord" size={20} color="#5865F2" style={styles.metaIcon} />
                 <View style={styles.metaTextContainer}>
@@ -205,7 +224,7 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
 
             {/* Action buttons */}
             <View style={styles.actionsSection}>
-              {isDiscord && (
+              {isRemote && (
                 <>
                   <TouchableOpacity
                     style={[styles.actionButton, styles.actionButtonNeutral]}
@@ -221,17 +240,19 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
                       {isSaving ? 'Mengunduh...' : 'Simpan ke Galeri'}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionButton, styles.actionButtonNeutral]}
-                    onPress={() =>
-                      activeAsset.messageUrl && Linking.openURL(activeAsset.messageUrl)
-                    }
-                    activeOpacity={0.7}>
-                    <Ionicons name="open-outline" size={20} color="#fff" />
-                    <Text style={[styles.actionButtonText, { color: '#fff' }]}>
-                      Buka di Discord
-                    </Text>
-                  </TouchableOpacity>
+                  {isDiscord && (
+                    <TouchableOpacity
+                      style={[styles.actionButton, styles.actionButtonNeutral]}
+                      onPress={() =>
+                        activeAsset.messageUrl && Linking.openURL(activeAsset.messageUrl)
+                      }
+                      activeOpacity={0.7}>
+                      <Ionicons name="open-outline" size={20} color="#fff" />
+                      <Text style={[styles.actionButtonText, { color: '#fff' }]}>
+                        Buka di Discord
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </>
               )}
               <TouchableOpacity
@@ -239,12 +260,12 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
                 onPress={handleDelete}
                 activeOpacity={0.7}>
                 <Ionicons
-                  name={isDiscord ? 'eye-off-outline' : 'trash-outline'}
+                  name={isRemote ? 'eye-off-outline' : 'trash-outline'}
                   size={20}
                   color="#ff3b30"
                 />
                 <Text style={styles.actionButtonText}>
-                  {isDiscord ? 'Sembunyikan dari Feed' : 'Delete Video'}
+                  {isRemote ? 'Sembunyikan dari Feed' : 'Delete Video'}
                 </Text>
               </TouchableOpacity>
             </View>
