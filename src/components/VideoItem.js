@@ -46,6 +46,8 @@ function ActiveVideoItem({
   const [isFastForwarding, setIsFastForwarding] = useState(false);
   const [isLongPressing, setIsLongPressing] = useState(false);
   const [isSeeking, setIsSeeking] = useState(false);
+  // Horizontal swipe-to-seek preview: { target, delta } while a swipe is in progress.
+  const [swipeSeek, setSwipeSeek] = useState(null);
   const videoOpacity = useRef(new Animated.Value(0)).current;
   const progressInterval = useRef(null);
   const fastForwardInterval = useRef(null);
@@ -210,6 +212,52 @@ function ActiveVideoItem({
     [player]
   );
 
+  // ============================================================
+  // GESTURE: horizontal swipe on the video = seek backward/forward.
+  // Only claims the touch when the movement is clearly horizontal, so the
+  // vertical feed scroll, taps, double-tap like and long-press keep working.
+  // The seek is applied on release; while swiping a preview is shown.
+  // ============================================================
+  const swipeStart = useRef(0);
+  const swipeTarget = useRef(0);
+
+  const targetFor = (dx) => {
+    const total = latest.current.duration;
+    // A full-width swipe moves up to 90s (or the whole clip if it is shorter).
+    const span = Math.max(Math.min(total, 90), 5);
+    const raw = swipeStart.current + (dx / SCREEN_WIDTH) * span;
+    return Math.max(0, Math.min(raw, Math.max(0, total - 0.1)));
+  };
+
+  const swipeResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        latest.current.duration > 0 && Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        swipeStart.current = player.currentTime || 0;
+        swipeTarget.current = swipeStart.current;
+        // Cancel a pending long-press / fast-forward started by the same touch.
+        if (longPressTimer.current) {
+          clearTimeout(longPressTimer.current);
+          longPressTimer.current = null;
+        }
+        Haptics.selectionAsync();
+      },
+      onPanResponderMove: (_, g) => {
+        const target = targetFor(g.dx);
+        swipeTarget.current = target;
+        setSwipeSeek({ target, delta: target - swipeStart.current });
+      },
+      onPanResponderRelease: () => {
+        player.currentTime = swipeTarget.current;
+        setCurrentTime(swipeTarget.current);
+        setSwipeSeek(null);
+      },
+      onPanResponderTerminate: () => setSwipeSeek(null),
+    })
+  ).current;
+
   const progressPanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -339,30 +387,44 @@ function ActiveVideoItem({
         </View>
       </View>
 
-      {/* Full-screen tap handler — single = pause, double = like, long press = hide UI */}
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        onPress={handleTap}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}>
-        {isFastForwarding && (
-          <View style={styles.fastForwardIndicator} pointerEvents="none">
-            <Text style={styles.fastForwardText}>{playbackSpeed}x &gt;&gt;</Text>
-          </View>
-        )}
-        {isPausedByUser && isActive && !isLongPressing && (
-          <View style={styles.pauseOverlay}>
-            <Text style={styles.playIcon}>▶</Text>
-            <TouchableOpacity style={styles.fitToggle} onPress={toggleFit} activeOpacity={0.7}>
-              <Ionicons
-                name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
-                size={18}
-                color="#fff"
-              />
-            </TouchableOpacity>
-          </View>
-        )}
-      </Pressable>
+      {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like, long press = hide UI */}
+      <View style={StyleSheet.absoluteFill} {...swipeResponder.panHandlers}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={handleTap}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}>
+          {isFastForwarding && (
+            <View style={styles.fastForwardIndicator} pointerEvents="none">
+              <Text style={styles.fastForwardText}>{playbackSpeed}x &gt;&gt;</Text>
+            </View>
+          )}
+          {isPausedByUser && isActive && !isLongPressing && (
+            <View style={styles.pauseOverlay}>
+              <Text style={styles.playIcon}>▶</Text>
+              <TouchableOpacity style={styles.fitToggle} onPress={toggleFit} activeOpacity={0.7}>
+                <Ionicons
+                  name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
+                  size={18}
+                  color="#fff"
+                />
+              </TouchableOpacity>
+            </View>
+          )}
+        </Pressable>
+      </View>
+
+      {swipeSeek && (
+        <View style={styles.swipeSeekBadge} pointerEvents="none">
+          <Text style={styles.swipeSeekDelta}>
+            {swipeSeek.delta >= 0 ? '+' : '−'}
+            {Math.abs(Math.round(swipeSeek.delta))}s
+          </Text>
+          <Text style={styles.swipeSeekTime}>
+            {formatTime(swipeSeek.target)} / {formatTime(duration)}
+          </Text>
+        </View>
+      )}
 
       {isRemote && isBuffering && !playError && (
         <View style={styles.centerOverlay} pointerEvents="none">
@@ -837,6 +899,25 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 2,
     elevation: 3,
+  },
+  swipeSeekBadge: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: '42%',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 18,
+    zIndex: 260,
+  },
+  swipeSeekDelta: { color: '#fff', fontSize: 28, fontWeight: '800' },
+  swipeSeekTime: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   fastForwardIndicator: {
     position: 'absolute',
