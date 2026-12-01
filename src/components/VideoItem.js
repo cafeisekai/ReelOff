@@ -17,6 +17,14 @@ import {
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
+function formatTime(seconds) {
+  const total = Math.max(0, Math.floor(seconds || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
 function ActiveVideoItem({
   asset,
   isActive,
@@ -44,6 +52,7 @@ function ActiveVideoItem({
   const longPressTimer = useRef(null);
   const isLongPressActive = useRef(false);
   const wasPlayingBeforeLongPress = useRef(false);
+  const resumeAfterSeek = useRef(false);
 
   const player = useVideoPlayer(asset.uri, (p) => {
     p.loop = true;
@@ -181,28 +190,35 @@ function ActiveVideoItem({
   // ============================================================
   const progressBarRef = useRef(null);
 
+  // PanResponders are created once, so they must read the latest values through
+  // a ref instead of closing over the first render's (stale) state.
+  const latest = useRef({ duration: 0 });
+  latest.current.duration = duration;
+
   const seekToPosition = useCallback(
     (pageX) => {
-      if (duration <= 0) return;
+      const total = latest.current.duration;
+      if (total <= 0) return;
       progressBarRef.current?.measure((x, y, w, h, px) => {
+        if (!w) return;
         const relativeX = Math.max(0, Math.min(pageX - px, w));
-        const seekTime = (relativeX / w) * duration;
+        const seekTime = (relativeX / w) * total;
         player.currentTime = seekTime;
         setCurrentTime(seekTime);
       });
     },
-    [duration, player]
+    [player]
   );
 
   const progressPanResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         setIsSeeking(true);
-        if (player.playing) {
-          player.pause();
-        }
+        resumeAfterSeek.current = player.playing;
+        if (player.playing) player.pause();
         seekToPosition(e.nativeEvent.pageX);
       },
       onPanResponderMove: (e) => {
@@ -211,15 +227,11 @@ function ActiveVideoItem({
       onPanResponderRelease: (e) => {
         seekToPosition(e.nativeEvent.pageX);
         setIsSeeking(false);
-        if (!isPausedByUser) {
-          player.play();
-        }
+        if (resumeAfterSeek.current) player.play();
       },
       onPanResponderTerminate: () => {
         setIsSeeking(false);
-        if (!isPausedByUser) {
-          player.play();
-        }
+        if (resumeAfterSeek.current) player.play();
       },
     })
   ).current;
@@ -282,7 +294,11 @@ function ActiveVideoItem({
     setContentFit((prev) => (prev === 'cover' ? 'contain' : 'cover'));
   };
 
-  const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  // While playing the bar is a thin, non-interactive line at the very bottom.
+  // When paused (or while scrubbing) it moves up above the action pill, grows
+  // and shows timestamps, so it is easy to grab and not under the nav gesture bar.
+  const seekExpanded = (isPausedByUser || isSeeking) && !isLongPressing;
 
   return (
     <View style={styles.videoContainer}>
@@ -296,16 +312,29 @@ function ActiveVideoItem({
         />
       </Animated.View>
 
-      {/* Seekable progress bar — always visible, interactive hit area */}
+      {/* Seek bar: thin line while playing, large scrubber while paused */}
+      {seekExpanded && (
+        <View style={styles.seekTimes} pointerEvents="none">
+          <Text style={styles.seekTimeText}>{formatTime(currentTime)}</Text>
+          <Text style={[styles.seekTimeText, styles.seekTimeTotal]}>{formatTime(duration)}</Text>
+        </View>
+      )}
       <View
         ref={progressBarRef}
-        style={styles.progressHitArea}
+        collapsable={false}
+        pointerEvents={seekExpanded ? 'auto' : 'none'}
+        style={seekExpanded ? styles.seekHitAreaExpanded : styles.progressHitArea}
         {...progressPanResponder.panHandlers}>
-        <View style={styles.progressContainer}>
+        <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
           <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
-          {/* Seek thumb — visible when seeking or paused */}
-          {(isSeeking || isPausedByUser) && (
-            <View style={[styles.seekThumb, { left: `${progressPercent}%`, marginLeft: -6 }]} />
+          {seekExpanded && (
+            <View
+              style={[
+                styles.seekThumb,
+                isSeeking && styles.seekThumbActive,
+                { left: `${progressPercent}%` },
+              ]}
+            />
           )}
         </View>
       </View>
@@ -651,7 +680,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 72,
-    bottom: 112,
+    bottom: 156,
     zIndex: 120,
   },
   captionAuthor: {
@@ -740,7 +769,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 20, // Large hit area for easy tapping/dragging
+    height: 3,
     justifyContent: 'flex-end',
     zIndex: 300,
   },
@@ -749,16 +778,59 @@ const styles = StyleSheet.create({
     height: 3,
     backgroundColor: 'rgba(255,255,255,0.15)',
   },
+  seekHitAreaExpanded: {
+    position: 'absolute',
+    bottom: 112, // sits right above the floating action pill
+    left: 16,
+    right: 16,
+    height: 40, // generous touch target
+    justifyContent: 'center',
+    zIndex: 300,
+  },
+  seekTrackExpanded: {
+    width: '100%',
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+    justifyContent: 'center',
+  },
+  seekTimes: {
+    position: 'absolute',
+    bottom: 150,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    zIndex: 300,
+  },
+  seekTimeText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(0,0,0,0.8)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  seekTimeTotal: { color: 'rgba(255,255,255,0.7)' },
   progressBar: {
     height: '100%',
     backgroundColor: '#fff',
   },
+  seekThumbActive: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    top: -7.5,
+    marginLeft: -10,
+  },
   seekThumb: {
     position: 'absolute',
-    top: -4,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    top: -4.5,
+    marginLeft: -7,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     backgroundColor: '#fff',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
