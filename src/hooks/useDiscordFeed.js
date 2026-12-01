@@ -1,0 +1,235 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { fetchChannelMedia, normalizeToken, shuffleInPlace } from '../utils/discord';
+
+const CONFIG_KEY = '@offreel_discord_config';
+const HIDDEN_KEY = '@offreel_discord_hidden';
+const TOKEN_KEY = 'offreel_discord_bot_token';
+
+// Discord CDN links are signed and expire after roughly 24h. Refetching the
+// feed after a few hours keeps every link fresh.
+const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
+const MAX_HIDDEN = 3000;
+const BATCH_TARGET = 15;
+
+export const INTENT_NOTICE =
+  'Pesan di channel ini terbaca kosong. Biasanya karena "Message Content Intent" belum diaktifkan di Discord Developer Portal → Bot.';
+
+const DEFAULT_CONFIG = { channels: [], activeChannelId: null, shuffle: true };
+
+export function useDiscordFeed(enabled) {
+  const [config, setConfig] = useState(DEFAULT_CONFIG);
+  const [token, setToken] = useState('');
+  const [ready, setReady] = useState(false);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [fetchedOnce, setFetchedOnce] = useState(false);
+  const [feedVersion, setFeedVersion] = useState(0);
+
+  const hidden = useRef(new Set());
+  const cursors = useRef({});
+  const lastFetch = useRef(0);
+  const busy = useRef(false);
+  const generation = useRef(0);
+
+  // ---- Boot: restore config, token and hidden list -------------------------
+  useEffect(() => {
+    (async () => {
+      try {
+        const [rawConfig, rawHidden, savedToken] = await Promise.all([
+          AsyncStorage.getItem(CONFIG_KEY),
+          AsyncStorage.getItem(HIDDEN_KEY),
+          SecureStore.getItemAsync(TOKEN_KEY).catch(() => null),
+        ]);
+        if (rawConfig) setConfig({ ...DEFAULT_CONFIG, ...JSON.parse(rawConfig) });
+        if (rawHidden) hidden.current = new Set(JSON.parse(rawHidden));
+        if (savedToken) setToken(savedToken);
+      } catch (e) {
+        console.warn('Discord config restore failed:', e);
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, []);
+
+  const targets = useMemo(() => {
+    if (!config.channels.length) return [];
+    const active = config.channels.find((c) => c.id === config.activeChannelId);
+    return active ? [active] : config.channels;
+  }, [config.channels, config.activeChannelId]);
+
+  // ---- Fetching -------------------------------------------------------------
+  const load = useCallback(
+    async ({ reset = false } = {}) => {
+      if (!token || targets.length === 0) return;
+      if (busy.current && !reset) return;
+
+      const gen = reset ? ++generation.current : generation.current;
+      busy.current = true;
+      if (reset) {
+        cursors.current = {};
+        setLoading(true);
+        setError(null);
+        setNotice(null);
+      } else {
+        setLoadingMore(true);
+      }
+
+      try {
+        let batch = [];
+        let suspectIntent = false;
+
+        // Text-heavy channels can have hundreds of messages without media; keep
+        // paging (bounded) until something playable shows up.
+        for (let round = 0; round < 3 && batch.length === 0; round++) {
+          const open = targets.filter((ch) => cursors.current[ch.id]?.hasMore !== false);
+          if (!open.length) break;
+          const perChannel = Math.max(6, Math.ceil(BATCH_TARGET / open.length));
+
+          const results = await Promise.all(
+            open.map((ch) =>
+              fetchChannelMedia(token, ch, {
+                before: cursors.current[ch.id]?.cursor,
+                minItems: perChannel,
+              })
+            )
+          );
+          if (gen !== generation.current) return;
+
+          results.forEach((r, i) => {
+            cursors.current[open[i].id] = { cursor: r.cursor, hasMore: r.hasMore };
+            suspectIntent = suspectIntent || r.suspectIntent;
+            batch.push(...r.items);
+          });
+          batch = batch.filter((it) => !hidden.current.has(it.id));
+        }
+
+        if (config.shuffle) shuffleInPlace(batch);
+        else batch.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+
+        setItems((prev) => {
+          if (reset) return batch;
+          const known = new Set(prev.map((p) => p.id));
+          return [...prev, ...batch.filter((b) => !known.has(b.id))];
+        });
+        setHasMore(targets.some((ch) => cursors.current[ch.id]?.hasMore !== false));
+        if (suspectIntent) setNotice(INTENT_NOTICE);
+        if (reset) {
+          lastFetch.current = Date.now();
+          setFeedVersion((v) => v + 1);
+        }
+      } catch (e) {
+        if (gen === generation.current) setError(e.message || String(e));
+      } finally {
+        if (gen === generation.current) {
+          busy.current = false;
+          setLoading(false);
+          setLoadingMore(false);
+          if (reset) setFetchedOnce(true);
+        }
+      }
+    },
+    [token, targets, config.shuffle]
+  );
+
+  // Reload whenever the source changes (channel, token, shuffle).
+  useEffect(() => {
+    if (enabled && ready) load({ reset: true });
+  }, [enabled, ready, load]);
+
+  // Refresh signed links when returning to the app after a long break.
+  useEffect(() => {
+    if (!enabled) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - lastFetch.current > STALE_AFTER_MS) {
+        load({ reset: true });
+      }
+    });
+    return () => sub.remove();
+  }, [enabled, load]);
+
+  const loadMore = useCallback(() => {
+    if (hasMore && !loading) load();
+  }, [hasMore, loading, load]);
+
+  const refresh = useCallback(() => load({ reset: true }), [load]);
+
+  /** Called by the player when a link fails; refreshes if links may have expired. */
+  const onMediaError = useCallback(() => {
+    if (Date.now() - lastFetch.current > 60 * 60 * 1000) load({ reset: true });
+  }, [load]);
+
+  // ---- Settings -------------------------------------------------------------
+  const persistConfig = async (next) => {
+    setConfig(next);
+    await AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(next));
+  };
+
+  const saveSettings = async ({ token: nextToken, channels, shuffle }) => {
+    const clean = normalizeToken(nextToken);
+    if (clean !== token) {
+      if (clean) await SecureStore.setItemAsync(TOKEN_KEY, clean);
+      else await SecureStore.deleteItemAsync(TOKEN_KEY);
+      setToken(clean);
+    }
+    const stillThere = channels.some((c) => c.id === config.activeChannelId);
+    await persistConfig({
+      ...config,
+      channels,
+      shuffle,
+      activeChannelId: stillThere ? config.activeChannelId : null,
+    });
+  };
+
+  const selectChannel = async (channelId) => {
+    if (channelId === config.activeChannelId) return;
+    setItems([]);
+    setLoading(true);
+    await persistConfig({ ...config, activeChannelId: channelId });
+  };
+
+  const hideItem = async (id) => {
+    hidden.current.add(id);
+    setItems((prev) => prev.filter((it) => it.id !== id));
+    const list = [...hidden.current].slice(-MAX_HIDDEN);
+    hidden.current = new Set(list);
+    await AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify(list)).catch(() => {});
+  };
+
+  const clearHidden = async () => {
+    hidden.current = new Set();
+    await AsyncStorage.removeItem(HIDDEN_KEY);
+    load({ reset: true });
+  };
+
+  return {
+    ready,
+    token,
+    config,
+    items,
+    loading:
+      loading ||
+      (enabled && (!ready || (!fetchedOnce && Boolean(token) && config.channels.length > 0))),
+    loadingMore,
+    hasMore,
+    feedVersion,
+    error,
+    notice,
+    isConfigured: Boolean(token) && config.channels.length > 0,
+    hiddenCount: hidden.current.size,
+    loadMore,
+    refresh,
+    onMediaError,
+    saveSettings,
+    selectChannel,
+    hideItem,
+    clearHidden,
+  };
+}
