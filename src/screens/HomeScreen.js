@@ -382,7 +382,7 @@ export default function HomeScreen() {
 
         <Text style={styles.text}>Your Vault is Empty</Text>
         <Text style={styles.subtext}>
-          Choose how you want to natively sync your local gallery to OffReel.
+          Choose how you want to natively sync your local gallery to ReelOFF.
         </Text>
 
         {/* Visual step-by-step guide */}
@@ -571,7 +571,7 @@ export default function HomeScreen() {
       {!isLongPressing && (
         <>
           <SafeAreaView style={styles.header} edges={['top']} pointerEvents="none">
-            <Text style={styles.headerText}>OffReel</Text>
+            <Text style={styles.headerText}>ReelOFF</Text>
           </SafeAreaView>
 
           <View style={{ position: 'absolute', top: 90, zIndex: 10, width: '100%' }}>

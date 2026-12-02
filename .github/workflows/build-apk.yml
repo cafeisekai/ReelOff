@@ -58,7 +58,7 @@ jobs:
         id: apk
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
-          NAME="OffReel-Discord-v${VERSION}-build${{ github.run_number }}.apk"
+          NAME="ReelOFF-v${VERSION}-build${{ github.run_number }}.apk"
           mv android/app/build/outputs/apk/release/app-release.apk "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -73,9 +73,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: OffReel Discord v${{ steps.apk.outputs.version }} (build ${{ github.run_number }})
+          name: ReelOFF v${{ steps.apk.outputs.version }} (build ${{ github.run_number }})
           body: |
             APK otomatis dari commit ${{ github.sha }}.
-            Install di HP Android (arm64). Bisa dipasang berdampingan dengan OffReel asli.
+            Install di HP Android (arm64). Bukan app OffReel asli; ID paket tetap sama dengan build sebelumnya, jadi ini meng-update ReelOFF yang sudah terpasang.
           files: ${{ steps.apk.outputs.name }}
           make_latest: true

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "OffReel Discord",
+    "name": "ReelOFF",
     "slug": "offreel",
     "scheme": "offreeldiscord",
     "version": "1.2.5",
@@ -42,8 +42,8 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow OffReel to securely access your local videos to populate your feed.",
-          "savePhotosPermission": "Allow OffReel to save and manage your local vault content.",
+          "photosPermission": "Allow ReelOFF to securely access your local videos to populate your feed.",
+          "savePhotosPermission": "Allow ReelOFF to save and manage your local vault content.",
           "isAccessMediaLocationEnabled": true
         }
       ],

@@ -1,4 +1,4 @@
-// Discord channel → OffReel feed bridge.
+// Discord channel → ReelOFF feed bridge.
 // Uses the official Bot API (REST v10). The bot must be a member of the server and
 // have "View Channel" + "Read Message History" in the target channel. The
 // "Message Content Intent" must be enabled in the Developer Portal, otherwise
@@ -45,7 +45,7 @@ async function api(token, path) {
     let res;
     try {
       res = await fetch(API + path, {
-        headers: { Authorization: `Bot ${auth}`, 'User-Agent': 'OffReel-Discord (offline, 1.0)' },
+        headers: { Authorization: `Bot ${auth}`, 'User-Agent': 'ReelOFF (offline, 1.0)' },
       });
     } catch (_) {
       throw new DiscordError('Tidak bisa terhubung ke Discord. Cek koneksi internet.', 0);
@@ -159,7 +159,7 @@ function mediaFromParts(parts, msg, channel, out, seen) {
   });
 }
 
-/** Turns raw Discord messages (newest first) into OffReel feed items. */
+/** Turns raw Discord messages (newest first) into ReelOFF feed items. */
 export function extractMedia(messages, channel) {
   const out = [];
   const seen = new Set();

@@ -1,5 +1,5 @@
 /* global AbortController */
-// PikPak client for OffReel.
+// PikPak client for ReelOFF.
 //
 // PikPak has no public API. This is a port of the protocol used by the
 // community "pikpakapi" Python client (login with captcha handshake, token

@@ -190,7 +190,7 @@ export const useVideos = () => {
     });
     if (perm !== 'granted') {
       const message =
-        'OffReel needs gallery access to populate your Vault.\n\nPlease allow permission in Settings to continue.';
+        'ReelOFF needs gallery access to populate your Vault.\n\nPlease allow permission in Settings to continue.';
       console.error(message);
       process.exit(1);
     }
@@ -279,7 +279,7 @@ export const useVideos = () => {
       });
       if (perm !== 'granted') {
         const message =
-          'OffReel needs gallery access.\n\nPlease allow permission in Settings to continue.';
+          'ReelOFF needs gallery access.\n\nPlease allow permission in Settings to continue.';
         console.error(message);
         process.exit(1);
       }

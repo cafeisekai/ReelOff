@@ -1,6 +1,6 @@
-# OffReel Discord: putar media channel Discord ala TikTok
+# ReelOFF: putar media channel Discord ala TikTok
 
-Mod OffReel ini menambahkan sumber feed ketiga, yaitu **Channel Discord**, di samping galeri HP.
+ReelOFF (fork dari OffReel) menambahkan sumber feed ketiga, yaitu **Channel Discord**, di samping galeri HP.
 Video, GIF (Tenor/Giphy), dan gambar dari satu atau beberapa channel diputar sebagai feed vertikal.
 Caption menampilkan pengirim dan isi pesan.
 
@@ -40,7 +40,7 @@ melihat channel tertentu.
 
 1. Di Discord: **Settings → Advanced → Developer Mode ON**.
 2. Tekan lama channel yang diinginkan, lalu pilih **Copy Channel ID** (atau **Copy Link**).
-3. Di OffReel Discord: layar awal → **Putar dari Channel Discord** (atau ⚙ → **Channel Discord**).
+3. Di ReelOFF: layar awal → **Putar dari Channel Discord** (atau ⚙ → **Channel Discord**).
 4. Tempel token bot, tempel Channel ID/link lalu tekan ＋, kemudian **Simpan & Putar**.
 
 ## Masalah umum

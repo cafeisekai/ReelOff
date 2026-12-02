@@ -56,7 +56,7 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
           fileUri = assetInfo.localUri || assetInfo.uri;
         }
         await Sharing.shareAsync(fileUri, {
-          dialogTitle: 'Share from OffReel Vault',
+          dialogTitle: 'Share from ReelOFF',
         });
       } else {
         Alert.alert('Sharing not available', 'Your device does not support native sharing.');
