@@ -1,142 +1,263 @@
-# OffReel — Immersive Offline Video Vault & Feed
+# ReelOFF
 
-[![OffReel Website](https://img.shields.io/badge/Official_Website-offreel.vercel.app-000000?style=for-the-badge&logo=google-chrome&logoColor=white)](https://offreel.vercel.app/)
-[![Latest Release](https://img.shields.io/badge/Download_Latest-v1.2.5-34C759?style=for-the-badge&logo=android&logoColor=white)](https://github.com/elvisthebuilder/OffReel/releases)
-[![Discord Server](https://img.shields.io/badge/Join_Discord-Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/5QYH4xaS)
+**ReelOFF** adalah aplikasi Android untuk menonton video secara vertikal ala TikTok/Reels, tanpa akun,
+tanpa algoritma, dan tanpa iklan. Sumber videonya bisa dari **galeri HP**, **channel Discord**, atau
+**akun PikPak**.
 
-**OffReel** is a beautiful, offline-first mobile app that turns your phone's local video gallery into a dynamic, zero-latency vertical feed. Experience your own personal videos with the same fluid, continuous swipe mechanics as modern social platforms—**with 100% privacy, zero algorithms, and zero ads.**
-
----
-
-## Features You'll Love
-
-- **Vertical Reels-Style Feed:** Swipe up or down to scroll chronologically through your video gallery in a smooth, continuous vertical layout.
-- **Absolute Privacy & 100% Offline:** No accounts, no login, and no internet required. Your private personal videos never leave the glass of your phone.
-- **Immersive Gestures:** Long-press anywhere on the screen to instantly pause the video and hide all UI overlays for a distraction-free "clean" view. Long-press on the right edge to fast-forward.
-- **Double-Tap to Favorite:** Love a memory? Quickly double-tap anywhere on the screen to add it to your favorites with a beautiful physical vibration (haptics) and a cinematic heart burst effect.
-- **Aspect Ratio Control:** Switch instantly between **Fill Frame (Cover)** to immerse yourself in the action, or **Original View (Contain)** to see the full format. Tap the floating icon on paused videos or change it in the full-screen settings modal.
-- **Flexible Synchronization Engines:**
-  - _Live OS Gallery (Auto-Sync):_ Automatically scan and sync new videos from your device's camera roll seamlessly in the background.
-  - _Custom Vault (Manual Mode):_ Handpick exactly which videos you want to include in your OffReel feed through a secure grid with built-in selection locks.
-- **Glassmorphic Actions:** A beautiful floating panel at the bottom of the feed lets you instantly favorite items, share videos natively to other apps, or view local file details.
-- **High-End Aesthetic Skeletons:** Gorgeous, smooth shimmering screens ensure the app feels premium and alive even when initializing your media vault.
+ReelOFF adalah _fork_ dari [OffReel](https://github.com/elvisthebuilder/OffReel) buatan
+[elvisthebuilder](https://github.com/elvisthebuilder). Kerangka dasarnya (feed vertikal galeri,
+gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
+[Apa yang ditambahkan](#apa-yang-ditambahkan-dari-offreel-asli) dibangun di atas dasar tersebut.
 
 ---
 
-## How to Download & Install (Android)
+## Daftar isi
 
-OffReel is currently distributed as a standalone, zero-bloat Android package (.APK) for maximum control and privacy.
-
-1. **Download the APK:**
-   Visit our [Official Landing Page](https://offreel.vercel.app/) or download the latest compiled `.apk` package directly from our **[GitHub Releases Page](https://github.com/elvisthebuilder/OffReel/releases)**.
-2. **Allow Unknown Sources:**
-   If your phone prompts you about installing applications from "Unknown Sources" or your web browser, tap **Settings** in the prompt and enable **"Allow from this source"**.
-3. **Install:**
-   Tap the downloaded `.apk` file and tap **Install** in the native Android dialog.
-4. **Grant Permissions:**
-   Upon launching OffReel, permit the app to access your media files so it can securely populate your offline feed.
-
----
-
-## User Manual & Controls
-
-OffReel features highly intuitive gestures and a simple settings hub designed to keep you in complete control:
-
-| Gesture / Action             | Action Performed                                                                                |
-| :--------------------------- | :---------------------------------------------------------------------------------------------- |
-| **Swipe Up / Down**          | Seamlessly navigates to the next or previous video in your vault.                               |
-| **Single Tap**               | Pauses or resumes playback. While paused, a play icon overlay will appear.                      |
-| **Double Tap**               | Favorites the active video, triggering a physical haptic pulse and heart explosion.             |
-| **Long Press (Left/Center)** | Pauses the video and hides all UI elements for an immersive view. Resumes on release.           |
-| **Long Press (Right Edge)**  | Fast-forwards the video playback. Normal speed resumes on release.                              |
-| **Progress Bar**             | Tap or drag the progress bar at the bottom to seek and scrub through the video.                 |
-| **Pill Menu (Bottom)**       | Tap **Heart** to favorite, **Paper Plane** to share, and **Ellipsis (...)** to view file names. |
-| **Gear Icon (Top Right)**    | Opens the full-screen Vault Settings dashboard.                                                 |
-
-### Vault Settings Overview
-
-Open settings by tapping the gear icon at the top right of your screen:
-
-- **Display Ratio:** Set whether videos default to **Fill Frame** or **Original View**.
-- **Sync Engine:** Toggle between **Live OS Gallery** (auto-sync) and **Custom Vault** (manual selection).
-- **Danger Zone:** Click **Reset & Wipe Global Vault** to clear your favorites, reset default ratios, and start fresh.
+1. [Fitur](#fitur)
+2. [Apa yang ditambahkan dari OffReel asli](#apa-yang-ditambahkan-dari-offreel-asli)
+3. [Cara memasang di HP](#cara-memasang-di-hp)
+4. [Cara memakai](#cara-memakai)
+5. [Sumber 1: Galeri HP](#sumber-1-galeri-hp)
+6. [Sumber 2: Channel Discord](#sumber-2-channel-discord)
+7. [Sumber 3: PikPak](#sumber-3-pikpak)
+8. [Mengatasi masalah](#mengatasi-masalah)
+9. [Membangun APK sendiri](#membangun-apk-sendiri)
+10. [Untuk pengembang](#untuk-pengembang)
+11. [Kredit dan catatan](#kredit-dan-catatan)
 
 ---
 
-## Troubleshooting Common Issues
+## Fitur
 
-- **Video is blank, black, or hanging?**
-  Hardware video decoders can occasionally hang on raw device files. Simply open **Settings** (gear icon) and tap **"Refresh Media Bridge"**. This will instantly reset the local media decoders and restore your feed immediately.
-- **Want to add more manual videos?**
-  If you're using **Custom Vault** mode, you'll see a white **+** button under the gear icon on the top right. Tap it to select new videos from your device.
-- **How do I clear my cache?**
-  OffReel automatically runs a silent media cache purge on every cold boot to prevent temporary frame buffers from bloating your device storage. If you want to clear your saved vault metadata, open settings, scroll to the bottom, and tap **"Reset & Wipe Global Vault"**. Your physical video files in your phone's gallery will **never** be deleted.
+- **Feed vertikal** yang digeser naik/turun, satu video penuh layar per halaman.
+- **Tiga sumber video**: galeri HP, channel Discord, dan akun PikPak.
+- **Seek bar pintar**: saat video diputar hanya berupa garis tipis. Saat dijeda, bar membesar,
+  menampilkan waktu, dan pindah ke atas panel tombol sehingga mudah disentuh.
+- **Geser kiri/kanan untuk maju-mundur**: usap horizontal di layar, dan tampil pratinjau `+12s`/`−8s`.
+- **Tombol Fullscreen** untuk video landscape: layar diputar otomatis ke mode miring, dan semua
+  gestur tetap berfungsi.
+- **Ikon play modern** saat video dijeda.
+- **Aman untuk privasi**: token bot Discord dan kata sandi PikPak disimpan terenkripsi di HP, tidak
+  dikirim ke server lain selain layanan aslinya.
+
+### Gestur
+
+| Gestur                            | Fungsi                                                      |
+| :-------------------------------- | :---------------------------------------------------------- |
+| Geser atas / bawah                | Video berikutnya / sebelumnya                               |
+| Geser **kiri / kanan**            | Mundur / maju. Satu usapan selebar layar sekitar 90 detik   |
+| Ketuk sekali                      | Jeda / lanjut                                               |
+| Ketuk dua kali                    | Suka (getar + animasi hati)                                 |
+| Tahan (kiri/tengah)               | Jeda dan sembunyikan semua tampilan. Lepas untuk lanjut     |
+| Tahan (sisi kanan)                | Percepat putar selama ditahan                               |
+| Seek bar (saat dijeda)            | Sentuh atau seret untuk melompat ke posisi tertentu         |
+| Tombol **Fullscreen**             | Putar layar ke landscape (muncul hanya di video landscape)  |
+| Tombol **Keluar** (di Fullscreen) | Kembali ke mode potret. Tombol Kembali di HP juga berfungsi |
+| Ikon roda gigi (kanan atas)       | Pengaturan sumber video, rasio tampilan, dan kecepatan      |
 
 ---
 
-## Community
+## Apa yang ditambahkan dari OffReel asli
 
-Join our active Discord community to talk with the creator, share your feedback, report issues, and help shape our feature roadmap!
+OffReel asli hanya memutar video dari galeri HP. ReelOFF menambahkan:
 
-**[Join the OffReel Discord Server](https://discord.gg/5QYH4xaS)**
+| Fitur baru                         | Penjelasan singkat                                                                                          |
+| :--------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| **Sumber Channel Discord**         | Memutar video, GIF, dan gambar dari channel Discord lewat bot. Mendukung banyak channel dan pesan _forward_ |
+| **Sumber PikPak**                  | Login akun PikPak, pilih folder, lalu putar videonya sebagai feed                                           |
+| **Seek bar yang tidak mengganggu** | Garis tipis saat diputar, membesar dan naik ke atas panel tombol saat dijeda                                |
+| **Geser untuk seek**               | Usap kiri/kanan untuk maju/mundur dengan pratinjau waktu                                                    |
+| **Fullscreen sendiri**             | Memutar layar ke landscape dengan semua gestur tetap aktif (versi bawaan platform tidak bisa digeser)       |
+| **Ikon play baru**                 | Lencana bulat buram dengan ikon play yang membulat, menggantikan ikon lama                                  |
+| **Ikon dan splash baru**           | Ikon aplikasi dan layar pembuka memakai gambar sendiri                                                      |
+| **Nama ReelOFF**                   | Nama aplikasi, teks di dalam aplikasi, dan nama file APK                                                    |
+| **Build otomatis**                 | GitHub Actions membangun APK setiap ada perubahan dan menerbitkannya di halaman Releases                    |
 
-Want to contribute code? Read the **[Contributing Guide](CONTRIBUTING.md)** to get started.
+Rincian teknis perubahan ada di riwayat commit repo ini. Setiap fitur dipisah menjadi satu commit
+supaya mudah dilacak.
 
 ---
 
-### For Developers (Optional)
+## Cara memasang di HP
 
-If you are a developer looking to build the application from source code:
+1. Buka halaman **Releases** repo ini di browser HP:
+   `https://github.com/cafeisekai/ReelOff/releases`
+   (repo ini privat, jadi kamu harus masuk ke GitHub dengan akun pemiliknya).
+2. Pilih rilis paling atas, lalu unduh file **`ReelOFF-v….apk`** dari bagian **Assets**.
+3. Buka file yang sudah diunduh. Kalau HP menanyakan izin, aktifkan **Izinkan pemasangan dari sumber ini**
+   untuk browser atau file manager yang kamu pakai, lalu kembali dan tekan **Install**.
+4. Buka **ReelOFF**.
 
-1. Clone the repository and install dependencies: `pnpm install`.
-2. Start the local server: `pnpm start`.
-3. To trigger standalone APK builds using EAS: `pnpm exec eas build --profile preview --platform android`.
+Catatan:
+
+- APK dibuat untuk HP Android 64-bit (arm64), yaitu hampir semua HP keluaran beberapa tahun terakhir.
+- Versi baru bisa langsung dipasang menimpa versi lama. Pengaturan dan login tetap tersimpan karena
+  ID paketnya sama (`com.elvisthebuilder.offreel.discord`).
+- Aplikasi ini tidak diunduh dari Play Store, jadi Android bisa menampilkan peringatan keamanan umum.
+  Itu normal untuk aplikasi pribadi.
 
 ---
 
-### Code Quality Tooling
+## Cara memakai
 
-OffReel uses **ESLint** and **Prettier** to enforce consistent code style and catch bugs early. These run automatically over the entire `src/` directory.
+Saat pertama dibuka, pilih salah satu sumber di layar awal. Sumber bisa diganti kapan saja lewat ikon
+roda gigi di kanan atas.
 
-#### Tools
+| Layar awal                 | Isi                                    |
+| :------------------------- | :------------------------------------- |
+| Live Auto-Sync OS Gallery  | Semua video di HP, tersinkron otomatis |
+| Custom Select Manually     | Video di HP yang dipilih sendiri       |
+| Putar dari Channel Discord | Media dari channel Discord             |
+| Putar dari PikPak          | Video dari akun PikPak                 |
 
-| Tool                                            | Purpose                                                                                                 |
-| :---------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
-| **ESLint v8** (`eslint-config-universe/native`) | Enforces React Native best practices, React Hooks rules, import ordering, and unused variable detection |
-| **Prettier**                                    | Ensures uniform code formatting (single quotes, trailing commas, 100-char line width)                   |
-| **`eslint-plugin-react-hooks`**                 | Catches missing `useEffect` dependencies and other hook violations                                      |
+---
 
-#### Configuration Files
+## Sumber 1: Galeri HP
 
-| File            | Description                                                         |
-| :-------------- | :------------------------------------------------------------------ |
-| `.eslintrc.js`  | ESLint rules and preset configuration                               |
-| `.prettierrc`   | Prettier formatting preferences                                     |
-| `.eslintignore` | Excludes `node_modules/`, `android/`, `ios/`, `.expo/` from linting |
+Ini fitur bawaan OffReel dan bekerja tanpa internet.
 
-#### Available Scripts
+- **Sinkron otomatis (Live Auto-Sync OS Gallery)**: semua video di HP langsung masuk feed, dan video baru
+  ikut masuk sendiri.
+- **Pilih manual (Custom Select Manually / Custom Vault)**: pilih sendiri video mana yang masuk feed lewat tombol **+**.
+- Video asli di galeri **tidak pernah dihapus** oleh aplikasi ini.
 
-```bash
-# Scan the entire codebase for lint violations
-pnpm lint
+Saat pertama dipakai, aplikasi meminta izin membaca video di HP. Izinkan supaya feed bisa terisi.
 
-# Auto-format all files according to Prettier rules
-pnpm format
+---
 
-# Auto-fix all lint issues that can be resolved automatically
-pnpm exec eslint . --fix
+## Sumber 2: Channel Discord
+
+Aplikasi membaca pesan sebuah channel Discord lewat **bot** milikmu, lalu memutar semua video, GIF,
+dan gambar di dalamnya sebagai feed.
+
+**Yang dibutuhkan**: akun Discord, satu bot buatanmu sendiri, dan bot itu harus ada di server tempat
+channel berada.
+
+### Langkah 1. Buat bot (cukup sekali)
+
+1. Buka <https://discord.com/developers/applications> dan klik **New Application**. Beri nama bebas.
+2. Buka menu **Bot** di sebelah kiri:
+   - Klik **Reset Token**, lalu salin token yang muncul. Simpan baik-baik dan jangan dibagikan ke siapa pun.
+   - Aktifkan **Message Content Intent**. Tanpa ini, lampiran pesan terbaca kosong.
+3. Buka menu **General Information** dan salin **Application ID**.
+
+### Langkah 2. Undang bot ke server
+
+Mengundang bot butuh izin **Manage Server** di server itu. Buka link ini di browser dan ganti
+`APP_ID` dengan Application ID tadi:
+
+```
+https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot&permissions=66560
 ```
 
-#### Key Rules Enforced
+Izin `66560` hanya berarti **melihat channel dan membaca riwayat pesan**. Bot tidak bisa mengirim
+pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link itu ke admin servernya.
 
-- **No unused variables or imports** — dead code is flagged immediately.
-- **React Hooks exhaustive deps** — missing `useEffect` dependencies are warned about to prevent stale closure bugs.
-- **Import ordering** — third-party packages must come before local imports.
-- **No duplicate imports** — the same module cannot be imported twice.
-- **Consistent formatting** — Prettier enforces a single canonical style.
+### Langkah 3. Hubungkan di ReelOFF
 
-> **Note:** When a stable `Animated` ref (e.g. `videoOpacity`, `posterOpacity`) is used inside a `useEffect`, it is intentionally excluded from the dependency array with an `// eslint-disable-next-line` comment and an explanatory note. `useRef` values never change identity so adding them would cause no benefit and misleading re-runs.
+1. Di Discord: **Settings → Advanced → Developer Mode**, aktifkan.
+2. Tekan lama nama channel yang diinginkan, lalu pilih **Copy Channel ID** atau **Copy Link**.
+3. Di ReelOFF, pilih **Putar dari Channel Discord**.
+4. Tempel **token bot**, tempel **Channel ID atau link**, tekan **＋**, lalu **Simpan & Putar**.
+
+### Hal yang perlu diketahui
+
+- Feed tidak ada habisnya: pesan lama dimuat otomatis saat kamu mendekati akhir.
+- Mendukung lampiran video dan gambar, GIF dari Tenor/Giphy, dan pesan yang di-_forward_.
+- Bisa memakai beberapa channel sekaligus, dengan tombol pilihan **Semua / #channel** di atas feed.
+- Menu **⋮** menyediakan **Simpan ke Galeri**, **Buka di Discord**, dan **Sembunyikan dari Feed**.
+- Link media Discord kedaluwarsa sekitar 24 jam. Feed dimuat ulang otomatis saat aplikasi dibuka
+  kembali setelah lebih dari 6 jam, atau saat ada video yang gagal diputar.
+- Panduan lebih rinci ada di [DISCORD.md](DISCORD.md).
 
 ---
 
-<p align="center">Developed by <a href="https://github.com/elvisthebuilder">elvisthebuilder</a></p>
+## Sumber 3: PikPak
+
+Memutar video dari akun PikPak-mu sebagai feed vertikal.
+
+1. Di layar awal pilih **Putar dari PikPak** (atau ikon roda gigi → **PikPak**).
+2. Masuk dengan email atau nomor HP dan kata sandi akun PikPak.
+3. Pilih **Folder sumber**. Bawaannya semua file. Ada pilihan **termasuk subfolder** dan **urutan acak**.
+4. Tekan **Simpan & Putar**.
+
+Catatan:
+
+- PikPak tidak punya API resmi untuk umum. ReelOFF memakai cara yang sama dengan aplikasi PikPak,
+  jadi suatu hari bisa berhenti bekerja kalau PikPak mengubah sistemnya. Pesan error di aplikasi
+  menampilkan alasan dari server.
+- Link putar PikPak bertanda tangan dan kedaluwarsa. Feed dimuat ulang otomatis saat aplikasi dibuka
+  setelah lebih dari 3 jam atau saat sebuah video gagal diputar.
+- Kata sandi disimpan terenkripsi di HP. Pakai **Keluar** di pengaturan PikPak untuk menghapusnya.
+- Rincian teknis ada di [PIKPAK.md](PIKPAK.md).
+
+---
+
+## Mengatasi masalah
+
+| Masalah                              | Yang bisa dicoba                                                                                  |
+| :----------------------------------- | :------------------------------------------------------------------------------------------------ |
+| Video hitam atau macet (galeri)      | Buka pengaturan (roda gigi) lalu tekan **Refresh Media Bridge**                                   |
+| Feed galeri kosong                   | Pastikan izin video diberikan di pengaturan HP, lalu buka ulang aplikasi                          |
+| Discord: "Token bot tidak valid"     | Token salah atau sudah di-reset. Salin ulang dari menu **Bot**                                    |
+| Discord: "Bot tidak punya akses"     | Bot belum diundang ke server itu, atau channel-nya tertutup untuk bot                             |
+| Discord: pesan terbaca kosong        | **Message Content Intent** belum diaktifkan                                                       |
+| PikPak: gagal masuk                  | Cek email/kata sandi. Kalau PikPak meminta verifikasi, selesaikan dulu lewat aplikasi PikPak asli |
+| Video remote gagal diputar           | Link kedaluwarsa. Tarik ulang feed atau buka ulang aplikasi                                       |
+| Layar tidak berputar saat Fullscreen | Pastikan video benar-benar landscape. Coba keluar lalu masuk Fullscreen lagi                      |
+| Ingin mengosongkan data              | Pengaturan → **Wipe Vault Data**. Video asli di HP tidak ikut terhapus                            |
+
+---
+
+## Membangun APK sendiri
+
+Tidak perlu komputer. GitHub membangunnya untukmu:
+
+1. Setiap kali ada perubahan di cabang `main`, workflow **Build APK**
+   (`.github/workflows/build-apk.yml`) berjalan otomatis. Prosesnya sekitar 10 menit.
+2. Atau jalankan manual: tab **Actions → Build APK → Run workflow**.
+3. Hasilnya muncul di halaman **Releases** sebagai `ReelOFF-v<versi>-build<nomor>.apk`.
+   Salinan juga tersimpan di **Artifacts** pada halaman run.
+
+Pembaruan OTA (`expo-updates`) dimatikan supaya aplikasi tidak tertimpa pembaruan dari proyek aslinya.
+
+---
+
+## Untuk pengembang
+
+Dibangun dengan **Expo SDK 54 / React Native 0.81**, pemutar `expo-video`, dan `pnpm`.
+
+```bash
+pnpm install     # pasang dependensi
+pnpm start       # jalankan server pengembangan (butuh dev client)
+pnpm lint        # cek gaya kode (ESLint)
+pnpm format      # rapikan kode (Prettier)
+```
+
+Struktur kode utama:
+
+| Berkas                           | Fungsi                                                           |
+| :------------------------------- | :--------------------------------------------------------------- |
+| `src/screens/HomeScreen.js`      | Layar utama, pengaturan, dan pemilihan sumber                    |
+| `src/components/VideoFeed.js`    | Daftar vertikal dan perpindahan halaman                          |
+| `src/components/VideoItem.js`    | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
+| `src/components/FloatingPill.js` | Panel tombol bawah (suka, bagikan, menu)                         |
+| `src/utils/discord.js`           | Klien REST Discord dan penerjemah pesan menjadi item feed        |
+| `src/hooks/useDiscordFeed.js`    | Status dan pemuatan feed Discord                                 |
+| `src/utils/pikpak.js`            | Klien PikPak: login, refresh token, daftar file, pemindai folder |
+| `src/hooks/usePikpakFeed.js`     | Status dan pemuatan feed PikPak                                  |
+| `src/hooks/useVideos.js`         | Galeri HP dan penyimpanan mode                                   |
+
+Konvensi commit: satu fitur satu commit, dengan awalan seperti `feat(player):`, `fix(player):`,
+`feat(pikpak):`, `ci:`.
+
+---
+
+## Kredit dan catatan
+
+- Dasar aplikasi: [OffReel](https://github.com/elvisthebuilder/OffReel) oleh elvisthebuilder.
+  Panduan kontribusi bawaan proyek itu ada di [CONTRIBUTING.md](CONTRIBUTING.md).
+- Klien PikPak dibuat mengikuti protokol dari library komunitas
+  [`pikpakapi`](https://pypi.org/project/pikpakapi/).
+- ReelOFF adalah proyek pribadi dan tidak berafiliasi dengan Discord, PikPak, TikTok, atau OffReel.
+- Pakai hanya untuk konten yang memang boleh kamu akses. Patuhi aturan layanan masing-masing.
