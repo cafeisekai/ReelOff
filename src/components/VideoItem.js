@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import {
@@ -10,12 +11,12 @@ import {
   TouchableOpacity,
   Animated,
   PanResponder,
-  Dimensions,
+  Modal,
+  StatusBar,
+  useWindowDimensions,
   ActivityIndicator,
   Image,
 } from 'react-native';
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
 
 // Pause indicator: a frosted circle with a rounded play glyph that pops in.
 function PlayBadge() {
@@ -66,8 +67,15 @@ function ActiveVideoItem({
   const [isSeeking, setIsSeeking] = useState(false);
   // Horizontal swipe-to-seek preview: { target, delta } while a swipe is in progress.
   const [swipeSeek, setSwipeSeek] = useState(null);
-  const videoViewRef = useRef(null);
+  // Fullscreen is our own: the screen is rotated to landscape and the same
+  // player is shown in a Modal, so every gesture (swipe seek, tap, double tap,
+  // long press, seek bar) keeps working. The platform's native fullscreen is a
+  // separate window that our gesture layer cannot receive touches from.
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const isFullscreenRef = useRef(false);
+  const { width: windowWidth } = useWindowDimensions();
+  const widthRef = useRef(windowWidth);
+  widthRef.current = windowWidth;
   // Real pixel size: from the media metadata when we have it, otherwise filled
   // in from the decoder once the video track is known.
   const [videoSize, setVideoSize] = useState(
@@ -173,7 +181,7 @@ function ActiveVideoItem({
   // ============================================================
   const handlePressIn = (e) => {
     const { locationX } = e.nativeEvent;
-    const isRightSide = locationX > SCREEN_WIDTH * 0.75;
+    const isRightSide = locationX > windowWidth * 0.75;
 
     if (isRightSide && player.playing) {
       // RIGHT SIDE: Fast-forward
@@ -262,7 +270,7 @@ function ActiveVideoItem({
     const total = latest.current.duration;
     // A full-width swipe moves up to 90s (or the whole clip if it is shorter).
     const span = Math.max(Math.min(total, 90), 5);
-    const raw = swipeStart.current + (dx / SCREEN_WIDTH) * span;
+    const raw = swipeStart.current + (dx / widthRef.current) * span;
     return Math.max(0, Math.min(raw, Math.max(0, total - 0.1)));
   };
 
@@ -374,6 +382,43 @@ function ActiveVideoItem({
     }
   };
 
+  const enterFullscreen = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    isFullscreenRef.current = true;
+    try {
+      await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+    } catch (e) {
+      console.warn('Could not rotate to landscape:', e);
+    }
+    setIsFullscreen(true);
+    setIsPausedByUser(false);
+    if (player && !player.playing) player.play();
+  };
+
+  const exitFullscreen = async () => {
+    isFullscreenRef.current = false;
+    setIsFullscreen(false);
+    try {
+      await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    } catch (e) {
+      console.warn('Could not rotate back to portrait:', e);
+    }
+  };
+
+  // Never leave the phone stuck in landscape if this item goes away mid-fullscreen.
+  useEffect(() => {
+    return () => {
+      if (isFullscreenRef.current) {
+        ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    StatusBar.setHidden(isFullscreen, 'fade');
+    return () => StatusBar.setHidden(false, 'fade');
+  }, [isFullscreen]);
+
   const toggleFit = (e) => {
     e.stopPropagation();
     setContentFit((prev) => (prev === 'cover' ? 'contain' : 'cover'));
@@ -385,31 +430,25 @@ function ActiveVideoItem({
   // and shows timestamps, so it is easy to grab and not under the nav gesture bar.
   const seekExpanded = (isPausedByUser || isSeeking) && !isLongPressing;
 
-  return (
-    <View style={styles.videoContainer}>
+  const body = (
+    <View style={[styles.videoContainer, isFullscreen && styles.fullscreenContainer]}>
       <Animated.View style={[styles.video, { opacity: videoOpacity }]}>
         <VideoView
-          ref={videoViewRef}
           style={styles.video}
           player={player}
           showsControls={false}
           nativeControls={false}
-          contentFit={contentFit}
-          // Fullscreen rotates the screen to landscape; native controls (seek,
-          // exit) are always shown by the platform while in fullscreen.
-          fullscreenOptions={{ enable: true, orientation: 'landscape' }}
-          onFullscreenEnter={() => {
-            setIsFullscreen(true);
-            player.play();
-            setIsPausedByUser(false);
-          }}
-          onFullscreenExit={() => setIsFullscreen(false)}
+          // Fullscreen always shows the whole picture (no cropping).
+          contentFit={isFullscreen ? 'contain' : contentFit}
+          fullscreenOptions={{ enable: false }}
         />
       </Animated.View>
 
       {/* Seek bar: thin line while playing, large scrubber while paused */}
       {seekExpanded && (
-        <View style={styles.seekTimes} pointerEvents="none">
+        <View
+          style={[styles.seekTimes, isFullscreen && styles.seekTimesFullscreen]}
+          pointerEvents="none">
           <Text style={styles.seekTimeText}>{formatTime(currentTime)}</Text>
           <Text style={[styles.seekTimeText, styles.seekTimeTotal]}>{formatTime(duration)}</Text>
         </View>
@@ -418,7 +457,11 @@ function ActiveVideoItem({
         ref={progressBarRef}
         collapsable={false}
         pointerEvents={seekExpanded ? 'auto' : 'none'}
-        style={seekExpanded ? styles.seekHitAreaExpanded : styles.progressHitArea}
+        style={
+          seekExpanded
+            ? [styles.seekHitAreaExpanded, isFullscreen && styles.seekHitAreaFullscreen]
+            : styles.progressHitArea
+        }
         {...progressPanResponder.panHandlers}>
         <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
           <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
@@ -449,16 +492,18 @@ function ActiveVideoItem({
           {isPausedByUser && isActive && !isLongPressing && (
             <View style={styles.pauseOverlay}>
               <PlayBadge />
-              <TouchableOpacity
-                style={[styles.fitToggle, isLandscapeVideo && styles.fitToggleRaised]}
-                onPress={toggleFit}
-                activeOpacity={0.7}>
-                <Ionicons
-                  name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
-                  size={18}
-                  color="#fff"
-                />
-              </TouchableOpacity>
+              {!isFullscreen && (
+                <TouchableOpacity
+                  style={[styles.fitToggle, isLandscapeVideo && styles.fitToggleRaised]}
+                  onPress={toggleFit}
+                  activeOpacity={0.7}>
+                  <Ionicons
+                    name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
+                    size={18}
+                    color="#fff"
+                  />
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </Pressable>
@@ -468,12 +513,19 @@ function ActiveVideoItem({
         <TouchableOpacity
           style={styles.fullscreenButton}
           activeOpacity={0.75}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            videoViewRef.current?.enterFullscreen();
-          }}>
+          onPress={enterFullscreen}>
           <Ionicons name="expand" size={16} color="#fff" />
           <Text style={styles.fullscreenText}>Fullscreen</Text>
+        </TouchableOpacity>
+      )}
+
+      {isFullscreen && !isLongPressing && (
+        <TouchableOpacity
+          style={styles.exitFullscreenButton}
+          activeOpacity={0.75}
+          onPress={exitFullscreen}>
+          <Ionicons name="contract" size={16} color="#fff" />
+          <Text style={styles.fullscreenText}>Keluar</Text>
         </TouchableOpacity>
       )}
 
@@ -521,6 +573,26 @@ function ActiveVideoItem({
       </Animated.View>
     </View>
   );
+
+  // Fullscreen moves the whole player UI into a Modal; the feed slot stays black.
+  if (isFullscreen) {
+    return (
+      <>
+        <View style={styles.fullscreenPlaceholder} />
+        <Modal
+          visible
+          animationType="none"
+          transparent={false}
+          statusBarTranslucent
+          navigationBarTranslucent
+          supportedOrientations={['landscape', 'landscape-left', 'landscape-right']}
+          onRequestClose={exitFullscreen}>
+          {body}
+        </Modal>
+      </>
+    );
+  }
+  return body;
 }
 
 // Still image from a Discord channel: double-tap to like, long-press to hide UI.
@@ -777,6 +849,8 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  fullscreenContainer: { flex: 1, backgroundColor: '#000' },
+  fullscreenPlaceholder: { ...StyleSheet.absoluteFillObject, backgroundColor: '#000' },
   thumbnailContainer: {
     width: '100%',
     height: '100%',
@@ -904,6 +978,21 @@ const styles = StyleSheet.create({
     zIndex: 280,
   },
   fullscreenText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  exitFullscreenButton: {
+    position: 'absolute',
+    top: 18,
+    left: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 22,
+    backgroundColor: 'rgba(30, 30, 30, 0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    zIndex: 280,
+  },
   heartBurst: {
     position: 'absolute',
     width: 90,
@@ -944,6 +1033,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.28)',
     justifyContent: 'center',
   },
+  // Landscape: no floating pill to clear, so the scrubber sits near the bottom edge.
+  seekHitAreaFullscreen: { bottom: 22, left: 48, right: 48 },
+  seekTimesFullscreen: { bottom: 62, left: 52, right: 52 },
   seekTimes: {
     position: 'absolute',
     bottom: 150,

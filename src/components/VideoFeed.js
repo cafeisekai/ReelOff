@@ -127,8 +127,10 @@ export default function VideoFeed({
   );
 
   const onFeedLayout = useCallback((e) => {
-    const measuredHeight = e.nativeEvent.layout.height;
-    if (measuredHeight > 0) {
+    const { width: measuredWidth, height: measuredHeight } = e.nativeEvent.layout;
+    // The custom Fullscreen briefly rotates the app to landscape. Keep the portrait
+    // page size so the scroll position (and the playing video) do not change.
+    if (measuredHeight > 0 && measuredHeight >= measuredWidth) {
       setFeedHeight(measuredHeight);
     }
   }, []);
