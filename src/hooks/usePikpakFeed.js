@@ -109,6 +109,7 @@ export function usePikpakFeed(enabled) {
           folderId: config.folderId,
           folderName: config.folderName,
           recursive: config.recursive,
+          shuffle: config.shuffle,
         });
         setLoading(true);
         setError(null);

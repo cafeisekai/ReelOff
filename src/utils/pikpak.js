@@ -374,50 +374,93 @@ export function toFeedItem(file, url, folderName) {
 }
 
 /**
- * Walks a folder (and optionally its sub-folders) page by page, returning only
- * videos. Keeps its position between calls so the feed can load "more".
+ * Walks a folder (and optionally its sub-folders) page by page and hands out
+ * videos in batches. Keeps its position between calls so the feed can load "more".
+ *
+ * shuffle = false: videos come in listing order.
+ * shuffle = true:  PikPak can only be listed page by page, so a truly random pick
+ *   needs the whole library. Instead the scanner crawls random sub-folders (a random
+ *   frontier node each step) and always grows its pool by at least one page per
+ *   batch, then serves random videos from everything found so far. Every session
+ *   starts from a different place, and each video is shown at most once per pass.
  */
 export class FolderScanner {
-  constructor(client, { folderId = '', folderName = 'PikPak', recursive = true } = {}) {
+  constructor(
+    client,
+    { folderId = '', folderName = 'PikPak', recursive = true, shuffle = false, rand } = {}
+  ) {
     this.client = client;
     this.recursive = recursive;
-    this.queue = [{ id: folderId, name: folderName, token: null }];
-    this.seen = new Set();
+    this.shuffle = shuffle;
+    this.rand = rand || Math.random;
+    this.frontier = [{ id: folderId, name: folderName, token: null }];
+    this.folderSeen = new Set([folderId]);
+    this.poolIds = new Set();
+    this.fresh = []; // videos found but not served yet: { file, folderName }
+    this.served = 0;
   }
 
   get hasMore() {
-    return this.queue.length > 0;
+    return this.frontier.length > 0 || this.fresh.length > 0;
+  }
+
+  /** Lists one page of one folder and adds what it finds. */
+  async _crawlStep() {
+    const index = this.shuffle ? Math.floor(this.rand() * this.frontier.length) : 0;
+    const node = this.frontier[index];
+    const { files, nextPageToken } = await this.client.listFiles({
+      parentId: node.id,
+      pageToken: node.token,
+    });
+    for (const file of files) {
+      if (isVideoFile(file)) {
+        if (this.poolIds.has(file.id)) continue;
+        this.poolIds.add(file.id);
+        this.fresh.push({ file, folderName: node.name });
+      } else if (this.recursive && file.kind === 'drive#folder' && !this.folderSeen.has(file.id)) {
+        this.folderSeen.add(file.id);
+        this.frontier.push({ id: file.id, name: file.name, token: null });
+      }
+    }
+    if (nextPageToken) node.token = nextPageToken;
+    else this.frontier.splice(index, 1);
+  }
+
+  _take() {
+    if (!this.shuffle) return this.fresh.shift();
+    const i = Math.floor(this.rand() * this.fresh.length);
+    const last = this.fresh.pop();
+    if (i === this.fresh.length) return last;
+    const picked = this.fresh[i];
+    this.fresh[i] = last;
+    return picked;
   }
 
   async nextBatch({ minItems = 12, maxRequests = 6 } = {}) {
-    const found = [];
+    // The very first shuffled batch draws from a wider pool so it is not just one page.
+    const want = this.shuffle && this.served === 0 ? minItems * 4 : minItems;
+    const minSteps = this.shuffle ? 1 : 0;
     let requests = 0;
-    while (this.queue.length && found.length < minItems && requests < maxRequests) {
-      const head = this.queue[0];
+    while (
+      this.frontier.length &&
+      requests < maxRequests &&
+      (this.fresh.length < want || requests < minSteps)
+    ) {
       requests++;
-      const { files, nextPageToken } = await this.client.listFiles({
-        parentId: head.id,
-        pageToken: head.token,
-      });
-      for (const file of files) {
-        if (isVideoFile(file)) {
-          if (this.seen.has(file.id)) continue;
-          this.seen.add(file.id);
-          found.push({ file, folderName: head.name });
-        } else if (this.recursive && file.kind === 'drive#folder') {
-          this.queue.push({ id: file.id, name: file.name, token: null });
-        }
-      }
-      if (nextPageToken) head.token = nextPageToken;
-      else this.queue.shift();
+      await this._crawlStep();
     }
 
+    const found = [];
+    while (found.length < minItems && this.fresh.length) found.push(this._take());
+    this.served += found.length;
+
     // The list response normally carries a playable link; fetch details only when it doesn't.
-    const items = [];
+    const results = new Array(found.length).fill(null);
     let cursor = 0;
     const worker = async () => {
       while (cursor < found.length) {
-        const { file, folderName } = found[cursor++];
+        const at = cursor++;
+        const { file, folderName } = found[at];
         let url = streamUrlOf(file);
         let record = file;
         if (!url) {
@@ -428,13 +471,10 @@ export class FolderScanner {
             url = null;
           }
         }
-        if (url) items.push(toFeedItem({ ...file, ...record }, url, folderName));
+        if (url) results[at] = toFeedItem({ ...file, ...record }, url, folderName);
       }
     };
     await Promise.all([worker(), worker(), worker()]);
-    // keep original listing order
-    const order = new Map(found.map((f, i) => [`pk-${f.file.id}`, i]));
-    items.sort((a, b) => order.get(a.id) - order.get(b.id));
-    return items;
+    return results.filter(Boolean);
   }
 }

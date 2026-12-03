@@ -3,7 +3,12 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchChannelMedia, normalizeToken, shuffleInPlace } from '../utils/discord';
+import {
+  fetchChannelMedia,
+  fetchRandomChannelMedia,
+  normalizeToken,
+  shuffleInPlace,
+} from '../utils/discord';
 
 const CONFIG_KEY = '@offreel_discord_config';
 const HIDDEN_KEY = '@offreel_discord_hidden';
@@ -35,6 +40,9 @@ export function useDiscordFeed(enabled) {
 
   const hidden = useRef(new Set());
   const cursors = useRef({});
+  // Shuffle mode: what was already shown this session, and how many loads in a row found nothing new.
+  const seenIds = useRef(new Set());
+  const emptyStreak = useRef(0);
   const lastFetch = useRef(0);
   const busy = useRef(false);
   const generation = useRef(0);
@@ -75,6 +83,8 @@ export function useDiscordFeed(enabled) {
       busy.current = true;
       if (reset) {
         cursors.current = {};
+        seenIds.current = new Set();
+        emptyStreak.current = 0;
         setLoading(true);
         setError(null);
         setNotice(null);
@@ -87,8 +97,23 @@ export function useDiscordFeed(enabled) {
         let suspectIntent = false;
 
         // Text-heavy channels can have hundreds of messages without media; keep
-        // paging (bounded) until something playable shows up.
+        // trying (bounded) until something playable shows up.
         for (let round = 0; round < 3 && batch.length === 0; round++) {
+          if (config.shuffle) {
+            // Random mode: sample random moments of the channel's whole history.
+            const perChannel = Math.max(6, Math.ceil(BATCH_TARGET / targets.length));
+            const results = await Promise.all(
+              targets.map((ch) => fetchRandomChannelMedia(token, ch, { minItems: perChannel }))
+            );
+            if (gen !== generation.current) return;
+            results.forEach((r) => {
+              suspectIntent = suspectIntent || r.suspectIntent;
+              batch.push(...r.items);
+            });
+            batch = batch.filter((it) => !hidden.current.has(it.id) && !seenIds.current.has(it.id));
+            continue;
+          }
+
           const open = targets.filter((ch) => cursors.current[ch.id]?.hasMore !== false);
           if (!open.length) break;
           const perChannel = Math.max(6, Math.ceil(BATCH_TARGET / open.length));
@@ -119,7 +144,15 @@ export function useDiscordFeed(enabled) {
           const known = new Set(prev.map((p) => p.id));
           return [...prev, ...batch.filter((b) => !known.has(b.id))];
         });
-        setHasMore(targets.some((ch) => cursors.current[ch.id]?.hasMore !== false));
+        if (config.shuffle) {
+          batch.forEach((it) => seenIds.current.add(it.id));
+          emptyStreak.current = batch.length ? 0 : emptyStreak.current + 1;
+          // Random mode never "reaches the end"; stop only when several samples in a row
+          // brought nothing new (a small channel that has been fully shown).
+          setHasMore(emptyStreak.current < 3);
+        } else {
+          setHasMore(targets.some((ch) => cursors.current[ch.id]?.hasMore !== false));
+        }
         if (suspectIntent) setNotice(INTENT_NOTICE);
         if (reset) {
           lastFetch.current = Date.now();

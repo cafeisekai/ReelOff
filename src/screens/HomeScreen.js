@@ -560,7 +560,9 @@ export default function HomeScreen() {
         key={isRemote ? `${appMode}-${remote.feedVersion}` : 'local'}
         videos={isRemote ? remote.items : filteredVideos}
         defaultFit={defaultFit}
-        initialVideoId={isRemote && remote.feedVersion > 1 ? null : initialVideoId}
+        initialVideoId={
+          isRemote && (remote.config.shuffle || remote.feedVersion > 1) ? null : initialVideoId
+        }
         playbackSpeed={playbackSpeed}
         onVideoDeleted={isRemote ? remote.hideItem : deleteVideo}
         onFocusModeChange={setIsFocusMode}

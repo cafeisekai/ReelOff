@@ -219,6 +219,62 @@ export async function fetchChannelMedia(token, channel, { before, minItems = 15,
   return { items, cursor, hasMore, suspectIntent };
 }
 
+// ---------------------------------------------------------------------------
+// Random sampling. Discord IDs ("snowflakes") embed a timestamp, and the messages
+// endpoint can return the 100 messages sent right before any snowflake. Picking a
+// random moment between the channel's creation and now therefore lands on a random
+// part of the whole history without having to read it all.
+// ---------------------------------------------------------------------------
+const DISCORD_EPOCH = BigInt('1420070400000');
+const SHIFT = BigInt(22);
+
+/** Milliseconds since the Unix epoch encoded in a snowflake. */
+export function snowflakeTime(id) {
+  return Number((BigInt(id) >> SHIFT) + DISCORD_EPOCH);
+}
+
+/** The smallest snowflake created at the given time (ms since the Unix epoch). */
+export function snowflakeAt(ms) {
+  const since = BigInt(Math.max(0, Math.floor(ms))) - DISCORD_EPOCH;
+  return (since < BigInt(0) ? BigInt(0) : since << SHIFT).toString();
+}
+
+export function randomSnowflakeBefore(channelId, { now = Date.now(), rand = Math.random } = {}) {
+  const start = snowflakeTime(channelId);
+  const span = Math.max(1, now - start);
+  return snowflakeAt(start + Math.floor(rand() * span));
+}
+
+/**
+ * Reads 100-message windows at random points of the channel's history until
+ * `minItems` media items are collected (or `maxAttempts` requests were made).
+ */
+export async function fetchRandomChannelMedia(
+  token,
+  channel,
+  { minItems = 15, maxAttempts = 6, rand = Math.random, now = Date.now() } = {}
+) {
+  const items = [];
+  const seen = new Set();
+  let suspectIntent = false;
+
+  for (let attempt = 0; attempt < maxAttempts && items.length < minItems; attempt++) {
+    const before = randomSnowflakeBefore(channel.id, { rand, now });
+    const messages = await api(
+      token,
+      `/channels/${channel.id}/messages?limit=100&before=${before}`
+    );
+    if (!Array.isArray(messages) || messages.length === 0) continue;
+    if (looksLikeMissingIntent(messages)) suspectIntent = true;
+    for (const item of extractMedia(messages, channel)) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+    }
+  }
+  return { items, suspectIntent };
+}
+
 export function shuffleInPlace(list) {
   for (let i = list.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
