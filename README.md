@@ -37,23 +37,36 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
 - **Tombol Fullscreen** untuk video landscape: layar diputar otomatis ke mode miring, dan semua
   gestur tetap berfungsi.
 - **Ikon play modern** saat video dijeda.
+- **Mode fokus**: tahan layar untuk menyembunyikan semua tombol.
+- **Mode acak yang benar-benar acak** untuk Discord dan PikPak (lihat di bawah).
+- **Suka dan Koleksi**: simpan video ke "Disukai" atau koleksi buatan sendiri, seperti TikTok.
 - **Aman untuk privasi**: token bot Discord dan kata sandi PikPak disimpan terenkripsi di HP, tidak
   dikirim ke server lain selain layanan aslinya.
 
+### Mode fokus
+
+Tahan layar (bagian kiri atau tengah) sampai terasa getar. Semua tombol, keterangan, dan seek bar
+hilang, tersisa video saja. Mode ini **menetap** saat kamu menggeser ke video lain. Geser kiri/kanan
+untuk seek, ketuk untuk jeda, dan geser atas/bawah untuk pindah video tetap berfungsi. Tahan lagi
+untuk mengembalikan tampilan.
+
 ### Gestur
 
-| Gestur                            | Fungsi                                                      |
-| :-------------------------------- | :---------------------------------------------------------- |
-| Geser atas / bawah                | Video berikutnya / sebelumnya                               |
-| Geser **kiri / kanan**            | Mundur / maju. Satu usapan selebar layar sekitar 90 detik   |
-| Ketuk sekali                      | Jeda / lanjut                                               |
-| Ketuk dua kali                    | Suka (getar + animasi hati)                                 |
-| Tahan (kiri/tengah)               | Jeda dan sembunyikan semua tampilan. Lepas untuk lanjut     |
-| Tahan (sisi kanan)                | Percepat putar selama ditahan                               |
-| Seek bar (saat dijeda)            | Sentuh atau seret untuk melompat ke posisi tertentu         |
-| Tombol **Fullscreen**             | Putar layar ke landscape (muncul hanya di video landscape)  |
-| Tombol **Keluar** (di Fullscreen) | Kembali ke mode potret. Tombol Kembali di HP juga berfungsi |
-| Ikon roda gigi (kanan atas)       | Pengaturan sumber video, rasio tampilan, dan kecepatan      |
+| Gestur                              | Fungsi                                                                                                          |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
+| Geser atas / bawah                  | Video berikutnya / sebelumnya                                                                                   |
+| Geser **kiri / kanan**              | Mundur / maju. Satu usapan selebar layar sekitar 90 detik                                                       |
+| Ketuk sekali                        | Jeda / lanjut                                                                                                   |
+| Ketuk dua kali                      | Suka (getar + animasi hati). Masuk ke koleksi “Disukai”                                                         |
+| Tahan (kiri/tengah)                 | **Mode fokus**: sembunyikan semua tombol. Tahan lagi untuk kembali                                              |
+| Tahan (sisi kanan)                  | Percepat putar selama ditahan                                                                                   |
+| Seek bar (saat dijeda)              | Sentuh atau seret untuk melompat ke posisi tertentu                                                             |
+| Tombol **Fullscreen**               | Putar layar ke landscape (muncul hanya di video landscape)                                                      |
+| Tombol **Keluar** (di Fullscreen)   | Kembali ke mode potret. Memudar sendiri; sentuh layar untuk memunculkannya. Tombol Kembali di HP juga berfungsi |
+| Ikon **penanda buku** (bawah video) | Simpan video ke koleksi                                                                                         |
+| Ikon **hati** (bawah video)         | Suka / batal suka                                                                                               |
+| Ikon penanda buku (kanan atas)      | Buka halaman **Koleksi**                                                                                        |
+| Ikon roda gigi (kanan atas)         | Pengaturan sumber video, rasio tampilan, dan kecepatan                                                          |
 
 ---
 
@@ -68,6 +81,10 @@ OffReel asli hanya memutar video dari galeri HP. ReelOFF menambahkan:
 | **Seek bar yang tidak mengganggu** | Garis tipis saat diputar, membesar dan naik ke atas panel tombol saat dijeda                                |
 | **Geser untuk seek**               | Usap kiri/kanan untuk maju/mundur dengan pratinjau waktu                                                    |
 | **Fullscreen sendiri**             | Memutar layar ke landscape dengan semua gestur tetap aktif (versi bawaan platform tidak bisa digeser)       |
+| **Mode fokus**                     | Ketuk-tahan menyembunyikan semua tombol secara permanen sampai ditahan lagi                                 |
+| **Acak sungguhan**                 | Discord diambil dari titik acak di seluruh riwayat channel, PikPak dijelajahi acak lintas folder            |
+| **Suka permanen**                  | Suka tersimpan di HP (tidak hilang saat aplikasi ditutup), masuk ke koleksi "Disukai"                       |
+| **Koleksi**                        | Buat, ganti nama, urutkan, hapus koleksi. Simpan video dari sumber mana pun, lalu putar sebagai feed        |
 | **Ikon play baru**                 | Lencana bulat buram dengan ikon play yang membulat, menggantikan ikon lama                                  |
 | **Ikon dan splash baru**           | Ikon aplikasi dan layar pembuka memakai gambar sendiri                                                      |
 | **Nama ReelOFF**                   | Nama aplikasi, teks di dalam aplikasi, dan nama file APK                                                    |
@@ -193,6 +210,55 @@ Catatan:
 
 ---
 
+## Suka dan Koleksi
+
+**Hati = suka.** Ketuk dua kali di video, atau tekan ikon hati di bawah video. Video yang kamu suka
+masuk ke koleksi bawaan **Disukai** dan tersimpan di HP. Hati tetap menyala saat kamu membuka aplikasi
+lagi. Ketuk dua kali hanya **menambah** suka. Untuk membatalkan, tekan ikon hati.
+
+**Penanda buku = koleksi.** Tekan ikon penanda buku di bawah video, lalu centang koleksi tujuan.
+Satu video boleh ada di beberapa koleksi. Tekan **Koleksi baru** untuk membuat koleksi sekaligus
+menyimpan video itu ke dalamnya.
+
+**Halaman Koleksi.** Tekan ikon penanda buku di kanan atas layar.
+
+- Ketuk sebuah koleksi untuk melihat isinya, lalu **Putar semua**, atau ketuk satu video untuk
+  mulai dari situ.
+- Tekan lama video di dalam koleksi untuk mengeluarkannya.
+- Tekan lama koleksi buatanmu (atau ikon ⋮) untuk **ubah nama**, **geser urutan**, atau **hapus**.
+  "Disukai" tidak bisa diubah namanya atau dihapus.
+- Saat memutar koleksi, menu ⋮ di bawah video berisi **Keluarkan dari koleksi**. Video aslinya
+  (file di galeri, pesan Discord, file PikPak) tidak pernah ikut terhapus.
+
+Catatan penting:
+
+- Yang disimpan hanya **petunjuk** ke video, bukan link-nya, karena link Discord dan PikPak
+  kedaluwarsa. Saat koleksi diputar, aplikasi mencari video itu lagi. Untuk video Discord, token bot
+  harus masih terisi dan bot masih punya akses ke channel-nya. Untuk PikPak, kamu harus masih login.
+  Video yang sudah dihapus dari sumbernya dilewati.
+- Video dari galeri disimpan lewat lokasi filenya. Kalau filenya dipindah atau dihapus, video itu
+  tidak bisa diputar lagi.
+- Koleksi tersimpan di HP ini saja. Menghapus data aplikasi atau memasang ulang dari nol akan
+  menghapusnya.
+
+---
+
+## Mode acak
+
+Di pengaturan Discord dan PikPak ada pilihan **Acak**.
+
+- **Discord**: tiap kali memuat, aplikasi memilih titik acak di seluruh riwayat channel (dari channel
+  dibuat sampai sekarang) dan mengambil pesan di sekitar titik itu. Jadi video lama dan baru
+  tercampur, bukan hanya yang terbaru.
+- **PikPak**: PikPak hanya bisa dibaca halaman demi halaman. Aplikasi menjelajahi sub-folder secara
+  acak, terus memperluas "kumpulan" video yang ditemukan sementara kamu menonton, lalu memilih video
+  acak dari kumpulan itu. Tiap video tampil paling banyak sekali per putaran.
+- Saat Acak aktif, aplikasi **tidak melanjutkan** ke video terakhir yang kamu tonton. Tiap dibuka,
+  urutannya baru. Matikan Acak kalau kamu ingin lanjut dari video terakhir.
+- Mode galeri HP belum punya pilihan acak.
+
+---
+
 ## Mengatasi masalah
 
 | Masalah                              | Yang bisa dicoba                                                                                  |
@@ -204,6 +270,8 @@ Catatan:
 | Discord: pesan terbaca kosong        | **Message Content Intent** belum diaktifkan                                                       |
 | PikPak: gagal masuk                  | Cek email/kata sandi. Kalau PikPak meminta verifikasi, selesaikan dulu lewat aplikasi PikPak asli |
 | Video remote gagal diputar           | Link kedaluwarsa. Tarik ulang feed atau buka ulang aplikasi                                       |
+| Semua tombol hilang                  | Itu mode fokus. Tahan layar (kiri/tengah) untuk memunculkannya lagi                               |
+| Video di koleksi dilewati            | Pesan/file sumbernya sudah dihapus, atau token Discord / login PikPak belum tersambung            |
 | Layar tidak berputar saat Fullscreen | Pastikan video benar-benar landscape. Coba keluar lalu masuk Fullscreen lagi                      |
 | Ingin mengosongkan data              | Pengaturan → **Wipe Vault Data**. Video asli di HP tidak ikut terhapus                            |
 
@@ -236,17 +304,22 @@ pnpm format      # rapikan kode (Prettier)
 
 Struktur kode utama:
 
-| Berkas                           | Fungsi                                                           |
-| :------------------------------- | :--------------------------------------------------------------- |
-| `src/screens/HomeScreen.js`      | Layar utama, pengaturan, dan pemilihan sumber                    |
-| `src/components/VideoFeed.js`    | Daftar vertikal dan perpindahan halaman                          |
-| `src/components/VideoItem.js`    | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
-| `src/components/FloatingPill.js` | Panel tombol bawah (suka, bagikan, menu)                         |
-| `src/utils/discord.js`           | Klien REST Discord dan penerjemah pesan menjadi item feed        |
-| `src/hooks/useDiscordFeed.js`    | Status dan pemuatan feed Discord                                 |
-| `src/utils/pikpak.js`            | Klien PikPak: login, refresh token, daftar file, pemindai folder |
-| `src/hooks/usePikpakFeed.js`     | Status dan pemuatan feed PikPak                                  |
-| `src/hooks/useVideos.js`         | Galeri HP dan penyimpanan mode                                   |
+| Berkas                                  | Fungsi                                                           |
+| :-------------------------------------- | :--------------------------------------------------------------- |
+| `src/screens/HomeScreen.js`             | Layar utama, pengaturan, dan pemilihan sumber                    |
+| `src/components/VideoFeed.js`           | Daftar vertikal dan perpindahan halaman                          |
+| `src/components/VideoItem.js`           | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
+| `src/components/FloatingPill.js`        | Panel tombol bawah (suka, bagikan, menu)                         |
+| `src/utils/discord.js`                  | Klien REST Discord dan penerjemah pesan menjadi item feed        |
+| `src/hooks/useDiscordFeed.js`           | Status dan pemuatan feed Discord                                 |
+| `src/utils/pikpak.js`                   | Klien PikPak: login, refresh token, daftar file, pemindai folder |
+| `src/hooks/usePikpakFeed.js`            | Status dan pemuatan feed PikPak                                  |
+| `src/hooks/useVideos.js`                | Galeri HP dan penyimpanan mode                                   |
+| `src/hooks/useCollections.js`           | Penyimpanan suka dan koleksi (disimpan di HP)                    |
+| `src/utils/collections.js`              | Logika koleksi (fungsi murni, mudah dites)                       |
+| `src/components/CollectionsModal.js`    | Halaman Koleksi: daftar, isi, kelola                             |
+| `src/components/CollectionFeedModal.js` | Pemutar koleksi sebagai feed                                     |
+| `src/components/CollectionSaveSheet.js` | Lembar "Simpan ke koleksi"                                       |
 
 Konvensi commit: satu fitur satu commit, dengan awalan seperti `feat(player):`, `fix(player):`,
 `feat(pikpak):`, `ci:`.
