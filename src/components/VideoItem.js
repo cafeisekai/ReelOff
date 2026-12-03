@@ -36,6 +36,8 @@ function PlayBadge() {
   );
 }
 
+const CONTROLS_HIDE_MS = 3000;
+
 function formatTime(seconds) {
   const total = Math.max(0, Math.floor(seconds || 0));
   const h = Math.floor(total / 3600);
@@ -52,7 +54,8 @@ function ActiveVideoItem({
   onDoubleTapLike,
   onReady,
   playbackSpeed,
-  onLongPressStateChange,
+  focusMode,
+  onToggleFocus,
   onMediaError,
 }) {
   const isRemote = asset.source === 'discord' || asset.source === 'pikpak';
@@ -63,7 +66,6 @@ function ActiveVideoItem({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isFastForwarding, setIsFastForwarding] = useState(false);
-  const [isLongPressing, setIsLongPressing] = useState(false);
   const [isSeeking, setIsSeeking] = useState(false);
   // Horizontal swipe-to-seek preview: { target, delta } while a swipe is in progress.
   const [swipeSeek, setSwipeSeek] = useState(null);
@@ -73,6 +75,11 @@ function ActiveVideoItem({
   // separate window that our gesture layer cannot receive touches from.
   const [isFullscreen, setIsFullscreen] = useState(false);
   const isFullscreenRef = useRef(false);
+  // In fullscreen the floating "Keluar" button fades out after a few seconds and
+  // comes back whenever the screen is touched, so it never sits on top of the video.
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const controlsOpacity = useRef(new Animated.Value(1)).current;
+  const controlsTimer = useRef(null);
   const { width: windowWidth } = useWindowDimensions();
   const widthRef = useRef(windowWidth);
   widthRef.current = windowWidth;
@@ -86,8 +93,10 @@ function ActiveVideoItem({
   const progressInterval = useRef(null);
   const fastForwardInterval = useRef(null);
   const longPressTimer = useRef(null);
-  const isLongPressActive = useRef(false);
-  const wasPlayingBeforeLongPress = useRef(false);
+  // Set when a hold already did something (toggled focus mode / fast-forwarded), so
+  // the tap that Pressable still reports on release does not also pause the video.
+  const suppressTap = useRef(false);
+  const fastForwardStartedAt = useRef(0);
   const resumeAfterSeek = useRef(false);
 
   const player = useVideoPlayer(asset.uri, (p) => {
@@ -156,7 +165,7 @@ function ActiveVideoItem({
 
   // Progress tracking
   useEffect(() => {
-    if (isActive && !isPausedByUser && !isLongPressing) {
+    if (isActive && !isPausedByUser) {
       progressInterval.current = setInterval(() => {
         if (player && !isSeeking) {
           setCurrentTime(player.currentTime || 0);
@@ -166,7 +175,7 @@ function ActiveVideoItem({
         if (progressInterval.current) clearInterval(progressInterval.current);
       };
     }
-  }, [isActive, isPausedByUser, isLongPressing, player, isSeeking]);
+  }, [isActive, isPausedByUser, player, isSeeking]);
 
   useEffect(() => {
     return () => {
@@ -182,10 +191,12 @@ function ActiveVideoItem({
   const handlePressIn = (e) => {
     const { locationX } = e.nativeEvent;
     const isRightSide = locationX > windowWidth * 0.75;
+    suppressTap.current = false;
 
     if (isRightSide && player.playing) {
-      // RIGHT SIDE: Fast-forward
+      // RIGHT SIDE: hold to fast-forward
       setIsFastForwarding(true);
+      fastForwardStartedAt.current = Date.now();
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       fastForwardInterval.current = setInterval(() => {
         if (player && player.currentTime !== undefined) {
@@ -195,40 +206,31 @@ function ActiveVideoItem({
         }
       }, 100);
     } else {
-      // LEFT/CENTER: Long press to pause + hide UI (Instagram style)
+      // LEFT/CENTER: hold = toggle focus mode (hide / show every button). The video
+      // keeps playing; hold again anywhere on the left/centre to bring the buttons back.
       longPressTimer.current = setTimeout(() => {
-        isLongPressActive.current = true;
-        wasPlayingBeforeLongPress.current = player.playing;
-        setIsLongPressing(true);
-        player.pause();
-        onLongPressStateChange?.(true);
+        longPressTimer.current = null;
+        suppressTap.current = true;
+        onToggleFocus?.();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       }, LONG_PRESS_DURATION);
     }
   };
 
   const handlePressOut = () => {
-    // Cancel pending long press
+    // Cancel a hold that was not long enough
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
       longPressTimer.current = null;
     }
 
-    // Release fast-forward
+    // Release fast-forward. A real hold must not count as a tap; a quick tap on the
+    // right edge still pauses.
     if (fastForwardInterval.current) {
       clearInterval(fastForwardInterval.current);
       fastForwardInterval.current = null;
       setIsFastForwarding(false);
-    }
-
-    // Release long press — resume video and show UI
-    if (isLongPressActive.current) {
-      isLongPressActive.current = false;
-      setIsLongPressing(false);
-      onLongPressStateChange?.(false);
-      if (wasPlayingBeforeLongPress.current) {
-        player.play();
-      }
+      if (Date.now() - fastForwardStartedAt.current > 350) suppressTap.current = true;
     }
   };
 
@@ -352,8 +354,11 @@ function ActiveVideoItem({
   };
 
   const handleTap = (e) => {
-    // Don't process taps if we just finished a long press
-    if (isLongPressActive.current) return;
+    // A hold (focus toggle / fast-forward) is not a tap
+    if (suppressTap.current) {
+      suppressTap.current = false;
+      return;
+    }
 
     const now = Date.now();
     const { locationX, locationY } = e.nativeEvent;
@@ -381,6 +386,27 @@ function ActiveVideoItem({
       }, DOUBLE_TAP_DELAY);
     }
   };
+
+  const showControls = useCallback(() => {
+    setControlsVisible(true);
+    if (controlsTimer.current) clearTimeout(controlsTimer.current);
+    controlsTimer.current = setTimeout(() => setControlsVisible(false), CONTROLS_HIDE_MS);
+  }, []);
+
+  useEffect(() => {
+    Animated.timing(controlsOpacity, {
+      toValue: controlsVisible ? 1 : 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+  }, [controlsVisible, controlsOpacity]);
+
+  useEffect(() => {
+    if (isFullscreen) showControls();
+    else if (controlsTimer.current) clearTimeout(controlsTimer.current);
+  }, [isFullscreen, showControls]);
+
+  useEffect(() => () => controlsTimer.current && clearTimeout(controlsTimer.current), []);
 
   const enterFullscreen = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -428,7 +454,7 @@ function ActiveVideoItem({
   // While playing the bar is a thin, non-interactive line at the very bottom.
   // When paused (or while scrubbing) it moves up above the action pill, grows
   // and shows timestamps, so it is easy to grab and not under the nav gesture bar.
-  const seekExpanded = (isPausedByUser || isSeeking) && !isLongPressing;
+  const seekExpanded = (isPausedByUser || isSeeking) && !focusMode;
 
   const body = (
     <View style={[styles.videoContainer, isFullscreen && styles.fullscreenContainer]}>
@@ -453,32 +479,38 @@ function ActiveVideoItem({
           <Text style={[styles.seekTimeText, styles.seekTimeTotal]}>{formatTime(duration)}</Text>
         </View>
       )}
-      <View
-        ref={progressBarRef}
-        collapsable={false}
-        pointerEvents={seekExpanded ? 'auto' : 'none'}
-        style={
-          seekExpanded
-            ? [styles.seekHitAreaExpanded, isFullscreen && styles.seekHitAreaFullscreen]
-            : styles.progressHitArea
-        }
-        {...progressPanResponder.panHandlers}>
-        <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
-          <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
-          {seekExpanded && (
-            <View
-              style={[
-                styles.seekThumb,
-                isSeeking && styles.seekThumbActive,
-                { left: `${progressPercent}%` },
-              ]}
-            />
-          )}
+      {!focusMode && (
+        <View
+          ref={progressBarRef}
+          collapsable={false}
+          pointerEvents={seekExpanded ? 'auto' : 'none'}
+          style={
+            seekExpanded
+              ? [styles.seekHitAreaExpanded, isFullscreen && styles.seekHitAreaFullscreen]
+              : styles.progressHitArea
+          }
+          {...progressPanResponder.panHandlers}>
+          <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
+            <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
+            {seekExpanded && (
+              <View
+                style={[
+                  styles.seekThumb,
+                  isSeeking && styles.seekThumbActive,
+                  { left: `${progressPercent}%` },
+                ]}
+              />
+            )}
+          </View>
         </View>
-      </View>
+      )}
 
-      {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like, long press = hide UI */}
-      <View style={StyleSheet.absoluteFill} {...swipeResponder.panHandlers}>
+      {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like,
+          hold = focus mode (hide/show buttons). They all keep working in focus mode. */}
+      <View
+        style={StyleSheet.absoluteFill}
+        onTouchStart={isFullscreen ? showControls : undefined}
+        {...swipeResponder.panHandlers}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={handleTap}
@@ -489,7 +521,7 @@ function ActiveVideoItem({
               <Text style={styles.fastForwardText}>{playbackSpeed}x &gt;&gt;</Text>
             </View>
           )}
-          {isPausedByUser && isActive && !isLongPressing && (
+          {isPausedByUser && isActive && !focusMode && (
             <View style={styles.pauseOverlay}>
               <PlayBadge />
               {!isFullscreen && (
@@ -509,7 +541,7 @@ function ActiveVideoItem({
         </Pressable>
       </View>
 
-      {isLandscapeVideo && isActive && !isLongPressing && !isFullscreen && (
+      {isLandscapeVideo && isActive && !focusMode && !isFullscreen && (
         <TouchableOpacity
           style={styles.fullscreenButton}
           activeOpacity={0.75}
@@ -519,14 +551,18 @@ function ActiveVideoItem({
         </TouchableOpacity>
       )}
 
-      {isFullscreen && !isLongPressing && (
-        <TouchableOpacity
-          style={styles.exitFullscreenButton}
-          activeOpacity={0.75}
-          onPress={exitFullscreen}>
-          <Ionicons name="contract" size={16} color="#fff" />
-          <Text style={styles.fullscreenText}>Keluar</Text>
-        </TouchableOpacity>
+      {isFullscreen && !focusMode && (
+        <Animated.View
+          style={[styles.exitFullscreenWrap, { opacity: controlsOpacity }]}
+          pointerEvents={controlsVisible ? 'auto' : 'none'}>
+          <TouchableOpacity
+            style={styles.exitFullscreenButton}
+            activeOpacity={0.75}
+            onPress={exitFullscreen}>
+            <Ionicons name="contract" size={16} color="#fff" />
+            <Text style={styles.fullscreenText}>Keluar</Text>
+          </TouchableOpacity>
+        </Animated.View>
       )}
 
       {swipeSeek && (
@@ -596,7 +632,7 @@ function ActiveVideoItem({
 }
 
 // Still image from a Discord channel: double-tap to like, long-press to hide UI.
-function ImageItem({ asset, defaultFit, onDoubleTapLike, onLongPressStateChange }) {
+function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus }) {
   const [contentFit, setContentFit] = useState(defaultFit);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -604,10 +640,8 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onLongPressStateChange 
   const heartOpacity = useRef(new Animated.Value(0)).current;
   const [heartPos, setHeartPos] = useState({ x: 0, y: 0 });
   const lastTap = useRef(null);
-  const longPressed = useRef(false);
 
   const handleTap = (e) => {
-    if (longPressed.current) return;
     const now = Date.now();
     const { locationX, locationY } = e.nativeEvent;
     if (lastTap.current && now - lastTap.current < 300) {
@@ -664,15 +698,8 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onLongPressStateChange 
         onPress={handleTap}
         delayLongPress={400}
         onLongPress={() => {
-          longPressed.current = true;
-          onLongPressStateChange?.(true);
+          onToggleFocus?.();
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        }}
-        onPressOut={() => {
-          if (longPressed.current) {
-            onLongPressStateChange?.(false);
-            setTimeout(() => (longPressed.current = false), 50);
-          }
         }}
       />
       <Animated.View
@@ -753,7 +780,8 @@ export default function VideoItem({
   isLiked,
   onDoubleTapLike,
   playbackSpeed,
-  onLongPressStateChange,
+  focusMode,
+  onToggleFocus,
   onMediaError,
   hideOverlay,
 }) {
@@ -784,7 +812,7 @@ export default function VideoItem({
             asset={asset}
             defaultFit={defaultFit}
             onDoubleTapLike={onDoubleTapLike}
-            onLongPressStateChange={onLongPressStateChange}
+            onToggleFocus={onToggleFocus}
           />
         ) : (
           <View style={styles.placeholder}>
@@ -821,7 +849,8 @@ export default function VideoItem({
             onDoubleTapLike={onDoubleTapLike}
             onReady={() => setIsPlayerReady(true)}
             playbackSpeed={playbackSpeed}
-            onLongPressStateChange={onLongPressStateChange}
+            focusMode={focusMode}
+            onToggleFocus={onToggleFocus}
             onMediaError={onMediaError}
           />
         </View>
@@ -978,10 +1007,8 @@ const styles = StyleSheet.create({
     zIndex: 280,
   },
   fullscreenText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  exitFullscreenWrap: { position: 'absolute', top: 18, left: 44, zIndex: 280 },
   exitFullscreenButton: {
-    position: 'absolute',
-    top: 18,
-    left: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

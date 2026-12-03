@@ -15,7 +15,7 @@ export default function VideoFeed({
   initialVideoId,
   playbackSpeed,
   onVideoDeleted,
-  onLongPressStateChange,
+  onFocusModeChange,
   onEndReached,
   onMediaError,
 }) {
@@ -23,7 +23,22 @@ export default function VideoFeed({
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [feedHeight, setFeedHeight] = useState(height);
   const [favorites, setFavorites] = useState(new Set());
-  const [isLongPressing, setIsLongPressing] = useState(false);
+  // Focus mode: hold on the video to hide every button/caption, hold again to bring
+  // them back. It stays on while scrolling between videos.
+  const [focusMode, setFocusMode] = useState(false);
+  const focusRef = useRef(false);
+  const toggleFocus = useCallback(() => {
+    const next = !focusRef.current;
+    focusRef.current = next;
+    setFocusMode(next);
+    onFocusModeChange?.(next);
+  }, [onFocusModeChange]);
+
+  // A freshly mounted feed always starts with everything visible.
+  useEffect(() => {
+    onFocusModeChange?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Track if we've stabilized at our starting position
   const [isReadyForSaving, setIsReadyForSaving] = useState(false);
@@ -105,11 +120,9 @@ export default function VideoFeed({
           onDoubleTapLike={() => toggleFavorite(item.id)}
           playbackSpeed={playbackSpeed}
           onMediaError={onMediaError}
-          hideOverlay={isLongPressing}
-          onLongPressStateChange={(pressing) => {
-            setIsLongPressing(pressing);
-            onLongPressStateChange?.(pressing);
-          }}
+          hideOverlay={focusMode}
+          focusMode={focusMode}
+          onToggleFocus={toggleFocus}
         />
       );
     },
@@ -120,9 +133,9 @@ export default function VideoFeed({
       favorites,
       toggleFavorite,
       playbackSpeed,
-      onLongPressStateChange,
       onMediaError,
-      isLongPressing,
+      focusMode,
+      toggleFocus,
     ]
   );
 
@@ -171,7 +184,7 @@ export default function VideoFeed({
         }}
       />
 
-      {!isLongPressing && (
+      {!focusMode && (
         <FloatingPill
           activeAsset={videos[activeVideoIndex]}
           favorites={favorites}

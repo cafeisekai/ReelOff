@@ -149,7 +149,7 @@ export default function HomeScreen() {
   const [selectedVideos, setSelectedVideos] = useState(new Set());
   const [syncStatus, setSyncStatus] = useState('Synchronizing Vault...');
   const [galleryPermissionStatus, setGalleryPermissionStatus] = useState('undetermined');
-  const [isLongPressing, setIsLongPressing] = useState(false);
+  const [isFocusMode, setIsFocusMode] = useState(false);
 
   // Album filtering state hoisted to Home
   const [selectedAlbumId, setSelectedAlbumId] = useState(null);
@@ -563,12 +563,12 @@ export default function HomeScreen() {
         initialVideoId={isRemote && remote.feedVersion > 1 ? null : initialVideoId}
         playbackSpeed={playbackSpeed}
         onVideoDeleted={isRemote ? remote.hideItem : deleteVideo}
-        onLongPressStateChange={setIsLongPressing}
+        onFocusModeChange={setIsFocusMode}
         onEndReached={isRemote ? remote.loadMore : undefined}
         onMediaError={isRemote ? remote.onMediaError : undefined}
       />
 
-      {!isLongPressing && (
+      {!isFocusMode && (
         <>
           <SafeAreaView style={styles.header} edges={['top']} pointerEvents="none">
             <Text style={styles.headerText}>ReelOFF</Text>
