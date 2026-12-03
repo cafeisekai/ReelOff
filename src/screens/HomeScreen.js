@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as MediaLibrary from 'expo-media-library';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -19,12 +19,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AlbumChips from '../components/AlbumChips';
 import ChannelChips from '../components/ChannelChips';
+import CollectionFeedModal from '../components/CollectionFeedModal';
+import CollectionsModal from '../components/CollectionsModal';
 import DiscordSettings from '../components/DiscordSettings';
 import PikpakSettings from '../components/PikpakSettings';
 import VideoFeed from '../components/VideoFeed';
 import { useDiscordFeed } from '../hooks/useDiscordFeed';
 import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
+import { galleryItemFromRecord } from '../utils/collections';
+import { resolveSavedDiscord } from '../utils/discord';
 import { ensureMediaPermission, getNativePermission } from '../utils/mediaPermissions';
 
 export default function HomeScreen() {
@@ -82,6 +86,23 @@ export default function HomeScreen() {
         settings: 'Pengaturan Discord',
         openSettings: () => setIsDiscordSettingsVisible(true),
       };
+
+  // ---- Collections ("Koleksi") -------------------------------------------------
+  const [collectionsVisible, setCollectionsVisible] = useState(false);
+  const [playing, setPlaying] = useState(null); // { id, startKey } while a collection plays
+  const discordToken = discord.token;
+  const resolvePikpakFile = pikpak.resolveFile;
+
+  // Saved records hold no playable link (Discord/PikPak links expire), so each one is
+  // looked up again from where it came from.
+  const resolveRecord = useCallback(
+    async (rec) => {
+      if (rec.source === 'discord') return resolveSavedDiscord(discordToken, rec);
+      if (rec.source === 'pikpak') return resolvePikpakFile(rec);
+      return rec.uri ? galleryItemFromRecord(rec) : null;
+    },
+    [discordToken, resolvePikpakFile]
+  );
 
   // Surface "load more" failures without kicking the user out of the feed.
   useEffect(() => {
@@ -568,6 +589,7 @@ export default function HomeScreen() {
         onFocusModeChange={setIsFocusMode}
         onEndReached={isRemote ? remote.loadMore : undefined}
         onMediaError={isRemote ? remote.onMediaError : undefined}
+        suspended={collectionsVisible || !!playing}
       />
 
       {!isFocusMode && (
@@ -611,6 +633,11 @@ export default function HomeScreen() {
                 styles.addMoreButton,
                 { marginTop: appMode === 'manual' || isRemote ? 15 : 0 },
               ]}
+              onPress={() => setCollectionsVisible(true)}>
+              <Ionicons name="bookmarks-outline" size={19} color="rgba(255,255,255,0.7)" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.addMoreButton, { marginTop: 15 }]}
               onPress={() => setIsSettingsVisible(true)}>
               <Ionicons name="settings-outline" size={20} color="rgba(255,255,255,0.7)" />
             </TouchableOpacity>
@@ -622,6 +649,22 @@ export default function HomeScreen() {
       {renderPickerModal()}
       {renderDiscordSettings()}
       {renderPikpakSettings()}
+
+      {/* Collections: list + player (the player is declared last so it opens on top) */}
+      <CollectionsModal
+        visible={collectionsVisible}
+        onClose={() => setCollectionsVisible(false)}
+        onPlay={(id, startKey) => setPlaying({ id, startKey })}
+      />
+      <CollectionFeedModal
+        visible={!!playing}
+        collectionId={playing?.id}
+        startKey={playing?.startKey}
+        onClose={() => setPlaying(null)}
+        resolve={resolveRecord}
+        defaultFit={defaultFit}
+        playbackSpeed={playbackSpeed}
+      />
 
       {/* Settings — Full Screen */}
       <Modal visible={isSettingsVisible} transparent={false} animationType="slide">

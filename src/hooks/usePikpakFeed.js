@@ -3,7 +3,13 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { FolderScanner, PikPakClient, randomDeviceId } from '../utils/pikpak';
+import {
+  FolderScanner,
+  PikPakClient,
+  randomDeviceId,
+  streamUrlOf,
+  toFeedItem,
+} from '../utils/pikpak';
 import { pikpakCrypto } from '../utils/pikpakCrypto';
 
 const CONFIG_KEY = '@offreel_pikpak_config';
@@ -212,6 +218,14 @@ export function usePikpakFeed(enabled) {
   const browseFolders = (parentId, pageToken) =>
     client.current.listFiles({ parentId, pageToken, folders: true, limit: 100 });
 
+  /** Fresh playable item for a saved PikPak file (collections). */
+  const resolveFile = useCallback(async (rec) => {
+    if (!client.current || !rec.pikpakId) return null;
+    const file = await client.current.fileDetails(rec.pikpakId);
+    const url = streamUrlOf(file);
+    return url ? toFeedItem(file, url, rec.channelName) : null;
+  }, []);
+
   const saveSettings = async (next) => {
     const merged = { ...config, ...next };
     setConfig(merged);
@@ -251,6 +265,7 @@ export function usePikpakFeed(enabled) {
     login,
     logout,
     browseFolders,
+    resolveFile,
     saveSettings,
     hideItem,
     clearHidden,

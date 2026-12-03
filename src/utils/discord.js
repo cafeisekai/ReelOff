@@ -275,6 +275,15 @@ export async function fetchRandomChannelMedia(
   return { items, suspectIntent };
 }
 
+/** Finds a saved Discord video again (fresh CDN link) from the message it came from. */
+export async function resolveSavedDiscord(token, rec) {
+  if (!rec.channelId || !rec.messageId) return null;
+  const msg = await api(token, `/channels/${rec.channelId}/messages/${rec.messageId}`);
+  const guildId = rec.messageUrl?.match(/channels\/(\d+|@me)\//)?.[1] || '@me';
+  const items = extractMedia([msg], { id: rec.channelId, name: rec.channelName, guildId });
+  return items.find((it) => it.id === rec.key) || items[0] || null;
+}
+
 export function shuffleInPlace(list) {
   for (let i = list.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
