@@ -18,19 +18,31 @@ import {
   ToastAndroid,
 } from 'react-native';
 
-export default function FloatingPill({ activeAsset, favorites, onToggleFavorite, onDeleteVideo }) {
+import CollectionSaveSheet from './CollectionSaveSheet';
+import { useCollections } from '../hooks/useCollections';
+
+export default function FloatingPill({ activeAsset, onDeleteVideo, collectionName = null }) {
+  const { likedKeys, savedKeys, toggleLike } = useCollections();
   const [modalVisible, setModalVisible] = useState(false);
+  const [saveVisible, setSaveVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const isDiscord = activeAsset?.source === 'discord';
   const isPikpak = activeAsset?.source === 'pikpak';
   const isRemote = isDiscord || isPikpak;
 
-  const isFavorited = activeAsset ? favorites.has(activeAsset.id) : false;
+  const isFavorited = activeAsset ? likedKeys.has(activeAsset.id) : false;
+  const isSaved = activeAsset ? savedKeys.has(activeAsset.id) : false;
 
+  // Heart = "Disukai" collection (saved on the phone, survives closing the app).
   const handleFavorite = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!activeAsset) return;
-    onToggleFavorite(activeAsset.id);
+    toggleLike(activeAsset);
+  };
+
+  const handleSave = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (activeAsset) setSaveVisible(true);
   };
 
   const handleShare = async () => {
@@ -95,6 +107,15 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!activeAsset) return;
 
+    if (collectionName) {
+      // Inside a collection this only takes the video out of the collection; the
+      // original (gallery file, Discord message, PikPak file) is never touched.
+      setModalVisible(false);
+      onDeleteVideo?.(activeAsset.id);
+      ToastAndroid.show(`Dikeluarkan dari “${collectionName}”`, ToastAndroid.SHORT);
+      return;
+    }
+
     if (isRemote) {
       // Remote media can't be deleted from here — just hide it from this feed.
       setModalVisible(false);
@@ -139,6 +160,14 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
             />
           </TouchableOpacity>
 
+          <TouchableOpacity style={styles.iconButton} onPress={handleSave} activeOpacity={0.6}>
+            <Ionicons
+              name={isSaved ? 'bookmark' : 'bookmark-outline'}
+              size={24}
+              color={isSaved ? '#ffcc00' : '#fff'}
+            />
+          </TouchableOpacity>
+
           <TouchableOpacity style={styles.iconButton} onPress={handleShare} activeOpacity={0.6}>
             <Ionicons
               name="paper-plane-outline"
@@ -153,6 +182,12 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
           </TouchableOpacity>
         </View>
       </View>
+
+      <CollectionSaveSheet
+        visible={saveVisible}
+        item={activeAsset}
+        onClose={() => setSaveVisible(false)}
+      />
 
       {/* Custom Video Details Modal */}
       <Modal
@@ -260,12 +295,22 @@ export default function FloatingPill({ activeAsset, favorites, onToggleFavorite,
                 onPress={handleDelete}
                 activeOpacity={0.7}>
                 <Ionicons
-                  name={isRemote ? 'eye-off-outline' : 'trash-outline'}
+                  name={
+                    collectionName
+                      ? 'bookmark-outline'
+                      : isRemote
+                        ? 'eye-off-outline'
+                        : 'trash-outline'
+                  }
                   size={20}
                   color="#ff3b30"
                 />
                 <Text style={styles.actionButtonText}>
-                  {isRemote ? 'Sembunyikan dari Feed' : 'Delete Video'}
+                  {collectionName
+                    ? 'Keluarkan dari koleksi'
+                    : isRemote
+                      ? 'Sembunyikan dari Feed'
+                      : 'Delete Video'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -287,13 +332,13 @@ const styles = StyleSheet.create({
   pill: {
     backgroundColor: 'rgba(30, 30, 30, 0.7)',
     paddingVertical: 8,
-    paddingHorizontal: 25,
+    paddingHorizontal: 22,
     borderRadius: 40,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 25,
+    gap: 20,
   },
   iconButton: {
     padding: 2,

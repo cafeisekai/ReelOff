@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { CollectionsProvider } from './src/hooks/useCollections';
 import HomeScreen from './src/screens/HomeScreen';
 
 export default function App() {
@@ -19,7 +20,9 @@ export default function App() {
     <SafeAreaProvider>
       <View style={styles.container}>
         <StatusBar style="light" />
-        <HomeScreen />
+        <CollectionsProvider>
+          <HomeScreen />
+        </CollectionsProvider>
       </View>
     </SafeAreaProvider>
   );

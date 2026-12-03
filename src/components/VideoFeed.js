@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { FlatList, StyleSheet, Dimensions, View } from 'react-native';
 
+import { useCollections } from '../hooks/useCollections';
 import FloatingPill from './FloatingPill';
 import VaultSkeleton from './VaultSkeleton';
 import VideoItem from './VideoItem';
@@ -18,11 +19,13 @@ export default function VideoFeed({
   onFocusModeChange,
   onEndReached,
   onMediaError,
+  suspended = false,
+  collectionName = null,
 }) {
   const flatListRef = useRef(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [feedHeight, setFeedHeight] = useState(height);
-  const [favorites, setFavorites] = useState(new Set());
+  const { likedKeys, like } = useCollections();
   // Focus mode: hold on the video to hide every button/caption, hold again to bring
   // them back. It stays on while scrolling between videos.
   const [focusMode, setFocusMode] = useState(false);
@@ -65,15 +68,6 @@ export default function VideoFeed({
     return () => clearTimeout(timer);
   }, [startingIndex, activeVideoIndex]);
 
-  const toggleFavorite = useCallback((assetId) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(assetId)) next.delete(assetId);
-      else next.add(assetId);
-      return next;
-    });
-  }, []);
-
   // SAVE POSITION: Only trigger after the initial resume window is closed
   useEffect(() => {
     if (!isReadyForSaving) return;
@@ -112,12 +106,12 @@ export default function VideoFeed({
       return (
         <VideoItem
           asset={item}
-          isActive={index === activeVideoIndex}
+          isActive={!suspended && index === activeVideoIndex}
           isVisible={isVisible}
           feedHeight={feedHeight}
           defaultFit={defaultFit}
-          isLiked={favorites.has(item.id)}
-          onDoubleTapLike={() => toggleFavorite(item.id)}
+          isLiked={likedKeys.has(item.id)}
+          onDoubleTapLike={() => like(item)}
           playbackSpeed={playbackSpeed}
           onMediaError={onMediaError}
           hideOverlay={focusMode}
@@ -130,8 +124,9 @@ export default function VideoFeed({
       activeVideoIndex,
       feedHeight,
       defaultFit,
-      favorites,
-      toggleFavorite,
+      likedKeys,
+      like,
+      suspended,
       playbackSpeed,
       onMediaError,
       focusMode,
@@ -187,8 +182,7 @@ export default function VideoFeed({
       {!focusMode && (
         <FloatingPill
           activeAsset={videos[activeVideoIndex]}
-          favorites={favorites}
-          onToggleFavorite={toggleFavorite}
+          collectionName={collectionName}
           onDeleteVideo={(videoId) => {
             onVideoDeleted?.(videoId);
           }}
