@@ -350,10 +350,7 @@ export async function fetchRandomMediaFromSources(
   for (let attempt = 0; attempt < maxAttempts && items.length < minItems; attempt++) {
     const source = sources[Math.floor(rand() * sources.length)];
     const before = randomSnowflakeBefore(source.id, { rand, now });
-    const messages = await api(
-      token,
-      `/channels/${source.id}/messages?limit=100&before=${before}`
-    );
+    const messages = await api(token, `/channels/${source.id}/messages?limit=100&before=${before}`);
     if (!Array.isArray(messages) || messages.length === 0) continue;
     if (!source.parentId && looksLikeMissingIntent(messages)) suspectIntent = true;
     for (const item of extractMedia(messages, source)) {

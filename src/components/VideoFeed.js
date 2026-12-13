@@ -21,6 +21,7 @@ export default function VideoFeed({
   onMediaError,
   suspended = false,
   collectionName = null,
+  channelPicker = undefined,
 }) {
   const flatListRef = useRef(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
@@ -115,6 +116,7 @@ export default function VideoFeed({
           playbackSpeed={playbackSpeed}
           onMediaError={onMediaError}
           hideOverlay={focusMode}
+          channelPicker={channelPicker}
           focusMode={focusMode}
           onToggleFocus={toggleFocus}
         />
@@ -131,6 +133,7 @@ export default function VideoFeed({
       onMediaError,
       focusMode,
       toggleFocus,
+      channelPicker,
     ]
   );
 

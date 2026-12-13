@@ -18,7 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AlbumChips from '../components/AlbumChips';
-import ChannelChips from '../components/ChannelChips';
+import TopBar from '../components/TopBar';
 import CollectionFeedModal from '../components/CollectionFeedModal';
 import CollectionsModal from '../components/CollectionsModal';
 import DiscordSettings from '../components/DiscordSettings';
@@ -591,58 +591,33 @@ export default function HomeScreen() {
         onEndReached={isRemote ? remote.loadMore : undefined}
         onMediaError={isRemote ? remote.onMediaError : undefined}
         suspended={collectionsVisible || !!playing}
+        channelPicker={
+          isDiscord && discord.config.channels.length > 1
+            ? {
+                channels: discord.config.channels,
+                activeChannelId: discord.config.activeChannelId,
+                onSelect: discord.selectChannel,
+              }
+            : undefined
+        }
       />
 
       {!isFocusMode && (
         <>
-          <SafeAreaView style={styles.header} edges={['top']} pointerEvents="none">
-            <Text style={styles.headerText}>ReelOFF</Text>
-          </SafeAreaView>
+          <TopBar
+            feedLabel={isDiscord ? 'Discord' : isPikpak ? 'PikPak' : 'Untuk Anda'}
+            onOpenCollections={() => setCollectionsVisible(true)}
+            onOpenSettings={() => setIsSettingsVisible(true)}
+            leftIcon={appMode === 'manual' ? 'add' : isRemote ? 'refresh' : null}
+            leftLoading={isRemote && (remote.loading || remote.loadingMore)}
+            onLeftPress={appMode === 'manual' ? handleManualPath : remote.refresh}
+          />
 
-          <View style={{ position: 'absolute', top: 90, zIndex: 10, width: '100%' }}>
-            {isDiscord ? (
-              <ChannelChips
-                channels={discord.config.channels}
-                activeChannelId={discord.config.activeChannelId}
-                onSelect={discord.selectChannel}
-              />
-            ) : isPikpak ? null : (
+          {!isRemote && (
+            <View style={{ position: 'absolute', top: 96, zIndex: 10, width: '100%' }}>
               <AlbumChips selectedAlbumId={selectedAlbumId} onSelect={handleAlbumSelect} />
-            )}
-          </View>
-
-          <SafeAreaView style={styles.addMoreContainer} edges={['top']}>
-            {appMode === 'manual' && (
-              <TouchableOpacity style={styles.addMoreButton} onPress={handleManualPath}>
-                <Ionicons name="add" size={24} color="#fff" />
-              </TouchableOpacity>
-            )}
-            {isRemote && (
-              <TouchableOpacity
-                style={styles.addMoreButton}
-                onPress={remote.refresh}
-                disabled={remote.loading}>
-                {remote.loading || remote.loadingMore ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Ionicons name="refresh" size={20} color="#fff" />
-                )}
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={[
-                styles.addMoreButton,
-                { marginTop: appMode === 'manual' || isRemote ? 15 : 0 },
-              ]}
-              onPress={() => setCollectionsVisible(true)}>
-              <Ionicons name="bookmarks-outline" size={19} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.addMoreButton, { marginTop: 15 }]}
-              onPress={() => setIsSettingsVisible(true)}>
-              <Ionicons name="settings-outline" size={20} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
-          </SafeAreaView>
+            </View>
+          )}
         </>
       )}
 
@@ -964,40 +939,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
-  },
-  header: {
-    position: 'absolute',
-    top: 0,
-    width: '100%',
-    alignItems: 'center',
-    paddingTop: 10,
-    zIndex: 10,
-  },
-  headerText: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: 1,
-    opacity: 0.8,
-    textShadowColor: 'rgba(0, 0, 0, 0.75)',
-    textShadowOffset: { width: -1, height: 1 },
-    textShadowRadius: 10,
-  },
-  addMoreContainer: {
-    position: 'absolute',
-    top: 0,
-    right: 20,
-    paddingTop: 5,
-    zIndex: 11,
-    alignItems: 'center',
-  },
-  addMoreButton: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   text: {
     color: '#fff',

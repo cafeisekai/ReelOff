@@ -1,0 +1,98 @@
+import { Ionicons } from '@expo/vector-icons';
+import React from 'react';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+/**
+ * TikTok-style top bar: a small action on the left, two tabs in the middle
+ * ("Koleksi" | current feed) and settings on the right.
+ */
+export default function TopBar({
+  feedLabel,
+  onOpenCollections,
+  onOpenSettings,
+  leftIcon,
+  leftLoading,
+  onLeftPress,
+}) {
+  return (
+    <SafeAreaView style={styles.wrap} edges={['top']} pointerEvents="box-none">
+      <View style={styles.row} pointerEvents="box-none">
+        <View style={styles.side}>
+          {leftIcon && (
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={onLeftPress}
+              disabled={leftLoading}
+              hitSlop={8}>
+              {leftLoading ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Ionicons name={leftIcon} size={24} color="#fff" style={styles.shadow} />
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.tabs}>
+          <TouchableOpacity onPress={onOpenCollections} hitSlop={8} activeOpacity={0.7}>
+            <Text style={[styles.tab, styles.tabIdle]}>Koleksi</Text>
+          </TouchableOpacity>
+          <View style={styles.divider} />
+          <View>
+            <Text style={[styles.tab, styles.tabActive]}>{feedLabel}</Text>
+            <View style={styles.underline} />
+          </View>
+        </View>
+
+        <View style={[styles.side, styles.sideRight]}>
+          <TouchableOpacity style={styles.iconButton} onPress={onOpenSettings} hitSlop={8}>
+            <Ionicons name="settings-outline" size={23} color="#fff" style={styles.shadow} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 11 },
+  row: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+  },
+  side: { width: 48, alignItems: 'flex-start' },
+  sideRight: { alignItems: 'flex-end' },
+  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  tab: {
+    fontSize: 17,
+    fontWeight: '700',
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  tabIdle: { color: 'rgba(255,255,255,0.62)' },
+  tabActive: { color: '#fff' },
+  divider: {
+    width: 1,
+    height: 14,
+    marginHorizontal: 14,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  underline: {
+    alignSelf: 'center',
+    marginTop: 3,
+    width: 26,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: '#fff',
+  },
+  shadow: {
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+});

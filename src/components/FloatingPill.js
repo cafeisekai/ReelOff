@@ -155,30 +155,27 @@ export default function FloatingPill({ activeAsset, onDeleteVideo, collectionNam
           <TouchableOpacity style={styles.iconButton} onPress={handleFavorite} activeOpacity={0.6}>
             <Ionicons
               name={isFavorited ? 'heart' : 'heart-outline'}
-              size={26}
+              size={34}
               color={isFavorited ? '#ff2a5f' : '#fff'}
+              style={styles.iconShadow}
             />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.iconButton} onPress={handleSave} activeOpacity={0.6}>
             <Ionicons
               name={isSaved ? 'bookmark' : 'bookmark-outline'}
-              size={24}
+              size={31}
               color={isSaved ? '#ffcc00' : '#fff'}
+              style={styles.iconShadow}
             />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.iconButton} onPress={handleShare} activeOpacity={0.6}>
-            <Ionicons
-              name="paper-plane-outline"
-              size={24}
-              color="#fff"
-              style={{ marginLeft: -2 }}
-            />
+            <Ionicons name="paper-plane-outline" size={30} color="#fff" style={styles.iconShadow} />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.iconButton} onPress={handleOptions} activeOpacity={0.6}>
-            <Ionicons name="ellipsis-vertical" size={24} color="#fff" />
+            <Ionicons name="ellipsis-horizontal" size={30} color="#fff" style={styles.iconShadow} />
           </TouchableOpacity>
         </View>
       </View>
@@ -322,27 +319,27 @@ export default function FloatingPill({ activeAsset, onDeleteVideo, collectionNam
 }
 
 const styles = StyleSheet.create({
+  // TikTok-style rail: plain icons stacked on the right edge, above the seek bar.
   pillContainer: {
     position: 'absolute',
-    bottom: 50,
-    width: '100%',
+    right: 6,
+    bottom: 64,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pill: {
-    backgroundColor: 'rgba(30, 30, 30, 0.7)',
-    paddingVertical: 8,
-    paddingHorizontal: 22,
-    borderRadius: 40,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
-    gap: 20,
+    gap: 18,
+  },
+  iconShadow: {
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   iconButton: {
-    padding: 2,
-    minWidth: 35,
+    width: 52,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState, useRef, useCallback } from 'react';
@@ -17,6 +18,8 @@ import {
   ActivityIndicator,
   Image,
 } from 'react-native';
+
+import ChannelPicker from './ChannelPicker';
 
 // Pause indicator: a frosted circle with a rounded play glyph that pops in.
 function PlayBadge() {
@@ -451,10 +454,10 @@ function ActiveVideoItem({
   };
 
   const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-  // While playing the bar is a thin, non-interactive line at the very bottom.
-  // When paused (or while scrubbing) it moves up above the action pill, grows
-  // and shows timestamps, so it is easy to grab and not under the nav gesture bar.
-  const seekExpanded = (isPausedByUser || isSeeking) && !focusMode;
+  // While playing the bar is a thin, non-interactive line along the very bottom edge.
+  // It stays visible in focus mode too. When paused (or while scrubbing) it grows
+  // so it is easy to grab, and the time is shown big in the middle of the screen.
+  const seekExpanded = isPausedByUser || isSeeking;
 
   const body = (
     <View style={[styles.videoContainer, isFullscreen && styles.fullscreenContainer]}>
@@ -471,7 +474,13 @@ function ActiveVideoItem({
       </Animated.View>
 
       {/* Seek bar: thin line while playing, large scrubber while paused */}
-      {seekExpanded && (
+      {isSeeking && !isFullscreen && (
+        <View style={styles.seekClock} pointerEvents="none">
+          <Text style={styles.seekClockNow}>{formatTime(currentTime)}</Text>
+          <Text style={styles.seekClockTotal}> / {formatTime(duration)}</Text>
+        </View>
+      )}
+      {seekExpanded && isFullscreen && (
         <View
           style={[styles.seekTimes, isFullscreen && styles.seekTimesFullscreen]}
           pointerEvents="none">
@@ -479,31 +488,29 @@ function ActiveVideoItem({
           <Text style={[styles.seekTimeText, styles.seekTimeTotal]}>{formatTime(duration)}</Text>
         </View>
       )}
-      {!focusMode && (
-        <View
-          ref={progressBarRef}
-          collapsable={false}
-          pointerEvents={seekExpanded ? 'auto' : 'none'}
-          style={
-            seekExpanded
-              ? [styles.seekHitAreaExpanded, isFullscreen && styles.seekHitAreaFullscreen]
-              : styles.progressHitArea
-          }
-          {...progressPanResponder.panHandlers}>
-          <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
-            <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
-            {seekExpanded && (
-              <View
-                style={[
-                  styles.seekThumb,
-                  isSeeking && styles.seekThumbActive,
-                  { left: `${progressPercent}%` },
-                ]}
-              />
-            )}
-          </View>
+      <View
+        ref={progressBarRef}
+        collapsable={false}
+        pointerEvents={seekExpanded ? 'auto' : 'none'}
+        style={
+          seekExpanded
+            ? [styles.seekHitAreaExpanded, isFullscreen && styles.seekHitAreaFullscreen]
+            : styles.progressHitArea
+        }
+        {...progressPanResponder.panHandlers}>
+        <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
+          <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
+          {seekExpanded && (
+            <View
+              style={[
+                styles.seekThumb,
+                isSeeking && styles.seekThumbActive,
+                { left: `${progressPercent}%` },
+              ]}
+            />
+          )}
         </View>
-      )}
+      </View>
 
       {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like,
           hold = focus mode (hide/show buttons). They all keep working in focus mode. */}
@@ -720,21 +727,85 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus }) {
 }
 
 // TikTok-style caption: author, channel and message text from Discord.
-function DiscordCaption({ asset }) {
+function DiscordCaption({ asset, picker }) {
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState(null);
+  const chipRef = useRef(null);
+  const isPikpak = asset.source === 'pikpak';
+  const canPick = !isPikpak && picker?.channels?.length > 1;
+
+  const openPicker = () => {
+    chipRef.current?.measureInWindow((x, y) => {
+      setAnchor({ x, y });
+      setOpen(true);
+    });
+  };
+
+  // "@Server #channel" on top, who posted it (and the thread) below, then the text.
+  const server = isPikpak ? asset.filename : asset.guildName || asset.author;
+  const channelLabel = `#${asset.channelName}`;
+  const byLine = isPikpak
+    ? null
+    : [
+        asset.guildName ? asset.author : null,
+        asset.threadName ? `thread: ${asset.threadName}` : null,
+      ]
+        .filter(Boolean)
+        .join('  ·  ');
+
   return (
-    <View style={styles.captionBox} pointerEvents="none">
-      <Text style={styles.captionAuthor} numberOfLines={1}>
-        {asset.source === 'pikpak' ? asset.filename : `@${asset.author}`}
-        <Text style={styles.captionChannel}>
-          {asset.source === 'pikpak' ? `  ·  ${asset.channelName}` : `  ·  #${asset.channelName}`}
-        </Text>
-      </Text>
-      {!!asset.caption && asset.source !== 'pikpak' && (
-        <Text style={styles.captionText} numberOfLines={3}>
-          {asset.caption}
-        </Text>
+    <>
+      <LinearGradient
+        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
+        style={styles.captionShade}
+        pointerEvents="none"
+      />
+      <View style={styles.captionBox} pointerEvents="box-none">
+        <View style={styles.captionTitleRow} pointerEvents="box-none">
+          <Text style={styles.captionAuthor} numberOfLines={1} pointerEvents="none">
+            {isPikpak ? server : `@${server}`}
+          </Text>
+          {isPikpak ? (
+            <Text style={styles.captionChannel} numberOfLines={1} pointerEvents="none">
+              {`  ·  ${asset.channelName}`}
+            </Text>
+          ) : (
+            <Pressable
+              ref={chipRef}
+              collapsable={false}
+              disabled={!canPick}
+              onPress={openPicker}
+              hitSlop={8}
+              style={styles.channelChip}>
+              <Text style={styles.channelChipText} numberOfLines={1}>
+                {channelLabel}
+              </Text>
+              {canPick && <Ionicons name="chevron-down" size={13} color="#fff" />}
+            </Pressable>
+          )}
+        </View>
+        {!!byLine && (
+          <Text style={styles.captionBy} numberOfLines={1} pointerEvents="none">
+            {byLine}
+          </Text>
+        )}
+        {!!asset.caption && !isPikpak && (
+          <Text style={styles.captionText} numberOfLines={3} pointerEvents="none">
+            {asset.caption}
+          </Text>
+        )}
+      </View>
+      {canPick && (
+        <ChannelPicker
+          visible={open}
+          anchor={anchor}
+          channels={picker.channels}
+          activeChannelId={picker.activeChannelId}
+          onSelect={picker.onSelect}
+          onClose={() => setOpen(false)}
+        />
       )}
-    </View>
+    </>
   );
 }
 
@@ -784,6 +855,7 @@ export default function VideoItem({
   onToggleFocus,
   onMediaError,
   hideOverlay,
+  channelPicker,
 }) {
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const isImage = asset.kind === 'image';
@@ -819,7 +891,7 @@ export default function VideoItem({
             <View style={styles.skelCard} />
           </View>
         )}
-        {showCaption && <DiscordCaption asset={asset} />}
+        {showCaption && <DiscordCaption asset={asset} picker={channelPicker} />}
       </View>
     );
   }
@@ -862,7 +934,7 @@ export default function VideoItem({
           <View style={styles.skelCard} />
         </View>
       )}
-      {showCaption && <DiscordCaption asset={asset} />}
+      {showCaption && <DiscordCaption asset={asset} picker={channelPicker} />}
     </View>
   );
 }
@@ -907,20 +979,52 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     paddingHorizontal: 40,
   },
+  captionShade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 260,
+    zIndex: 110,
+  },
   captionBox: {
     position: 'absolute',
-    left: 16,
-    right: 140,
-    bottom: 156,
+    left: 14,
+    right: 84, // leaves room for the action buttons on the right
+    bottom: 40,
     zIndex: 120,
+  },
+  captionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   captionAuthor: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
+    flexShrink: 1,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 6,
+  },
+  channelChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    maxWidth: 190,
+  },
+  channelChipText: { color: '#fff', fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  captionBy: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 3,
   },
   captionChannel: {
     color: 'rgba(255,255,255,0.7)',
@@ -1046,12 +1150,38 @@ const styles = StyleSheet.create({
   },
   seekHitAreaExpanded: {
     position: 'absolute',
-    bottom: 112, // sits right above the floating action pill
-    left: 16,
-    right: 16,
-    height: 40, // generous touch target
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 44, // generous touch target along the bottom edge
     justifyContent: 'center',
     zIndex: 300,
+  },
+  seekClock: {
+    position: 'absolute',
+    top: '42%',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    zIndex: 300,
+  },
+  seekClockNow: {
+    color: '#fff',
+    fontSize: 40,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(0,0,0,0.7)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
+  },
+  seekClockTotal: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 20,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    textShadowColor: 'rgba(0,0,0,0.7)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
   },
   seekTrackExpanded: {
     width: '100%',
@@ -1061,7 +1191,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // Landscape: no floating pill to clear, so the scrubber sits near the bottom edge.
-  seekHitAreaFullscreen: { bottom: 22, left: 48, right: 48 },
+  seekHitAreaFullscreen: { bottom: 22, left: 36, right: 36, height: 40 },
   seekTimesFullscreen: { bottom: 62, left: 52, right: 52 },
   seekTimes: {
     position: 'absolute',
