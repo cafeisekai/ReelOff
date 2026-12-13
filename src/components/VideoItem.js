@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 
 import ChannelPicker from './ChannelPicker';
+import { MAIN_ONLY } from '../utils/discord';
 import { clearFullscreenAction, setFullscreenAction } from '../utils/fullscreenBridge';
 
 // Pause indicator: a frosted circle with a rounded play glyph that pops in.
@@ -828,15 +829,45 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus }) {
 // TikTok-style caption: author, channel and message text from Discord.
 function DiscordCaption({ asset, picker }) {
   const [open, setOpen] = useState(false);
+  const [openThread, setOpenThread] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const chipRef = useRef(null);
+  const threadChipRef = useRef(null);
   const isPikpak = asset.source === 'pikpak';
   const canPick = !isPikpak && picker?.channels?.length > 1;
+
+  // Threads of this item's channel. The thread drop-down works like the channel one.
+  const threadList = (!isPikpak && picker?.threads?.[asset.parentId]) || [];
+  const canPickThread = threadList.length > 0;
+  const parentChannel = picker?.channels?.find((c) => c.id === asset.parentId);
+  const isForum = parentChannel?.type === 15 || parentChannel?.type === 16;
+  const threadRows = [
+    {
+      id: null,
+      label: picker?.includeThreads || isForum ? 'Semua thread' : 'Channel utama',
+    },
+    ...(picker?.includeThreads && !isForum
+      ? [{ id: MAIN_ONLY, label: 'Hanya channel utama' }]
+      : []),
+    ...threadList.map((t) => ({ id: t.id, label: t.name })),
+  ];
+  const activeThreadId =
+    picker?.activeChannelId === asset.parentId ? picker?.activeThreadId || null : null;
+  const channelRows = [
+    { id: null, label: 'Semua channel' },
+    ...(picker?.channels || []).map((c) => ({ id: c.id, label: `#${c.name}` })),
+  ];
 
   const openPicker = () => {
     chipRef.current?.measureInWindow((x, y) => {
       setAnchor({ x, y });
       setOpen(true);
+    });
+  };
+  const openThreadPicker = () => {
+    threadChipRef.current?.measureInWindow((x, y) => {
+      setAnchor({ x, y });
+      setOpenThread(true);
     });
   };
 
@@ -847,7 +878,7 @@ function DiscordCaption({ asset, picker }) {
     ? null
     : [
         asset.guildName ? asset.author : null,
-        asset.threadName ? `thread: ${asset.threadName}` : null,
+        asset.threadName && !canPickThread ? `thread: ${asset.threadName}` : null,
       ]
         .filter(Boolean)
         .join('  ·  ');
@@ -882,6 +913,20 @@ function DiscordCaption({ asset, picker }) {
               {canPick && <Ionicons name="chevron-down" size={13} color="#fff" />}
             </Pressable>
           )}
+          {canPickThread && (
+            <Pressable
+              ref={threadChipRef}
+              collapsable={false}
+              onPress={openThreadPicker}
+              hitSlop={8}
+              style={styles.channelChip}>
+              <Ionicons name="chatbubbles-outline" size={12} color="#fff" />
+              <Text style={styles.channelChipText} numberOfLines={1}>
+                {asset.threadName || 'thread'}
+              </Text>
+              <Ionicons name="chevron-down" size={13} color="#fff" />
+            </Pressable>
+          )}
         </View>
         {!!byLine && (
           <Text style={styles.captionBy} numberOfLines={1} pointerEvents="none">
@@ -898,10 +943,20 @@ function DiscordCaption({ asset, picker }) {
         <ChannelPicker
           visible={open}
           anchor={anchor}
-          channels={picker.channels}
-          activeChannelId={picker.activeChannelId}
+          rows={channelRows}
+          activeId={picker.activeChannelId}
           onSelect={picker.onSelect}
           onClose={() => setOpen(false)}
+        />
+      )}
+      {canPickThread && (
+        <ChannelPicker
+          visible={openThread}
+          anchor={anchor}
+          rows={threadRows}
+          activeId={activeThreadId}
+          onSelect={(id) => picker.onSelectThread(asset.parentId, id)}
+          onClose={() => setOpenThread(false)}
         />
       )}
     </>

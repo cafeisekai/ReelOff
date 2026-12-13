@@ -151,15 +151,30 @@ export async function fetchThreads(token, channel) {
   return [...found.values()];
 }
 
+/** Thread filter value meaning "the channel's own messages only, no threads". */
+export const MAIN_ONLY = '__main__';
+
 /**
- * Everything that should be read for a channel: the channel itself (unless it is a
- * forum) and, when asked for (always for forums), its threads.
+ * Everything that should be read for a channel, given its threads and the chosen filter:
+ * - a thread id: just that thread;
+ * - MAIN_ONLY: just the channel itself;
+ * - nothing chosen: the channel itself (unless it is a forum) plus, when asked for
+ *   (always for forums), all of its threads.
  */
-export async function resolveSources(token, channel, { includeThreads }) {
+export function pickSources(channel, threads, { includeThreads, threadId = null } = {}) {
   const forum = isForumChannel(channel);
-  const sources = forum ? [] : [channel];
-  if (includeThreads || forum) sources.push(...(await fetchThreads(token, channel)));
-  return sources;
+  if (threadId && threadId !== MAIN_ONLY) {
+    const one = threads.find((t) => t.id === threadId);
+    if (one) return [one];
+  }
+  if (threadId === MAIN_ONLY && !forum) return [channel];
+  return [...(forum ? [] : [channel]), ...(includeThreads || forum ? threads : [])];
+}
+
+export async function resolveSources(token, channel, { includeThreads, threadId = null }) {
+  const forum = isForumChannel(channel);
+  const threads = includeThreads || forum || threadId ? await fetchThreads(token, channel) : [];
+  return pickSources(channel, threads, { includeThreads, threadId });
 }
 
 function posterFor(proxyUrl) {

@@ -595,11 +595,15 @@ export default function HomeScreen() {
         onMediaError={isRemote ? remote.onMediaError : undefined}
         suspended={collectionsVisible || !!playing}
         channelPicker={
-          isDiscord && discord.config.channels.length > 1
+          isDiscord && discord.config.channels.length > 0
             ? {
                 channels: discord.config.channels,
                 activeChannelId: discord.config.activeChannelId,
                 onSelect: discord.selectChannel,
+                threads: discord.threadMap,
+                activeThreadId: discord.config.activeThreadId,
+                includeThreads: discord.config.includeThreads,
+                onSelectThread: discord.selectThread,
               }
             : undefined
         }

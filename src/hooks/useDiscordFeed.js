@@ -6,9 +6,10 @@ import { AppState } from 'react-native';
 import {
   fetchChannelMedia,
   fetchRandomMediaFromSources,
+  fetchThreads,
   getGuildName,
   normalizeToken,
-  resolveSources,
+  pickSources,
   shuffleInPlace,
 } from '../utils/discord';
 
@@ -28,6 +29,8 @@ export const INTENT_NOTICE =
 const DEFAULT_CONFIG = {
   channels: [],
   activeChannelId: null,
+  // Thread filter for the active channel: null = default, MAIN_ONLY, or a thread id.
+  activeThreadId: null,
   shuffle: true,
   includeThreads: false,
 };
@@ -46,6 +49,8 @@ export function useDiscordFeed(enabled) {
   const [notice, setNotice] = useState(null);
   const [fetchedOnce, setFetchedOnce] = useState(false);
   const [feedVersion, setFeedVersion] = useState(0);
+  // Threads of every channel that was read, for the thread drop-down: { [channelId]: [{ id, name }] }.
+  const [threadMap, setThreadMap] = useState({});
 
   const hidden = useRef(new Set());
   const cursors = useRef({});
@@ -124,13 +129,24 @@ export function useDiscordFeed(enabled) {
         setError(null);
         setNotice(null);
         try {
-          const lists = await Promise.all(
-            targets.map((ch) =>
-              resolveSources(token, ch, { includeThreads: config.includeThreads })
-            )
+          const found = await Promise.all(
+            targets.map(async (ch) => ({ ch, threads: await fetchThreads(token, ch) }))
           );
           if (gen !== generation.current) return;
-          sources.current = lists.map((list, i) => ({ channel: targets[i], list }));
+          // A thread filter only makes sense while exactly one channel is read.
+          const threadId = targets.length === 1 ? config.activeThreadId : null;
+          sources.current = found.map(({ ch, threads }) => ({
+            channel: ch,
+            list: pickSources(ch, threads, { includeThreads: config.includeThreads, threadId }),
+          }));
+          setThreadMap(
+            Object.fromEntries(
+              found.map(({ ch, threads }) => [
+                ch.id,
+                threads.map((t) => ({ id: t.id, name: t.name })),
+              ])
+            )
+          );
         } catch (e) {
           sources.current = targets.map((ch) => ({ channel: ch, list: [ch] }));
         }
@@ -229,7 +245,7 @@ export function useDiscordFeed(enabled) {
         }
       }
     },
-    [token, targets, config.shuffle, config.includeThreads]
+    [token, targets, config.shuffle, config.includeThreads, config.activeThreadId]
   );
 
   // Reload whenever the source changes (channel, token, shuffle).
@@ -279,6 +295,7 @@ export function useDiscordFeed(enabled) {
       shuffle,
       includeThreads: Boolean(includeThreads),
       activeChannelId: stillThere ? config.activeChannelId : null,
+      activeThreadId: stillThere ? config.activeThreadId : null,
     });
   };
 
@@ -286,7 +303,16 @@ export function useDiscordFeed(enabled) {
     if (channelId === config.activeChannelId) return;
     setItems([]);
     setLoading(true);
-    await persistConfig({ ...config, activeChannelId: channelId });
+    await persistConfig({ ...config, activeChannelId: channelId, activeThreadId: null });
+  };
+
+  /** Picks a thread (or the "all" / "main only" filters) of one channel; switches to that channel. */
+  const selectThread = async (channelId, threadId) => {
+    const next = threadId || null;
+    if (channelId === config.activeChannelId && next === (config.activeThreadId || null)) return;
+    setItems([]);
+    setLoading(true);
+    await persistConfig({ ...config, activeChannelId: channelId, activeThreadId: next });
   };
 
   const hideItem = async (id) => {
@@ -322,7 +348,9 @@ export function useDiscordFeed(enabled) {
     refresh,
     onMediaError,
     saveSettings,
+    threadMap,
     selectChannel,
+    selectThread,
     hideItem,
     clearHidden,
   };
