@@ -37,6 +37,8 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
 - **Tombol Fullscreen** untuk video landscape: layar diputar otomatis ke mode miring, dan semua
   gestur tetap berfungsi.
 - **Ikon play modern** saat video dijeda.
+- **Tampilan ala TikTok**: tombol di sisi kanan, keterangan di kiri bawah, bilah atas bertab, dan
+  seek bar tipis di tepi bawah.
 - **Mode fokus**: tahan layar untuk menyembunyikan semua tombol.
 - **Mode acak yang benar-benar acak** untuk Discord dan PikPak (lihat di bawah).
 - **Suka dan Koleksi**: simpan video ke "Disukai" atau koleksi buatan sendiri, seperti TikTok.
@@ -45,28 +47,29 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
 
 ### Mode fokus
 
-Tahan layar (bagian kiri atau tengah) sampai terasa getar. Semua tombol, keterangan, dan seek bar
-hilang, tersisa video saja. Mode ini **menetap** saat kamu menggeser ke video lain. Geser kiri/kanan
+Tahan layar (bagian kiri atau tengah) sampai terasa getar. Semua tombol dan keterangan hilang,
+tersisa video dan **seek bar tipis** di tepi bawah. Mode ini **menetap** saat kamu menggeser ke video lain. Geser kiri/kanan
 untuk seek, ketuk untuk jeda, dan geser atas/bawah untuk pindah video tetap berfungsi. Tahan lagi
 untuk mengembalikan tampilan.
 
 ### Gestur
 
-| Gestur                              | Fungsi                                                                                                          |
-| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
-| Geser atas / bawah                  | Video berikutnya / sebelumnya                                                                                   |
-| Geser **kiri / kanan**              | Mundur / maju. Satu usapan selebar layar sekitar 90 detik                                                       |
-| Ketuk sekali                        | Jeda / lanjut                                                                                                   |
-| Ketuk dua kali                      | Suka (getar + animasi hati). Masuk ke koleksi “Disukai”                                                         |
-| Tahan (kiri/tengah)                 | **Mode fokus**: sembunyikan semua tombol. Tahan lagi untuk kembali                                              |
-| Tahan (sisi kanan)                  | Percepat putar selama ditahan                                                                                   |
-| Seek bar (saat dijeda)              | Sentuh atau seret untuk melompat ke posisi tertentu                                                             |
-| Tombol **Fullscreen**               | Putar layar ke landscape (muncul hanya di video landscape)                                                      |
-| Tombol **Keluar** (di Fullscreen)   | Kembali ke mode potret. Memudar sendiri; sentuh layar untuk memunculkannya. Tombol Kembali di HP juga berfungsi |
-| Ikon **penanda buku** (bawah video) | Simpan video ke koleksi                                                                                         |
-| Ikon **hati** (bawah video)         | Suka / batal suka                                                                                               |
-| Ikon penanda buku (kanan atas)      | Buka halaman **Koleksi**                                                                                        |
-| Ikon roda gigi (kanan atas)         | Pengaturan sumber video, rasio tampilan, dan kecepatan                                                          |
+| Gestur                             | Fungsi                                                                                                          |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
+| Geser atas / bawah                 | Video berikutnya / sebelumnya                                                                                   |
+| Geser **kiri / kanan**             | Mundur / maju. Satu usapan selebar layar sekitar 90 detik                                                       |
+| Ketuk sekali                       | Jeda / lanjut                                                                                                   |
+| Ketuk dua kali                     | Suka (getar + animasi hati). Masuk ke koleksi “Disukai”                                                         |
+| Tahan (kiri/tengah)                | **Mode fokus**: sembunyikan semua tombol. Tahan lagi untuk kembali                                              |
+| Tahan (sisi kanan)                 | Percepat putar selama ditahan                                                                                   |
+| Seek bar (tepi bawah)              | Selalu tampil tipis, juga di mode fokus. Saat dijeda ia menebal: sentuh atau seret untuk melompat               |
+| Tombol **Fullscreen**              | Putar layar ke landscape (muncul hanya di video landscape)                                                      |
+| Tombol **Keluar** (di Fullscreen)  | Kembali ke mode potret. Memudar sendiri; sentuh layar untuk memunculkannya. Tombol Kembali di HP juga berfungsi |
+| Ikon **penanda buku** (sisi kanan) | Simpan video ke koleksi                                                                                         |
+| Ikon **hati** (sisi kanan)         | Suka / batal suka                                                                                               |
+| Tab **Koleksi** (atas)             | Buka halaman **Koleksi**                                                                                        |
+| Ikon roda gigi (kanan atas)        | Pengaturan sumber video, rasio tampilan, dan kecepatan                                                          |
+| **#channel** (kiri bawah, Discord) | Ketuk untuk memilih channel lain dari daftar kecil. Ketuk di luar daftar untuk menutup                          |
 
 ---
 
@@ -181,7 +184,13 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
 
 - Feed tidak ada habisnya: pesan lama dimuat otomatis saat kamu mendekati akhir.
 - Mendukung lampiran video dan gambar, GIF dari Tenor/Giphy, dan pesan yang di-_forward_.
-- Bisa memakai beberapa channel sekaligus, dengan tombol pilihan **Semua / #channel** di atas feed.
+- Bisa memakai beberapa channel sekaligus. Di kiri bawah video tertulis **@NamaServer #channel**;
+  ketuk **#channel** untuk membuka daftar kecil dan pindah channel (atau pilih **Semua channel**).
+  Daftar ditutup dengan mengetuk di luar daftar.
+- **Sertakan thread** (di pengaturan Discord): video di dalam thread channel ikut diputar, begitu
+  juga postingan **forum** (channel forum selalu membaca thread-nya). Yang terbaca: semua thread
+  aktif dan 300 thread publik terarsip terbaru per channel. Thread **privat** hanya terbaca kalau
+  bot sudah ditambahkan ke thread itu. Nama thread tampil di bawah nama server.
 - Menu **⋮** menyediakan **Simpan ke Galeri**, **Buka di Discord**, dan **Sembunyikan dari Feed**.
 - Link media Discord kedaluwarsa sekitar 24 jam. Feed dimuat ulang otomatis saat aplikasi dibuka
   kembali setelah lebih dari 6 jam, atau saat ada video yang gagal diputar.
@@ -309,7 +318,9 @@ Struktur kode utama:
 | `src/screens/HomeScreen.js`             | Layar utama, pengaturan, dan pemilihan sumber                    |
 | `src/components/VideoFeed.js`           | Daftar vertikal dan perpindahan halaman                          |
 | `src/components/VideoItem.js`           | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
-| `src/components/FloatingPill.js`        | Panel tombol bawah (suka, bagikan, menu)                         |
+| `src/components/FloatingPill.js`        | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)          |
+| `src/components/TopBar.js`              | Bilah atas bertab (Koleksi, feed) dan tombol pengaturan          |
+| `src/components/ChannelPicker.js`       | Daftar kecil pemilih channel di keterangan video                 |
 | `src/utils/discord.js`                  | Klien REST Discord dan penerjemah pesan menjadi item feed        |
 | `src/hooks/useDiscordFeed.js`           | Status dan pemuatan feed Discord                                 |
 | `src/utils/pikpak.js`                   | Klien PikPak: login, refresh token, daftar file, pemindai folder |
