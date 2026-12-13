@@ -5,7 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 /**
  * TikTok-style top bar: a small action on the left, two tabs in the middle
- * ("Koleksi" | current feed) and settings on the right.
+ * ("Koleksi" | current feed) and settings on the right. The Fullscreen icon sits
+ * right under the left action and only exists while a landscape video is playing
+ * (`onFullscreen` is undefined otherwise).
  */
 export default function TopBar({
   feedLabel,
@@ -14,6 +16,7 @@ export default function TopBar({
   leftIcon,
   leftLoading,
   onLeftPress,
+  onFullscreen,
 }) {
   return (
     <SafeAreaView style={styles.wrap} edges={['top']} pointerEvents="box-none">
@@ -51,6 +54,18 @@ export default function TopBar({
           </TouchableOpacity>
         </View>
       </View>
+
+      {onFullscreen && (
+        <View style={styles.belowRow} pointerEvents="box-none">
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={onFullscreen}
+            hitSlop={8}
+            activeOpacity={0.7}>
+            <Ionicons name="expand" size={22} color="#fff" style={styles.shadow} />
+          </TouchableOpacity>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -63,6 +78,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
   },
+  // Same left padding as `row`, so the icon lines up exactly under the left action.
+  belowRow: { paddingHorizontal: 12, alignItems: 'flex-start' },
   side: { width: 48, alignItems: 'flex-start' },
   sideRight: { alignItems: 'flex-end' },
   iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

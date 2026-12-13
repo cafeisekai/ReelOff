@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 
 import ChannelPicker from './ChannelPicker';
+import { clearFullscreenAction, setFullscreenAction } from '../utils/fullscreenBridge';
 
 // Pause indicator: a frosted circle with a rounded play glyph that pops in.
 function PlayBadge() {
@@ -78,8 +79,8 @@ function ActiveVideoItem({
   // separate window that our gesture layer cannot receive touches from.
   const [isFullscreen, setIsFullscreen] = useState(false);
   const isFullscreenRef = useRef(false);
-  // In fullscreen the floating "Keluar" button fades out after a few seconds and
-  // comes back whenever the screen is touched, so it never sits on top of the video.
+  // In fullscreen the exit button and the control panel fade out after a few seconds
+  // and come back whenever the screen is touched, so they never sit on top of the video.
   const [controlsVisible, setControlsVisible] = useState(true);
   const controlsOpacity = useRef(new Animated.Value(1)).current;
   const controlsTimer = useRef(null);
@@ -396,29 +397,47 @@ function ActiveVideoItem({
     controlsTimer.current = setTimeout(() => setControlsVisible(false), CONTROLS_HIDE_MS);
   }, []);
 
+  // Fullscreen controls stay up while paused or scrubbing, and fade out after a few
+  // idle seconds while playing.
+  const fsShown = controlsVisible || isPausedByUser;
   useEffect(() => {
     Animated.timing(controlsOpacity, {
-      toValue: controlsVisible ? 1 : 0,
+      toValue: fsShown ? 1 : 0,
       duration: 220,
       useNativeDriver: true,
     }).start();
-  }, [controlsVisible, controlsOpacity]);
+  }, [fsShown, controlsOpacity]);
 
   useEffect(() => {
-    if (isFullscreen) showControls();
-    else if (controlsTimer.current) clearTimeout(controlsTimer.current);
-  }, [isFullscreen, showControls]);
+    if (!isFullscreen) {
+      if (controlsTimer.current) clearTimeout(controlsTimer.current);
+      return;
+    }
+    if (isSeeking) {
+      // Never fade the panel away under the finger while scrubbing.
+      if (controlsTimer.current) clearTimeout(controlsTimer.current);
+      setControlsVisible(true);
+    } else {
+      showControls();
+    }
+  }, [isFullscreen, isSeeking, showControls]);
 
   useEffect(() => () => controlsTimer.current && clearTimeout(controlsTimer.current), []);
 
   const enterFullscreen = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     isFullscreenRef.current = true;
+    // Hide the status bar BEFORE the Modal opens: on Android a Modal copies the
+    // activity's system-bar state only at the moment it is shown, so hiding it
+    // afterwards (from an effect) leaves the clock and battery on top of the video.
+    StatusBar.setHidden(true);
     try {
       await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
     } catch (e) {
       console.warn('Could not rotate to landscape:', e);
     }
+    // Let the rotation and the hidden status bar settle before the Modal reads them.
+    await new Promise((resolve) => setTimeout(resolve, 150));
     setIsFullscreen(true);
     setIsPausedByUser(false);
     if (player && !player.playing) player.play();
@@ -427,6 +446,7 @@ function ActiveVideoItem({
   const exitFullscreen = async () => {
     isFullscreenRef.current = false;
     setIsFullscreen(false);
+    StatusBar.setHidden(false);
     try {
       await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
     } catch (e) {
@@ -438,15 +458,47 @@ function ActiveVideoItem({
   useEffect(() => {
     return () => {
       if (isFullscreenRef.current) {
+        StatusBar.setHidden(false);
         ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
       }
     };
   }, []);
 
+  // The Fullscreen button lives in the top bar: hand it this video's "enter" action
+  // while the video is landscape, active and not already fullscreen.
+  const enterRef = useRef(enterFullscreen);
+  enterRef.current = enterFullscreen;
+  const fullscreenAction = useMemo(() => ({ enter: () => enterRef.current() }), []);
+  const canFullscreen = isLandscapeVideo && isActive && !focusMode && !isFullscreen;
   useEffect(() => {
-    StatusBar.setHidden(isFullscreen, 'fade');
-    return () => StatusBar.setHidden(false, 'fade');
-  }, [isFullscreen]);
+    if (!canFullscreen) return undefined;
+    setFullscreenAction(fullscreenAction);
+    return () => clearFullscreenAction(fullscreenAction);
+  }, [canFullscreen, fullscreenAction]);
+
+  const togglePlayback = () => {
+    Haptics.selectionAsync();
+    if (player.playing) {
+      player.pause();
+      setIsPausedByUser(true);
+    } else {
+      player.play();
+      setIsPausedByUser(false);
+    }
+    showControls();
+  };
+
+  const skipBy = (seconds) => {
+    Haptics.selectionAsync();
+    const total = latest.current.duration;
+    const next = Math.max(
+      0,
+      Math.min((player.currentTime || 0) + seconds, Math.max(0, total - 0.1))
+    );
+    player.currentTime = next;
+    setCurrentTime(next);
+    showControls();
+  };
 
   const toggleFit = (e) => {
     e.stopPropagation();
@@ -480,37 +532,27 @@ function ActiveVideoItem({
           <Text style={styles.seekClockTotal}> / {formatTime(duration)}</Text>
         </View>
       )}
-      {seekExpanded && isFullscreen && (
+      {!isFullscreen && (
         <View
-          style={[styles.seekTimes, isFullscreen && styles.seekTimesFullscreen]}
-          pointerEvents="none">
-          <Text style={styles.seekTimeText}>{formatTime(currentTime)}</Text>
-          <Text style={[styles.seekTimeText, styles.seekTimeTotal]}>{formatTime(duration)}</Text>
+          ref={progressBarRef}
+          collapsable={false}
+          pointerEvents={seekExpanded ? 'auto' : 'none'}
+          style={seekExpanded ? styles.seekHitAreaExpanded : styles.progressHitArea}
+          {...progressPanResponder.panHandlers}>
+          <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
+            <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
+            {seekExpanded && (
+              <View
+                style={[
+                  styles.seekThumb,
+                  isSeeking && styles.seekThumbActive,
+                  { left: `${progressPercent}%` },
+                ]}
+              />
+            )}
+          </View>
         </View>
       )}
-      <View
-        ref={progressBarRef}
-        collapsable={false}
-        pointerEvents={seekExpanded ? 'auto' : 'none'}
-        style={
-          seekExpanded
-            ? [styles.seekHitAreaExpanded, isFullscreen && styles.seekHitAreaFullscreen]
-            : styles.progressHitArea
-        }
-        {...progressPanResponder.panHandlers}>
-        <View style={seekExpanded ? styles.seekTrackExpanded : styles.progressContainer}>
-          <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
-          {seekExpanded && (
-            <View
-              style={[
-                styles.seekThumb,
-                isSeeking && styles.seekThumbActive,
-                { left: `${progressPercent}%` },
-              ]}
-            />
-          )}
-        </View>
-      </View>
 
       {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like,
           hold = focus mode (hide/show buttons). They all keep working in focus mode. */}
@@ -548,28 +590,85 @@ function ActiveVideoItem({
         </Pressable>
       </View>
 
-      {isLandscapeVideo && isActive && !focusMode && !isFullscreen && (
-        <TouchableOpacity
-          style={styles.fullscreenButton}
-          activeOpacity={0.75}
-          onPress={enterFullscreen}>
-          <Ionicons name="expand" size={16} color="#fff" />
-          <Text style={styles.fullscreenText}>Fullscreen</Text>
-        </TouchableOpacity>
-      )}
+      {isFullscreen && (
+        <>
+          {/* Thin line along the bottom edge: visible when the panel has faded out. */}
+          <Animated.View
+            style={[styles.fsThinLine, { opacity: Animated.subtract(1, controlsOpacity) }]}
+            pointerEvents="none">
+            <View style={[styles.progressBar, { width: `${progressPercent}%` }]} />
+          </Animated.View>
 
-      {isFullscreen && !focusMode && (
-        <Animated.View
-          style={[styles.exitFullscreenWrap, { opacity: controlsOpacity }]}
-          pointerEvents={controlsVisible ? 'auto' : 'none'}>
-          <TouchableOpacity
-            style={styles.exitFullscreenButton}
-            activeOpacity={0.75}
-            onPress={exitFullscreen}>
-            <Ionicons name="contract" size={16} color="#fff" />
-            <Text style={styles.fullscreenText}>Keluar</Text>
-          </TouchableOpacity>
-        </Animated.View>
+          {!focusMode && (
+            <>
+              <Animated.View
+                style={[styles.fsExitWrap, { opacity: controlsOpacity }]}
+                pointerEvents={fsShown ? 'auto' : 'none'}>
+                <TouchableOpacity
+                  style={styles.fsGlassButton}
+                  activeOpacity={0.75}
+                  hitSlop={8}
+                  onPress={exitFullscreen}>
+                  <Ionicons name="contract" size={20} color="#fff" />
+                </TouchableOpacity>
+              </Animated.View>
+
+              <Animated.View
+                style={[styles.fsPanelWrap, { opacity: controlsOpacity }]}
+                pointerEvents={fsShown ? 'box-none' : 'none'}
+                onTouchStart={showControls}>
+                <LinearGradient
+                  colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
+                  style={styles.fsScrim}
+                  pointerEvents="none"
+                />
+                <View style={styles.fsPanel}>
+                  <View style={styles.fsTransport}>
+                    <TouchableOpacity
+                      style={styles.fsTransportButton}
+                      activeOpacity={0.7}
+                      hitSlop={6}
+                      onPress={() => skipBy(-10)}>
+                      <MaterialIcons name="replay-10" size={26} color="#fff" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.fsPlayButton}
+                      activeOpacity={0.8}
+                      onPress={togglePlayback}>
+                      <Ionicons name={isPausedByUser ? 'play' : 'pause'} size={22} color="#000" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.fsTransportButton}
+                      activeOpacity={0.7}
+                      hitSlop={6}
+                      onPress={() => skipBy(10)}>
+                      <MaterialIcons name="forward-10" size={26} color="#fff" />
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.fsTime}>{formatTime(currentTime)}</Text>
+                  <View
+                    ref={progressBarRef}
+                    collapsable={false}
+                    style={styles.fsSeekHit}
+                    {...progressPanResponder.panHandlers}>
+                    <View style={styles.fsTrack}>
+                      <View style={[styles.fsFill, { width: `${progressPercent}%` }]} />
+                      <View
+                        style={[
+                          styles.fsThumb,
+                          isSeeking && styles.fsThumbActive,
+                          { left: `${progressPercent}%` },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                  <Text style={[styles.fsTime, styles.fsTimeTotal]}>{formatTime(duration)}</Text>
+                </View>
+              </Animated.View>
+            </>
+          )}
+        </>
       )}
 
       {swipeSeek && (
@@ -1095,35 +1194,94 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   fitToggleRaised: { bottom: 214 },
-  fullscreenButton: {
+  // ---------- Fullscreen (landscape) UI: glass panel in the ReelOFF style ----------
+  fsExitWrap: { position: 'absolute', top: 18, left: 44, zIndex: 280 },
+  fsGlassButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(30, 30, 30, 0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  fsThinLine: {
     position: 'absolute',
-    right: 16,
-    bottom: 166,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    zIndex: 290,
+  },
+  fsPanelWrap: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 44,
+    paddingBottom: 26,
+    paddingTop: 48,
+    zIndex: 300,
+  },
+  fsScrim: { ...StyleSheet.absoluteFillObject },
+  fsPanel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 22,
-    backgroundColor: 'rgba(30, 30, 30, 0.7)',
+    gap: 10,
+    paddingVertical: 8,
+    paddingLeft: 10,
+    paddingRight: 18,
+    borderRadius: 34,
+    backgroundColor: 'rgba(30, 30, 30, 0.55)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    zIndex: 280,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
-  fullscreenText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  exitFullscreenWrap: { position: 'absolute', top: 18, left: 44, zIndex: 280 },
-  exitFullscreenButton: {
-    flexDirection: 'row',
+  fsTransport: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  fsTransportButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  fsPlayButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 22,
-    backgroundColor: 'rgba(30, 30, 30, 0.7)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    zIndex: 280,
+    justifyContent: 'center',
+    backgroundColor: '#fff',
   },
+  fsTime: {
+    minWidth: 40,
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  fsTimeTotal: { color: 'rgba(255,255,255,0.7)' },
+  // The hit area is taller than the track so the thick bar is easy to grab; its
+  // side margin leaves room for the round thumb at both ends.
+  fsSeekHit: { flex: 1, height: 40, marginHorizontal: 9, justifyContent: 'center' },
+  fsTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.28)',
+    justifyContent: 'center',
+  },
+  fsFill: { height: '100%', borderRadius: 4, backgroundColor: '#fff' },
+  fsThumb: {
+    position: 'absolute',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    marginLeft: -9,
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.35,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  fsThumbActive: { width: 24, height: 24, borderRadius: 12, marginLeft: -12 },
   heartBurst: {
     position: 'absolute',
     width: 90,
@@ -1190,28 +1348,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.28)',
     justifyContent: 'center',
   },
-  // Landscape: no floating pill to clear, so the scrubber sits near the bottom edge.
-  seekHitAreaFullscreen: { bottom: 22, left: 36, right: 36, height: 40 },
-  seekTimesFullscreen: { bottom: 62, left: 52, right: 52 },
-  seekTimes: {
-    position: 'absolute',
-    bottom: 150,
-    left: 20,
-    right: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    zIndex: 300,
-  },
-  seekTimeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    textShadowColor: 'rgba(0,0,0,0.8)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  seekTimeTotal: { color: 'rgba(255,255,255,0.7)' },
   progressBar: {
     height: '100%',
     backgroundColor: '#fff',

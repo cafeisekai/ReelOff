@@ -7,6 +7,7 @@ import VideoFeed from './VideoFeed';
 import { useCollectionFeed } from '../hooks/useCollectionFeed';
 import { useCollections } from '../hooks/useCollections';
 import { startingAt } from '../utils/collections';
+import { useFullscreenAction } from '../utils/fullscreenBridge';
 
 /**
  * Plays one collection as a vertical feed on top of everything else. Inside it the menu
@@ -24,6 +25,7 @@ export default function CollectionFeedModal({
   const { collections, recordsOf, removeItem } = useCollections();
   const collection = collections.find((c) => c.id === collectionId) || null;
   const [focusMode, setFocusMode] = useState(false);
+  const fullscreenAction = useFullscreenAction();
 
   const active = visible && !!collection;
   const sourceKey = active ? `${collectionId}:${startKey || ''}` : null;
@@ -93,6 +95,17 @@ export default function CollectionFeedModal({
             </View>
           </SafeAreaView>
         )}
+
+        {!focusMode && fullscreenAction && (
+          <SafeAreaView style={styles.fsRow} edges={['top']} pointerEvents="box-none">
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={fullscreenAction.enter}
+              activeOpacity={0.8}>
+              <Ionicons name="expand" size={19} color="#fff" />
+            </TouchableOpacity>
+          </SafeAreaView>
+        )}
       </View>
     </Modal>
   );
@@ -110,6 +123,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    zIndex: 50,
+  },
+  // Fullscreen icon: directly under the close button.
+  fsRow: {
+    position: 'absolute',
+    top: 46,
+    left: 0,
     paddingHorizontal: 14,
     paddingTop: 8,
     zIndex: 50,

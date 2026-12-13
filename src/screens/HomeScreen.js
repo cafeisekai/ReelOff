@@ -29,6 +29,7 @@ import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
 import { galleryItemFromRecord } from '../utils/collections';
 import { resolveSavedDiscord } from '../utils/discord';
+import { useFullscreenAction } from '../utils/fullscreenBridge';
 import { ensureMediaPermission, getNativePermission } from '../utils/mediaPermissions';
 
 export default function HomeScreen() {
@@ -172,6 +173,8 @@ export default function HomeScreen() {
   const [syncStatus, setSyncStatus] = useState('Synchronizing Vault...');
   const [galleryPermissionStatus, setGalleryPermissionStatus] = useState('undetermined');
   const [isFocusMode, setIsFocusMode] = useState(false);
+  // Set while the active video is landscape: the top bar then shows the Fullscreen icon.
+  const fullscreenAction = useFullscreenAction();
 
   // Album filtering state hoisted to Home
   const [selectedAlbumId, setSelectedAlbumId] = useState(null);
@@ -611,10 +614,17 @@ export default function HomeScreen() {
             leftIcon={appMode === 'manual' ? 'add' : isRemote ? 'refresh' : null}
             leftLoading={isRemote && (remote.loading || remote.loadingMore)}
             onLeftPress={appMode === 'manual' ? handleManualPath : remote.refresh}
+            onFullscreen={fullscreenAction ? fullscreenAction.enter : undefined}
           />
 
           {!isRemote && (
-            <View style={{ position: 'absolute', top: 96, zIndex: 10, width: '100%' }}>
+            <View
+              style={{
+                position: 'absolute',
+                top: fullscreenAction ? 140 : 96,
+                zIndex: 10,
+                width: '100%',
+              }}>
               <AlbumChips selectedAlbumId={selectedAlbumId} onSelect={handleAlbumSelect} />
             </View>
           )}

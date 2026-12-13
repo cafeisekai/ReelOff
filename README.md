@@ -34,8 +34,10 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
 - **Seek bar pintar**: saat video diputar hanya berupa garis tipis. Saat dijeda, bar membesar,
   menampilkan waktu, dan pindah ke atas panel tombol sehingga mudah disentuh.
 - **Geser kiri/kanan untuk maju-mundur**: usap horizontal di layar, dan tampil pratinjau `+12s`/`−8s`.
-- **Tombol Fullscreen** untuk video landscape: layar diputar otomatis ke mode miring, dan semua
-  gestur tetap berfungsi.
+- **Tombol Fullscreen** (ikon saja, tepat di bawah ikon refresh) untuk video landscape: layar
+  diputar otomatis ke mode miring, status bar HP disembunyikan, dan semua gestur tetap berfungsi.
+  Di Fullscreen ada panel kaca di bawah: putar/jeda, mundur/maju 10 detik, waktu, dan seek bar
+  tebal berujung bulat.
 - **Ikon play modern** saat video dijeda.
 - **Tampilan ala TikTok**: tombol di sisi kanan, keterangan di kiri bawah, bilah atas bertab, dan
   seek bar tipis di tepi bawah.
@@ -54,22 +56,23 @@ untuk mengembalikan tampilan.
 
 ### Gestur
 
-| Gestur                             | Fungsi                                                                                                          |
-| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
-| Geser atas / bawah                 | Video berikutnya / sebelumnya                                                                                   |
-| Geser **kiri / kanan**             | Mundur / maju. Satu usapan selebar layar sekitar 90 detik                                                       |
-| Ketuk sekali                       | Jeda / lanjut                                                                                                   |
-| Ketuk dua kali                     | Suka (getar + animasi hati). Masuk ke koleksi “Disukai”                                                         |
-| Tahan (kiri/tengah)                | **Mode fokus**: sembunyikan semua tombol. Tahan lagi untuk kembali                                              |
-| Tahan (sisi kanan)                 | Percepat putar selama ditahan                                                                                   |
-| Seek bar (tepi bawah)              | Selalu tampil tipis, juga di mode fokus. Saat dijeda ia menebal: sentuh atau seret untuk melompat               |
-| Tombol **Fullscreen**              | Putar layar ke landscape (muncul hanya di video landscape)                                                      |
-| Tombol **Keluar** (di Fullscreen)  | Kembali ke mode potret. Memudar sendiri; sentuh layar untuk memunculkannya. Tombol Kembali di HP juga berfungsi |
-| Ikon **penanda buku** (sisi kanan) | Simpan video ke koleksi                                                                                         |
-| Ikon **hati** (sisi kanan)         | Suka / batal suka                                                                                               |
-| Tab **Koleksi** (atas)             | Buka halaman **Koleksi**                                                                                        |
-| Ikon roda gigi (kanan atas)        | Pengaturan sumber video, rasio tampilan, dan kecepatan                                                          |
-| **#channel** (kiri bawah, Discord) | Ketuk untuk memilih channel lain dari daftar kecil. Ketuk di luar daftar untuk menutup                          |
+| Gestur                              | Fungsi                                                                                                          |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------- |
+| Geser atas / bawah                  | Video berikutnya / sebelumnya                                                                                   |
+| Geser **kiri / kanan**              | Mundur / maju. Satu usapan selebar layar sekitar 90 detik                                                       |
+| Ketuk sekali                        | Jeda / lanjut                                                                                                   |
+| Ketuk dua kali                      | Suka (getar + animasi hati). Masuk ke koleksi “Disukai”                                                         |
+| Tahan (kiri/tengah)                 | **Mode fokus**: sembunyikan semua tombol. Tahan lagi untuk kembali                                              |
+| Tahan (sisi kanan)                  | Percepat putar selama ditahan                                                                                   |
+| Seek bar (tepi bawah)               | Selalu tampil tipis, juga di mode fokus. Saat dijeda ia menebal: sentuh atau seret untuk melompat               |
+| Ikon **Fullscreen** (bawah refresh) | Putar layar ke landscape (muncul hanya di video landscape)                                                      |
+| Ikon **Keluar** (di Fullscreen)     | Kembali ke mode potret. Memudar sendiri; sentuh layar untuk memunculkannya. Tombol Kembali di HP juga berfungsi |
+| Seek bar (di Fullscreen)            | Tebal, di dalam panel kaca. Sentuh atau seret untuk melompat; panel tetap tampil selama dijeda atau diseret     |
+| Ikon **penanda buku** (sisi kanan)  | Simpan video ke koleksi                                                                                         |
+| Ikon **hati** (sisi kanan)          | Suka / batal suka                                                                                               |
+| Tab **Koleksi** (atas)              | Buka halaman **Koleksi**                                                                                        |
+| Ikon roda gigi (kanan atas)         | Pengaturan sumber video, rasio tampilan, dan kecepatan                                                          |
+| **#channel** (kiri bawah, Discord)  | Ketuk untuk memilih channel lain dari daftar kecil. Ketuk di luar daftar untuk menutup                          |
 
 ---
 
@@ -319,7 +322,8 @@ Struktur kode utama:
 | `src/components/VideoFeed.js`           | Daftar vertikal dan perpindahan halaman                          |
 | `src/components/VideoItem.js`           | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
 | `src/components/FloatingPill.js`        | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)          |
-| `src/components/TopBar.js`              | Bilah atas bertab (Koleksi, feed) dan tombol pengaturan          |
+| `src/components/TopBar.js`              | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan   |
+| `src/utils/fullscreenBridge.js`         | Penghubung video aktif ke ikon Fullscreen di bilah atas          |
 | `src/components/ChannelPicker.js`       | Daftar kecil pemilih channel di keterangan video                 |
 | `src/utils/discord.js`                  | Klien REST Discord dan penerjemah pesan menjadi item feed        |
 | `src/hooks/useDiscordFeed.js`           | Status dan pemuatan feed Discord                                 |
