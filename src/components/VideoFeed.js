@@ -137,6 +137,33 @@ export default function VideoFeed({
     ]
   );
 
+  // One swipe = one video. A hard fling used to carry the list past the next page, so a
+  // video was skipped. `disableIntervalMomentum` stops at the neighbouring page, and this
+  // is the safety net: if the list still lands more than one page away from where the
+  // finger started, it is pulled back to the neighbour.
+  const dragStartIndex = useRef(null);
+  const onScrollBeginDrag = useCallback(
+    (e) => {
+      dragStartIndex.current = Math.round(e.nativeEvent.contentOffset.y / feedHeight);
+    },
+    [feedHeight]
+  );
+  const onMomentumScrollEnd = useCallback(
+    (e) => {
+      const start = dragStartIndex.current;
+      dragStartIndex.current = null;
+      if (start === null) return; // a scroll we started ourselves, not a swipe
+      const landed = Math.round(e.nativeEvent.contentOffset.y / feedHeight);
+      if (Math.abs(landed - start) > 1) {
+        flatListRef.current?.scrollToIndex({
+          index: start + Math.sign(landed - start),
+          animated: true,
+        });
+      }
+    },
+    [feedHeight]
+  );
+
   const onFeedLayout = useCallback((e) => {
     const { width: measuredWidth, height: measuredHeight } = e.nativeEvent.layout;
     // The custom Fullscreen briefly rotates the app to landscape. Keep the portrait
@@ -160,6 +187,9 @@ export default function VideoFeed({
         snapToInterval={feedHeight}
         snapToAlignment="start"
         decelerationRate="fast"
+        disableIntervalMomentum
+        onScrollBeginDrag={onScrollBeginDrag}
+        onMomentumScrollEnd={onMomentumScrollEnd}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
         initialNumToRender={1}
