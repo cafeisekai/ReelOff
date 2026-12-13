@@ -29,10 +29,12 @@ import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
 import { galleryItemFromRecord } from '../utils/collections';
 import { resolveSavedDiscord } from '../utils/discord';
+import { BackupError } from '../utils/backup';
+import { exportToFolder, exportViaShare, importFromPicker } from '../utils/backupIO';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
 import { ensureMediaPermission, getNativePermission } from '../utils/mediaPermissions';
 
-export default function HomeScreen() {
+export default function HomeScreen({ onRestored }) {
   const {
     videos,
     loading,
@@ -167,6 +169,7 @@ export default function HomeScreen() {
   }
 
   const [isSettingsVisible, setIsSettingsVisible] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
   const [isPickerVisible, setIsPickerVisible] = useState(false);
   const [isFetchingPool, setIsFetchingPool] = useState(false);
   const [galleryPool, setGalleryPool] = useState([]);
@@ -289,6 +292,67 @@ export default function HomeScreen() {
     setEndCursor(result.endCursor);
     setIsFetchingNextPage(false);
   };
+
+  // ---- Backup / restore (encrypted .reeloff file; see utils/backup.js) ----------
+  const runBackup = async (task, doneText) => {
+    setBackupBusy(true);
+    try {
+      const name = await task();
+      Alert.alert('Cadangan siap', `${doneText}\n${name}`);
+    } catch (e) {
+      // Closing the system picker rejects with a "cancel" error: not worth a message.
+      if (!/cancel/i.test(e?.message || '')) {
+        Alert.alert('Gagal mencadangkan', e?.message || String(e));
+      }
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleExportBackup = () =>
+    Alert.alert(
+      'Ekspor cadangan',
+      'Berisi sumber Discord/PikPak (termasuk token), koleksi, dan pengaturan tampilan. File-nya terenkripsi dan hanya bisa dibuka ReelOFF. Simpan di tempat yang privat.',
+      [
+        {
+          text: 'Simpan ke folder',
+          onPress: () => runBackup(exportToFolder, 'Tersimpan di folder yang kamu pilih.'),
+        },
+        {
+          text: 'Bagikan / Google Drive',
+          onPress: () => runBackup(exportViaShare, 'Pilih Drive di daftar yang muncul.'),
+        },
+        { text: 'Batal', style: 'cancel' },
+      ]
+    );
+
+  const handleImportBackup = () =>
+    Alert.alert(
+      'Impor cadangan',
+      'Pengaturan, token, dan koleksi di aplikasi ini akan diganti dengan isi cadangan. Lanjutkan?',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Pilih file',
+          onPress: async () => {
+            setBackupBusy(true);
+            try {
+              const count = await importFromPicker();
+              setIsSettingsVisible(false);
+              Alert.alert('Berhasil dipulihkan', `${count} pengaturan dipulihkan.`);
+              onRestored?.();
+            } catch (e) {
+              if (e instanceof BackupError) Alert.alert('Cadangan tidak bisa dibuka', e.message);
+              else if (!/cancel/i.test(e?.message || '')) {
+                Alert.alert('Gagal memulihkan', e?.message || String(e));
+              }
+            } finally {
+              setBackupBusy(false);
+            }
+          },
+        },
+      ]
+    );
 
   const handleReset = async () => {
     setIsSettingsVisible(false);
@@ -903,6 +967,40 @@ export default function HomeScreen() {
                       <Text style={styles.actionSub}>Fixes "Blank Screen" if decoder hangs</Text>
                     </View>
                   </View>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.modalSection}>
+                <Text style={styles.sectionLabel}>CADANGAN</Text>
+                <TouchableOpacity
+                  style={[styles.actionRow, { marginBottom: 10 }]}
+                  disabled={backupBusy}
+                  onPress={handleExportBackup}>
+                  <View style={styles.actionRowLeft}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
+                      <Ionicons name="cloud-upload-outline" size={18} color="#fff" />
+                    </View>
+                    <View>
+                      <Text style={styles.actionTitle}>Ekspor cadangan</Text>
+                      <Text style={styles.actionSub}>Ke penyimpanan lokal atau Google Drive</Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#555" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.actionRow}
+                  disabled={backupBusy}
+                  onPress={handleImportBackup}>
+                  <View style={styles.actionRowLeft}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
+                      <Ionicons name="cloud-download-outline" size={18} color="#fff" />
+                    </View>
+                    <View>
+                      <Text style={styles.actionTitle}>Impor cadangan</Text>
+                      <Text style={styles.actionSub}>Dari file .reeloff (lokal atau Drive)</Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#555" />
                 </TouchableOpacity>
               </View>
 

@@ -34,6 +34,13 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
 - **Seek bar pintar**: saat video diputar hanya berupa garis tipis. Saat dijeda, bar membesar,
   menampilkan waktu, dan pindah ke atas panel tombol sehingga mudah disentuh.
 - **Geser kiri/kanan untuk maju-mundur**: usap horizontal di layar, dan tampil pratinjau `+12s`/`−8s`.
+- **Cadangan konfigurasi** (Pengaturan → CADANGAN): ekspor semua pengaturan (sumber Discord/PikPak
+  beserta token, koleksi, tampilan) ke satu file `.reeloff`, ke folder lokal atau lewat menu
+  bagikan ke Google Drive. Impor dari file itu (pemilih file Android juga menampilkan Drive).
+  File dienkripsi AES-256-GCM dengan kunci turunan SHA-256 dan IV acak per file; file yang diubah
+  ditolak. Catatan jujur: kuncinya ada di dalam aplikasi (dan repo ini publik), jadi ini mencegah
+  file dibuka pihak lain secara biasa, bukan perlindungan terhadap orang yang membaca kode sumber.
+  Simpan file di tempat privat karena memuat token bot.
 - **Tombol Fullscreen** (ikon saja, tepat di bawah ikon refresh) untuk video landscape: layar
   diputar otomatis ke mode miring, status bar HP disembunyikan, dan semua gestur tetap berfungsi.
   Di Fullscreen ada panel kaca di bawah: putar/jeda, mundur/maju 10 detik, waktu, dan seek bar
@@ -193,7 +200,17 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
 - **Sertakan thread** (di pengaturan Discord): video di dalam thread channel ikut diputar, begitu
   juga postingan **forum** (channel forum selalu membaca thread-nya). Yang terbaca: semua thread
   aktif dan 300 thread publik terarsip terbaru per channel. Thread **privat** hanya terbaca kalau
-  bot sudah ditambahkan ke thread itu. Nama thread tampil di bawah nama server.
+  bot sudah ditambahkan ke thread itu.
+- **Drop-down thread**: kalau channel punya thread, di keterangan video muncul chip thread di
+  samping chip channel. Ketuk untuk memilih satu thread saja, **Semua thread**, atau **Hanya
+  channel utama**. Memilih thread dari channel lain otomatis pindah ke channel itu.
+- **Playlist (video yang dipotong)**: batas unggah Discord 500 MB, jadi video besar dipotong dan
+  diunggah per part. Nama file yang mengandung `part1`, `part 2`, `pt3`, `bagian 4`, `p5`, atau
+  `(2 of 5)` dikenali sebagai part. Di keterangan muncul chip **Part N**: ketuk untuk melihat dan
+  memilih part lain. Saat satu part selesai, part berikutnya otomatis diputar (bisa dimatikan di
+  pengaturan Discord). Part terakhir mengulang seperti biasa. Nama yang hanya berakhiran angka
+  (`klip_2`) tidak menampilkan chip, tapi tetap dilanjutkan kalau angka berikutnya ada.
+  Playlist hanya aktif di feed Discord.
 - Menu **⋮** menyediakan **Simpan ke Galeri**, **Buka di Discord**, dan **Sembunyikan dari Feed**.
 - Link media Discord kedaluwarsa sekitar 24 jam. Feed dimuat ulang otomatis saat aplikasi dibuka
   kembali setelah lebih dari 6 jam, atau saat ada video yang gagal diputar.
@@ -321,6 +338,8 @@ Struktur kode utama:
 | `src/screens/HomeScreen.js`             | Layar utama, pengaturan, dan pemilihan sumber                    |
 | `src/components/VideoFeed.js`           | Daftar vertikal dan perpindahan halaman                          |
 | `src/components/VideoItem.js`           | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
+| `src/utils/playlist.js`                 | Mengenali part dari nama file dan memilih part berikutnya        |
+| `src/utils/backup.js`, `backupIO.js`    | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor         |
 | `src/components/FloatingPill.js`        | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)          |
 | `src/components/TopBar.js`              | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan   |
 | `src/utils/fullscreenBridge.js`         | Penghubung video aktif ke ikon Fullscreen di bilah atas          |
