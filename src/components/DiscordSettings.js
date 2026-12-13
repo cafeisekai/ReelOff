@@ -27,6 +27,7 @@ export default function DiscordSettings({
   initialChannels,
   initialShuffle,
   initialIncludeThreads,
+  initialAutoNextPart,
   hiddenCount,
   onSave,
   onClearHidden,
@@ -36,6 +37,7 @@ export default function DiscordSettings({
   const [channels, setChannels] = useState(initialChannels || []);
   const [shuffle, setShuffle] = useState(initialShuffle ?? true);
   const [includeThreads, setIncludeThreads] = useState(initialIncludeThreads ?? false);
+  const [autoNextPart, setAutoNextPart] = useState(initialAutoNextPart ?? true);
   const [channelInput, setChannelInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,11 +51,19 @@ export default function DiscordSettings({
       setChannels(initialChannels || []);
       setShuffle(initialShuffle ?? true);
       setIncludeThreads(initialIncludeThreads ?? false);
+      setAutoNextPart(initialAutoNextPart ?? true);
       setChannelInput('');
       setMessage(null);
       setShowHelp(!(initialToken && initialChannels?.length));
     }
-  }, [visible, initialToken, initialChannels, initialShuffle, initialIncludeThreads]);
+  }, [
+    visible,
+    initialToken,
+    initialChannels,
+    initialShuffle,
+    initialIncludeThreads,
+    initialAutoNextPart,
+  ]);
 
   const addChannel = async () => {
     const id = parseChannelInput(channelInput);
@@ -90,7 +100,7 @@ export default function DiscordSettings({
     }
     setSaving(true);
     try {
-      await onSave({ token, channels, shuffle, includeThreads });
+      await onSave({ token, channels, shuffle, includeThreads, autoNextPart });
     } finally {
       setSaving(false);
     }
@@ -246,6 +256,24 @@ export default function DiscordSettings({
               <Switch
                 value={includeThreads}
                 onValueChange={setIncludeThreads}
+                trackColor={{ true: BLURPLE, false: '#333' }}
+                thumbColor="#fff"
+              />
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchTitle}>Putar part berikutnya otomatis</Text>
+                <Text style={styles.hint}>
+                  Video besar yang dipotong jadi beberapa part (nama file seperti
+                  &quot;film_part1.mp4&quot;, &quot;film_part2.mp4&quot;) diputar berurutan: saat
+                  satu part selesai, part berikutnya langsung menyusul. Ketuk label &quot;Part&quot;
+                  di keterangan untuk memilih part.
+                </Text>
+              </View>
+              <Switch
+                value={autoNextPart}
+                onValueChange={setAutoNextPart}
                 trackColor={{ true: BLURPLE, false: '#333' }}
                 thumbColor="#fff"
               />

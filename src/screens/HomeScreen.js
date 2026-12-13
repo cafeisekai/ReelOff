@@ -155,6 +155,7 @@ export default function HomeScreen() {
         initialChannels={discord.config.channels}
         initialShuffle={discord.config.shuffle}
         initialIncludeThreads={discord.config.includeThreads}
+        initialAutoNextPart={discord.config.autoNextPart}
         hiddenCount={discord.hiddenCount}
         onSave={handleSaveDiscord}
         onClearHidden={() => {
@@ -593,6 +594,15 @@ export default function HomeScreen() {
         onFocusModeChange={setIsFocusMode}
         onEndReached={isRemote ? remote.loadMore : undefined}
         onMediaError={isRemote ? remote.onMediaError : undefined}
+        playlist={
+          isDiscord
+            ? {
+                autoNext: discord.config.autoNextPart !== false,
+                fetchParts: discord.fetchParts,
+                insertAfter: discord.insertAfter,
+              }
+            : undefined
+        }
         suspended={collectionsVisible || !!playing}
         channelPicker={
           isDiscord && discord.config.channels.length > 0

@@ -22,6 +22,7 @@ import {
 import ChannelPicker from './ChannelPicker';
 import { MAIN_ONLY } from '../utils/discord';
 import { clearFullscreenAction, setFullscreenAction } from '../utils/fullscreenBridge';
+import { partLabel } from '../utils/playlist';
 
 // Pause indicator: a frosted circle with a rounded play glyph that pops in.
 function PlayBadge() {
@@ -62,6 +63,7 @@ function ActiveVideoItem({
   focusMode,
   onToggleFocus,
   onMediaError,
+  playlist,
 }) {
   const isRemote = asset.source === 'discord' || asset.source === 'pikpak';
   const [contentFit, setContentFit] = useState(defaultFit);
@@ -104,8 +106,13 @@ function ActiveVideoItem({
   const fastForwardStartedAt = useRef(0);
   const resumeAfterSeek = useRef(false);
 
+  // A part of a split video does not loop: when it ends the next part follows (see
+  // `handleEnded`). Everything else loops as before.
+  const isPart = !!playlist?.autoNext && asset.partNo != null;
+  const endedRef = useRef(null);
+
   const player = useVideoPlayer(asset.uri, (p) => {
-    p.loop = true;
+    p.loop = !isPart;
     p.play();
 
     // Turbo Buffer: Minimize start-up latency for raw files. Streams from
@@ -145,6 +152,8 @@ function ActiveVideoItem({
       }
     });
 
+    const endSub = p.addListener('playToEnd', () => endedRef.current?.());
+
     // Dimensions fallback for assets that carry no width/height metadata.
     const trackSub = p.addListener('videoTrackChange', ({ videoTrack }) => {
       const size = videoTrack?.size;
@@ -156,8 +165,26 @@ function ActiveVideoItem({
     return () => {
       subscription.remove();
       trackSub.remove();
+      endSub.remove();
     };
   });
+
+  // End of a part: play the next one, or start this one over when it is the last part
+  // (or the next one cannot be found).
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  const handleEnded = async () => {
+    const restart = () => {
+      player.currentTime = 0;
+      player.play();
+    };
+    if (!isPart) return restart();
+    const next = await playlist.findNext(asset);
+    if (!isActiveRef.current) return undefined; // the user already swiped away
+    if (next) return playlist.playPart(asset, next);
+    return restart();
+  };
+  endedRef.current = handleEnded;
 
   const [heartPos, setHeartPos] = useState({ x: 0, y: 0 });
 
@@ -827,12 +854,16 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus }) {
 }
 
 // TikTok-style caption: author, channel and message text from Discord.
-function DiscordCaption({ asset, picker }) {
+function DiscordCaption({ asset, picker, playlist }) {
   const [open, setOpen] = useState(false);
   const [openThread, setOpenThread] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const chipRef = useRef(null);
   const threadChipRef = useRef(null);
+  const partChipRef = useRef(null);
+  // Playlist: other parts of this (split) video, read from the channel on first tap.
+  const [openPart, setOpenPart] = useState(false);
+  const [parts, setParts] = useState(null);
   const isPikpak = asset.source === 'pikpak';
   const canPick = !isPikpak && picker?.channels?.length > 1;
 
@@ -863,6 +894,20 @@ function DiscordCaption({ asset, picker }) {
       setAnchor({ x, y });
       setOpen(true);
     });
+  };
+  const canPickPart = !!playlist && asset.partNo != null && asset.partStrong;
+  const partRows = (parts || []).map((p) => ({ id: p.id, label: partLabel(p) }));
+  const openPartPicker = () => {
+    partChipRef.current?.measureInWindow((x, y) => {
+      setAnchor({ x, y });
+      setOpenPart(true);
+    });
+    if (!parts) {
+      playlist
+        .fetchParts(asset)
+        .then(setParts)
+        .catch(() => setParts([]));
+    }
   };
   const openThreadPicker = () => {
     threadChipRef.current?.measureInWindow((x, y) => {
@@ -913,6 +958,20 @@ function DiscordCaption({ asset, picker }) {
               {canPick && <Ionicons name="chevron-down" size={13} color="#fff" />}
             </Pressable>
           )}
+          {canPickPart && (
+            <Pressable
+              ref={partChipRef}
+              collapsable={false}
+              onPress={openPartPicker}
+              hitSlop={8}
+              style={styles.channelChip}>
+              <Ionicons name="list" size={12} color="#fff" />
+              <Text style={styles.channelChipText} numberOfLines={1}>
+                {partLabel(asset)}
+              </Text>
+              <Ionicons name="chevron-down" size={13} color="#fff" />
+            </Pressable>
+          )}
           {canPickThread && (
             <Pressable
               ref={threadChipRef}
@@ -947,6 +1006,20 @@ function DiscordCaption({ asset, picker }) {
           activeId={picker.activeChannelId}
           onSelect={picker.onSelect}
           onClose={() => setOpen(false)}
+        />
+      )}
+      {canPickPart && (
+        <ChannelPicker
+          visible={openPart}
+          anchor={anchor}
+          rows={partRows}
+          loading={!parts}
+          activeId={asset.id}
+          onSelect={(id) => {
+            const part = parts?.find((p) => p.id === id);
+            if (part) playlist.playPart(asset, part);
+          }}
+          onClose={() => setOpenPart(false)}
         />
       )}
       {canPickThread && (
@@ -1010,6 +1083,7 @@ export default function VideoItem({
   onMediaError,
   hideOverlay,
   channelPicker,
+  playlist,
 }) {
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const isImage = asset.kind === 'image';
@@ -1045,7 +1119,7 @@ export default function VideoItem({
             <View style={styles.skelCard} />
           </View>
         )}
-        {showCaption && <DiscordCaption asset={asset} picker={channelPicker} />}
+        {showCaption && <DiscordCaption asset={asset} picker={channelPicker} playlist={playlist} />}
       </View>
     );
   }
@@ -1078,6 +1152,7 @@ export default function VideoItem({
             focusMode={focusMode}
             onToggleFocus={onToggleFocus}
             onMediaError={onMediaError}
+            playlist={playlist}
           />
         </View>
       ) : isVisible ? (
@@ -1088,7 +1163,7 @@ export default function VideoItem({
           <View style={styles.skelCard} />
         </View>
       )}
-      {showCaption && <DiscordCaption asset={asset} picker={channelPicker} />}
+      {showCaption && <DiscordCaption asset={asset} picker={channelPicker} playlist={playlist} />}
     </View>
   );
 }

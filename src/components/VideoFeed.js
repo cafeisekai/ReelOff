@@ -3,6 +3,7 @@ import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { FlatList, StyleSheet, Dimensions, View } from 'react-native';
 
 import { useCollections } from '../hooks/useCollections';
+import { nextPart } from '../utils/playlist';
 import FloatingPill from './FloatingPill';
 import VaultSkeleton from './VaultSkeleton';
 import VideoItem from './VideoItem';
@@ -22,6 +23,7 @@ export default function VideoFeed({
   suspended = false,
   collectionName = null,
   channelPicker = undefined,
+  playlist = undefined,
 }) {
   const flatListRef = useRef(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
@@ -82,6 +84,50 @@ export default function VideoFeed({
     saveCurrentPos().catch(console.error);
   }, [activeVideoIndex, isReadyForSaving, videos]);
 
+  // ---- Playlist: jump to another part of the same (split) video ------------
+  // A part that is already in the feed is scrolled to; otherwise it is inserted right
+  // after the current video and the feed scrolls to it as soon as it is in the list.
+  const pendingPart = useRef(null);
+  const playPart = useCallback(
+    (from, part) => {
+      const at = videos.findIndex((v) => v.id === part.id);
+      if (at >= 0) {
+        flatListRef.current?.scrollToIndex({ index: at, animated: true });
+        return;
+      }
+      pendingPart.current = part.id;
+      playlist?.insertAfter(from.id, part);
+    },
+    [videos, playlist]
+  );
+  useEffect(() => {
+    if (!pendingPart.current) return;
+    const at = videos.findIndex((v) => v.id === pendingPart.current);
+    if (at < 0) return;
+    pendingPart.current = null;
+    flatListRef.current?.scrollToIndex({ index: at, animated: true });
+  }, [videos]);
+
+  const playlistProps = useMemo(
+    () =>
+      playlist
+        ? {
+            autoNext: playlist.autoNext,
+            fetchParts: playlist.fetchParts,
+            playPart,
+            // The part after `asset`, or null (last part, or the parts could not be read).
+            findNext: async (asset) => {
+              try {
+                return nextPart(await playlist.fetchParts(asset), asset);
+              } catch (_) {
+                return null;
+              }
+            },
+          }
+        : undefined,
+    [playlist, playPart]
+  );
+
   const onViewableItemsChanged = useCallback(({ viewableItems }) => {
     if (viewableItems.length > 0) {
       setActiveVideoIndex(viewableItems[0].index);
@@ -117,6 +163,7 @@ export default function VideoFeed({
           onMediaError={onMediaError}
           hideOverlay={focusMode}
           channelPicker={channelPicker}
+          playlist={playlistProps}
           focusMode={focusMode}
           onToggleFocus={toggleFocus}
         />
@@ -134,6 +181,7 @@ export default function VideoFeed({
       focusMode,
       toggleFocus,
       channelPicker,
+      playlistProps,
     ]
   );
 

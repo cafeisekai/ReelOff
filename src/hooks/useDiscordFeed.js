@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import {
   fetchChannelMedia,
   fetchRandomMediaFromSources,
+  fetchSeriesParts,
   fetchThreads,
   getGuildName,
   normalizeToken,
@@ -22,6 +23,7 @@ const TOKEN_KEY = 'offreel_discord_bot_token';
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 const MAX_HIDDEN = 3000;
 const BATCH_TARGET = 15;
+const PARTS_TTL_MS = 30 * 60 * 1000;
 
 export const INTENT_NOTICE =
   'Pesan di channel ini terbaca kosong. Biasanya karena "Message Content Intent" belum diaktifkan di Discord Developer Portal → Bot.';
@@ -33,6 +35,8 @@ const DEFAULT_CONFIG = {
   activeThreadId: null,
   shuffle: true,
   includeThreads: false,
+  // Split uploads ("part 1", "part 2"...): play the next part when one ends.
+  autoNextPart: true,
 };
 // Ordered mode with many threads: read this many sources per round, not all at once.
 const ORDERED_SOURCES_PER_ROUND = 4;
@@ -281,7 +285,13 @@ export function useDiscordFeed(enabled) {
     await AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(next));
   };
 
-  const saveSettings = async ({ token: nextToken, channels, shuffle, includeThreads }) => {
+  const saveSettings = async ({
+    token: nextToken,
+    channels,
+    shuffle,
+    includeThreads,
+    autoNextPart,
+  }) => {
     const clean = normalizeToken(nextToken);
     if (clean !== token) {
       if (clean) await SecureStore.setItemAsync(TOKEN_KEY, clean);
@@ -294,6 +304,7 @@ export function useDiscordFeed(enabled) {
       channels,
       shuffle,
       includeThreads: Boolean(includeThreads),
+      autoNextPart: autoNextPart !== false,
       activeChannelId: stillThere ? config.activeChannelId : null,
       activeThreadId: stillThere ? config.activeThreadId : null,
     });
@@ -314,6 +325,31 @@ export function useDiscordFeed(enabled) {
     setLoading(true);
     await persistConfig({ ...config, activeChannelId: channelId, activeThreadId: next });
   };
+
+  // ---- Playlists (split uploads) -------------------------------------------
+  const partsCache = useRef(new Map());
+  /** All parts of the video `asset` belongs to, in order. Cached for a while per video. */
+  const fetchParts = useCallback(
+    async (asset) => {
+      const key = `${asset.channelId}|${asset.partBase}`;
+      const hit = partsCache.current.get(key);
+      if (hit && Date.now() - hit.at < PARTS_TTL_MS) return hit.parts;
+      const parts = await fetchSeriesParts(token, asset);
+      partsCache.current.set(key, { at: Date.now(), parts });
+      return parts;
+    },
+    [token]
+  );
+
+  /** Puts `item` right after `afterId` in the feed (the feed jumps to it afterwards). */
+  const insertAfter = useCallback((afterId, item) => {
+    setItems((prev) => {
+      if (prev.some((p) => p.id === item.id)) return prev;
+      const at = prev.findIndex((p) => p.id === afterId);
+      if (at < 0) return [...prev, item];
+      return [...prev.slice(0, at + 1), item, ...prev.slice(at + 1)];
+    });
+  }, []);
 
   const hideItem = async (id) => {
     hidden.current.add(id);
@@ -349,6 +385,8 @@ export function useDiscordFeed(enabled) {
     onMediaError,
     saveSettings,
     threadMap,
+    fetchParts,
+    insertAfter,
     selectChannel,
     selectThread,
     hideItem,

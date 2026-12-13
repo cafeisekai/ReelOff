@@ -4,6 +4,8 @@
 // "Message Content Intent" must be enabled in the Developer Portal, otherwise
 // Discord returns messages with empty attachment lists.
 
+import { looksIncomplete, partFields, sortParts } from './playlist';
+
 const API = 'https://discord.com/api/v10';
 
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v|mkv|3gp)(\?|$)/i;
@@ -221,6 +223,8 @@ function mediaFromParts(parts, msg, channel, out, seen) {
       filename: att.filename || `discord-${att.id}`,
       width: att.width,
       height: att.height,
+      // Part N of a split upload (see utils/playlist.js); only videos can be parts.
+      ...(kind === 'video' ? partFields(att.filename) : {}),
     });
   }
 
@@ -381,20 +385,69 @@ export function fetchRandomChannelMedia(token, channel, opts) {
   return fetchRandomMediaFromSources(token, [channel], opts);
 }
 
-/** Finds a saved Discord video again (fresh CDN link) from the message it came from. */
-export async function resolveSavedDiscord(token, rec) {
-  if (!rec.channelId || !rec.messageId) return null;
-  const msg = await api(token, `/channels/${rec.channelId}/messages/${rec.messageId}`);
-  const guildId = rec.messageUrl?.match(/channels\/(\d+|@me)\//)?.[1] || '@me';
-  const items = extractMedia([msg], {
+/** The channel (or thread) a feed item / saved record came from, in `extractMedia` form. */
+function channelOf(rec) {
+  return {
     id: rec.channelId,
     name: rec.threadName || rec.channelName,
     parentId: rec.threadName ? rec.parentId : undefined,
     parentName: rec.threadName ? rec.channelName : undefined,
-    guildId,
+    guildId: rec.messageUrl?.match(/channels\/(\d+|@me)\//)?.[1] || '@me',
     guildName: rec.guildName,
-  });
+  };
+}
+
+/** Finds a saved Discord video again (fresh CDN link) from the message it came from. */
+export async function resolveSavedDiscord(token, rec) {
+  if (!rec.channelId || !rec.messageId) return null;
+  const msg = await api(token, `/channels/${rec.channelId}/messages/${rec.messageId}`);
+  const items = extractMedia([msg], channelOf(rec));
   return items.find((it) => it.id === rec.key) || items[0] || null;
+}
+
+const idOf = (m) => BigInt(m.id);
+
+/**
+ * Finds the other parts of a split upload: reads the messages around the one the part
+ * came from and keeps the videos whose names differ only by part number. When the name
+ * says there are more parts (or numbers are missing) it reads further back and forth,
+ * a couple of rounds at most. Returns the parts in order (the given item included).
+ */
+export async function fetchSeriesParts(token, item, { maxRounds = 2 } = {}) {
+  if (!item.channelId || !item.messageId || !item.partBase) return [];
+  const channel = channelOf(item);
+  const found = [];
+  let oldest = null;
+  let newest = null;
+
+  const absorb = (messages) => {
+    if (!Array.isArray(messages)) return;
+    for (const m of messages) {
+      if (oldest === null || idOf(m) < oldest) oldest = idOf(m);
+      if (newest === null || idOf(m) > newest) newest = idOf(m);
+    }
+    found.push(...extractMedia(messages, channel).filter((it) => it.kind === 'video'));
+  };
+
+  absorb(
+    await api(token, `/channels/${item.channelId}/messages?around=${item.messageId}&limit=100`)
+  );
+  let parts = sortParts([item, ...found], item.partBase);
+
+  for (let round = 0; round < maxRounds && looksIncomplete(parts); round++) {
+    const [older, newer] = await Promise.all([
+      oldest !== null
+        ? api(token, `/channels/${item.channelId}/messages?before=${oldest}&limit=100`)
+        : [],
+      newest !== null
+        ? api(token, `/channels/${item.channelId}/messages?after=${newest}&limit=100`)
+        : [],
+    ]);
+    absorb(older);
+    absorb(newer);
+    parts = sortParts([item, ...found], item.partBase);
+  }
+  return parts;
 }
 
 export function shuffleInPlace(list) {
