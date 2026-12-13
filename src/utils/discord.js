@@ -73,11 +73,93 @@ export function parseChannelInput(input) {
 
 export async function getChannelInfo(token, channelId) {
   const ch = await api(token, `/channels/${channelId}`);
+  const guildId = ch.guild_id || '@me';
   return {
     id: ch.id,
     name: ch.name || `channel-${ch.id.slice(-4)}`,
-    guildId: ch.guild_id || '@me',
+    guildId,
+    guildName: await getGuildName(token, guildId),
+    // 0 = text, 5 = announcement, 15 = forum, 16 = media. Forums have no messages of
+    // their own: every post is a thread.
+    type: ch.type,
   };
+}
+
+/** Server name for the "@Server #channel" caption. Never throws. */
+export async function getGuildName(token, guildId) {
+  if (!guildId || guildId === '@me') return undefined;
+  try {
+    const g = await api(token, `/guilds/${guildId}`);
+    return g?.name || undefined;
+  } catch (_) {
+    return undefined;
+  }
+}
+
+/** Forum / media channels only contain threads. */
+export const isForumChannel = (channel) => channel.type === 15 || channel.type === 16;
+
+// ---------------------------------------------------------------------------
+// Threads. A thread is its own channel: messages are read from /channels/{thread}/messages.
+// ---------------------------------------------------------------------------
+const MAX_ARCHIVED_PAGES = 3; // 3 x 100 newest archived threads per channel
+
+function threadSource(t, channel) {
+  return {
+    id: t.id,
+    name: t.name || `thread-${t.id.slice(-4)}`,
+    guildId: channel.guildId,
+    guildName: channel.guildName,
+    parentId: channel.id,
+    parentName: channel.name,
+  };
+}
+
+/**
+ * Lists the threads of a channel: all active ones plus the newest archived public ones.
+ * Private archived threads are not listed (Discord requires Manage Threads for that).
+ * Failures only mean "no threads"; the channel itself still plays.
+ */
+export async function fetchThreads(token, channel) {
+  const found = new Map();
+
+  try {
+    if (channel.guildId && channel.guildId !== '@me') {
+      const active = await api(token, `/guilds/${channel.guildId}/threads/active`);
+      for (const t of active?.threads || []) {
+        if (t.parent_id === channel.id) found.set(t.id, threadSource(t, channel));
+      }
+    }
+  } catch (_) {
+    /* no thread access: ignore */
+  }
+
+  try {
+    let before = null;
+    for (let page = 0; page < MAX_ARCHIVED_PAGES; page++) {
+      const q = `?limit=100${before ? `&before=${encodeURIComponent(before)}` : ''}`;
+      const res = await api(token, `/channels/${channel.id}/threads/archived/public${q}`);
+      const list = res?.threads || [];
+      for (const t of list) if (!found.has(t.id)) found.set(t.id, threadSource(t, channel));
+      before = list[list.length - 1]?.thread_metadata?.archive_timestamp;
+      if (!res?.has_more || !before) break;
+    }
+  } catch (_) {
+    /* ignore, see above */
+  }
+
+  return [...found.values()];
+}
+
+/**
+ * Everything that should be read for a channel: the channel itself (unless it is a
+ * forum) and, when asked for (always for forums), its threads.
+ */
+export async function resolveSources(token, channel, { includeThreads }) {
+  const forum = isForumChannel(channel);
+  const sources = forum ? [] : [channel];
+  if (includeThreads || forum) sources.push(...(await fetchThreads(token, channel)));
+  return sources;
 }
 
 function posterFor(proxyUrl) {
@@ -98,7 +180,12 @@ function mediaFromParts(parts, msg, channel, out, seen) {
   const base = {
     source: 'discord',
     channelId: channel.id,
-    channelName: channel.name,
+    // For a thread, channelName/parentId point at the channel it belongs to so the
+    // channel picker keeps working; threadName holds the thread's own title.
+    channelName: channel.parentName || channel.name,
+    parentId: channel.parentId || channel.id,
+    threadName: channel.parentId ? channel.name : undefined,
+    guildName: channel.guildName,
     messageId: msg.id,
     author,
     caption: (parts.content || msg.content || '').trim(),
@@ -246,27 +333,30 @@ export function randomSnowflakeBefore(channelId, { now = Date.now(), rand = Math
 }
 
 /**
- * Reads 100-message windows at random points of the channel's history until
- * `minItems` media items are collected (or `maxAttempts` requests were made).
+ * Reads 100-message windows at random points of the history until `minItems` media
+ * items are collected (or `maxAttempts` requests were made). With several sources
+ * (a channel plus its threads) every request picks one of them at random.
  */
-export async function fetchRandomChannelMedia(
+export async function fetchRandomMediaFromSources(
   token,
-  channel,
+  sources,
   { minItems = 15, maxAttempts = 6, rand = Math.random, now = Date.now() } = {}
 ) {
   const items = [];
   const seen = new Set();
   let suspectIntent = false;
+  if (!sources.length) return { items, suspectIntent };
 
   for (let attempt = 0; attempt < maxAttempts && items.length < minItems; attempt++) {
-    const before = randomSnowflakeBefore(channel.id, { rand, now });
+    const source = sources[Math.floor(rand() * sources.length)];
+    const before = randomSnowflakeBefore(source.id, { rand, now });
     const messages = await api(
       token,
-      `/channels/${channel.id}/messages?limit=100&before=${before}`
+      `/channels/${source.id}/messages?limit=100&before=${before}`
     );
     if (!Array.isArray(messages) || messages.length === 0) continue;
-    if (looksLikeMissingIntent(messages)) suspectIntent = true;
-    for (const item of extractMedia(messages, channel)) {
+    if (!source.parentId && looksLikeMissingIntent(messages)) suspectIntent = true;
+    for (const item of extractMedia(messages, source)) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       items.push(item);
@@ -275,12 +365,23 @@ export async function fetchRandomChannelMedia(
   return { items, suspectIntent };
 }
 
+export function fetchRandomChannelMedia(token, channel, opts) {
+  return fetchRandomMediaFromSources(token, [channel], opts);
+}
+
 /** Finds a saved Discord video again (fresh CDN link) from the message it came from. */
 export async function resolveSavedDiscord(token, rec) {
   if (!rec.channelId || !rec.messageId) return null;
   const msg = await api(token, `/channels/${rec.channelId}/messages/${rec.messageId}`);
   const guildId = rec.messageUrl?.match(/channels\/(\d+|@me)\//)?.[1] || '@me';
-  const items = extractMedia([msg], { id: rec.channelId, name: rec.channelName, guildId });
+  const items = extractMedia([msg], {
+    id: rec.channelId,
+    name: rec.threadName || rec.channelName,
+    parentId: rec.threadName ? rec.parentId : undefined,
+    parentName: rec.threadName ? rec.channelName : undefined,
+    guildId,
+    guildName: rec.guildName,
+  });
   return items.find((it) => it.id === rec.key) || items[0] || null;
 }
 

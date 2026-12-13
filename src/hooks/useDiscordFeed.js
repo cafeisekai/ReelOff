@@ -5,8 +5,10 @@ import { AppState } from 'react-native';
 
 import {
   fetchChannelMedia,
-  fetchRandomChannelMedia,
+  fetchRandomMediaFromSources,
+  getGuildName,
   normalizeToken,
+  resolveSources,
   shuffleInPlace,
 } from '../utils/discord';
 
@@ -23,7 +25,14 @@ const BATCH_TARGET = 15;
 export const INTENT_NOTICE =
   'Pesan di channel ini terbaca kosong. Biasanya karena "Message Content Intent" belum diaktifkan di Discord Developer Portal → Bot.';
 
-const DEFAULT_CONFIG = { channels: [], activeChannelId: null, shuffle: true };
+const DEFAULT_CONFIG = {
+  channels: [],
+  activeChannelId: null,
+  shuffle: true,
+  includeThreads: false,
+};
+// Ordered mode with many threads: read this many sources per round, not all at once.
+const ORDERED_SOURCES_PER_ROUND = 4;
 
 export function useDiscordFeed(enabled) {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
@@ -46,6 +55,8 @@ export function useDiscordFeed(enabled) {
   const lastFetch = useRef(0);
   const busy = useRef(false);
   const generation = useRef(0);
+  // Channel + threads that are actually read (rebuilt on every full reload).
+  const sources = useRef([]);
 
   // ---- Boot: restore config, token and hidden list -------------------------
   useEffect(() => {
@@ -66,6 +77,30 @@ export function useDiscordFeed(enabled) {
       }
     })();
   }, []);
+
+  // Channels saved before server names existed: fill the name in once ("@Server #channel").
+  useEffect(() => {
+    if (!ready || !token) return;
+    const missing = config.channels.filter((c) => !c.guildName && c.guildId && c.guildId !== '@me');
+    if (!missing.length) return;
+    (async () => {
+      const names = {};
+      for (const g of new Set(missing.map((c) => c.guildId))) {
+        names[g] = await getGuildName(token, g);
+      }
+      if (!Object.values(names).some(Boolean)) return;
+      setConfig((prev) => {
+        const next = {
+          ...prev,
+          channels: prev.channels.map((c) =>
+            c.guildName || !names[c.guildId] ? c : { ...c, guildName: names[c.guildId] }
+          ),
+        };
+        AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(next)).catch(() => {});
+        return next;
+      });
+    })();
+  }, [ready, token, config.channels]);
 
   const targets = useMemo(() => {
     if (!config.channels.length) return [];
@@ -88,6 +123,17 @@ export function useDiscordFeed(enabled) {
         setLoading(true);
         setError(null);
         setNotice(null);
+        try {
+          const lists = await Promise.all(
+            targets.map((ch) =>
+              resolveSources(token, ch, { includeThreads: config.includeThreads })
+            )
+          );
+          if (gen !== generation.current) return;
+          sources.current = lists.map((list, i) => ({ channel: targets[i], list }));
+        } catch (e) {
+          sources.current = targets.map((ch) => ({ channel: ch, list: [ch] }));
+        }
       } else {
         setLoadingMore(true);
       }
@@ -101,9 +147,15 @@ export function useDiscordFeed(enabled) {
         for (let round = 0; round < 3 && batch.length === 0; round++) {
           if (config.shuffle) {
             // Random mode: sample random moments of the channel's whole history.
-            const perChannel = Math.max(6, Math.ceil(BATCH_TARGET / targets.length));
+            const groups = sources.current.filter((g) => g.list.length);
+            const perChannel = Math.max(6, Math.ceil(BATCH_TARGET / Math.max(1, groups.length)));
             const results = await Promise.all(
-              targets.map((ch) => fetchRandomChannelMedia(token, ch, { minItems: perChannel }))
+              groups.map((g) =>
+                fetchRandomMediaFromSources(token, g.list, {
+                  minItems: perChannel,
+                  maxAttempts: g.list.length > 1 ? 9 : 6,
+                })
+              )
             );
             if (gen !== generation.current) return;
             results.forEach((r) => {
@@ -114,15 +166,19 @@ export function useDiscordFeed(enabled) {
             continue;
           }
 
-          const open = targets.filter((ch) => cursors.current[ch.id]?.hasMore !== false);
+          const flat = sources.current.flatMap((g) => g.list);
+          const open = flat
+            .filter((src) => cursors.current[src.id]?.hasMore !== false)
+            .slice(0, ORDERED_SOURCES_PER_ROUND);
           if (!open.length) break;
           const perChannel = Math.max(6, Math.ceil(BATCH_TARGET / open.length));
 
           const results = await Promise.all(
-            open.map((ch) =>
-              fetchChannelMedia(token, ch, {
-                before: cursors.current[ch.id]?.cursor,
+            open.map((src) =>
+              fetchChannelMedia(token, src, {
+                before: cursors.current[src.id]?.cursor,
                 minItems: perChannel,
+                maxPages: src.parentId ? 2 : 5,
               })
             )
           );
@@ -151,7 +207,11 @@ export function useDiscordFeed(enabled) {
           // brought nothing new (a small channel that has been fully shown).
           setHasMore(emptyStreak.current < 3);
         } else {
-          setHasMore(targets.some((ch) => cursors.current[ch.id]?.hasMore !== false));
+          setHasMore(
+            sources.current.some((g) =>
+              g.list.some((src) => cursors.current[src.id]?.hasMore !== false)
+            )
+          );
         }
         if (suspectIntent) setNotice(INTENT_NOTICE);
         if (reset) {
@@ -169,7 +229,7 @@ export function useDiscordFeed(enabled) {
         }
       }
     },
-    [token, targets, config.shuffle]
+    [token, targets, config.shuffle, config.includeThreads]
   );
 
   // Reload whenever the source changes (channel, token, shuffle).
@@ -205,7 +265,7 @@ export function useDiscordFeed(enabled) {
     await AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(next));
   };
 
-  const saveSettings = async ({ token: nextToken, channels, shuffle }) => {
+  const saveSettings = async ({ token: nextToken, channels, shuffle, includeThreads }) => {
     const clean = normalizeToken(nextToken);
     if (clean !== token) {
       if (clean) await SecureStore.setItemAsync(TOKEN_KEY, clean);
@@ -217,6 +277,7 @@ export function useDiscordFeed(enabled) {
       ...config,
       channels,
       shuffle,
+      includeThreads: Boolean(includeThreads),
       activeChannelId: stillThere ? config.activeChannelId : null,
     });
   };

@@ -26,6 +26,7 @@ export default function DiscordSettings({
   initialToken,
   initialChannels,
   initialShuffle,
+  initialIncludeThreads,
   hiddenCount,
   onSave,
   onClearHidden,
@@ -34,6 +35,7 @@ export default function DiscordSettings({
   const [showToken, setShowToken] = useState(false);
   const [channels, setChannels] = useState(initialChannels || []);
   const [shuffle, setShuffle] = useState(initialShuffle ?? true);
+  const [includeThreads, setIncludeThreads] = useState(initialIncludeThreads ?? false);
   const [channelInput, setChannelInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -46,11 +48,12 @@ export default function DiscordSettings({
       setToken(initialToken || '');
       setChannels(initialChannels || []);
       setShuffle(initialShuffle ?? true);
+      setIncludeThreads(initialIncludeThreads ?? false);
       setChannelInput('');
       setMessage(null);
       setShowHelp(!(initialToken && initialChannels?.length));
     }
-  }, [visible, initialToken, initialChannels, initialShuffle]);
+  }, [visible, initialToken, initialChannels, initialShuffle, initialIncludeThreads]);
 
   const addChannel = async () => {
     const id = parseChannelInput(channelInput);
@@ -87,7 +90,7 @@ export default function DiscordSettings({
     }
     setSaving(true);
     try {
-      await onSave({ token, channels, shuffle });
+      await onSave({ token, channels, shuffle, includeThreads });
     } finally {
       setSaving(false);
     }
@@ -226,6 +229,23 @@ export default function DiscordSettings({
               <Switch
                 value={shuffle}
                 onValueChange={setShuffle}
+                trackColor={{ true: BLURPLE, false: '#333' }}
+                thumbColor="#fff"
+              />
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchTitle}>Sertakan thread</Text>
+                <Text style={styles.hint}>
+                  Video di dalam thread (dan postingan forum) ikut diputar. Thread privat hanya
+                  terbaca kalau bot sudah ditambahkan ke thread itu. Thread lama yang sudah
+                  diarsipkan: 300 terbaru per channel.
+                </Text>
+              </View>
+              <Switch
+                value={includeThreads}
+                onValueChange={setIncludeThreads}
                 trackColor={{ true: BLURPLE, false: '#333' }}
                 thumbColor="#fff"
               />

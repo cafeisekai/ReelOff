@@ -153,6 +153,7 @@ export default function HomeScreen() {
         initialToken={discord.token}
         initialChannels={discord.config.channels}
         initialShuffle={discord.config.shuffle}
+        initialIncludeThreads={discord.config.includeThreads}
         hiddenCount={discord.hiddenCount}
         onSave={handleSaveDiscord}
         onClearHidden={() => {
