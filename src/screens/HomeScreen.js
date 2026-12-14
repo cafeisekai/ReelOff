@@ -765,25 +765,6 @@ export default function HomeScreen({ onRestored }) {
                   <TouchableOpacity
                     style={[
                       styles.toggleButton,
-                      defaultFit === 'cover' && styles.toggleButtonActive,
-                    ]}
-                    onPress={() => changeDefaultFit('cover')}>
-                    <Ionicons
-                      name="expand"
-                      size={16}
-                      color={defaultFit === 'cover' ? '#000' : '#888'}
-                    />
-                    <Text
-                      style={[
-                        styles.toggleLabel,
-                        defaultFit === 'cover' && styles.toggleLabelActive,
-                      ]}>
-                      Fill Frame
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.toggleButton,
                       defaultFit === 'contain' && styles.toggleButtonActive,
                     ]}
                     onPress={() => changeDefaultFit('contain')}>
@@ -798,6 +779,25 @@ export default function HomeScreen({ onRestored }) {
                         defaultFit === 'contain' && styles.toggleLabelActive,
                       ]}>
                       Original View
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.toggleButton,
+                      defaultFit === 'cover' && styles.toggleButtonActive,
+                    ]}
+                    onPress={() => changeDefaultFit('cover')}>
+                    <Ionicons
+                      name="expand"
+                      size={16}
+                      color={defaultFit === 'cover' ? '#000' : '#888'}
+                    />
+                    <Text
+                      style={[
+                        styles.toggleLabel,
+                        defaultFit === 'cover' && styles.toggleLabelActive,
+                      ]}>
+                      Fill Frame
                     </Text>
                   </TouchableOpacity>
                 </View>

@@ -17,7 +17,8 @@ export const useVideos = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [appMode, setAppMode] = useState(null);
-  const [defaultFit, setDefaultFit] = useState('cover');
+  // Original View is the default; a choice saved earlier (see DEFAULT_FIT_KEY) still wins.
+  const [defaultFit, setDefaultFit] = useState('contain');
   const [initialVideoId, setInitialVideoId] = useState(null);
   const [playbackSpeed, setPlaybackSpeed] = useState(1.5);
 
