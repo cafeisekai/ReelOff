@@ -16,7 +16,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getSeed } from '../config/seed';
 import { getChannelInfo, normalizeToken, parseChannelInput } from '../utils/discord';
+
+const SEED_TOKEN = getSeed().token;
 
 const BLURPLE = '#5865F2';
 
@@ -34,6 +37,9 @@ export default function DiscordSettings({
 }) {
   const [token, setToken] = useState(initialToken || '');
   const [showToken, setShowToken] = useState(false);
+  // The built-in token is shown as "Default Token" instead of its text; "Ganti" swaps it
+  // for the user's own, and "Pakai Default Token" brings it back.
+  const usingDefaultToken = !!SEED_TOKEN && token === SEED_TOKEN;
   const [channels, setChannels] = useState(initialChannels || []);
   const [shuffle, setShuffle] = useState(initialShuffle ?? true);
   const [includeThreads, setIncludeThreads] = useState(initialIncludeThreads ?? false);
@@ -163,26 +169,53 @@ export default function DiscordSettings({
             )}
 
             <Text style={styles.label}>TOKEN BOT</Text>
-            <View style={styles.inputRow}>
-              <TextInput
-                style={[styles.input, { flex: 1 }]}
-                value={token}
-                onChangeText={setToken}
-                placeholder="Tempel token bot di sini"
-                placeholderTextColor="#555"
-                secureTextEntry={!showToken}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <TouchableOpacity style={styles.iconBtn} onPress={() => setShowToken((v) => !v)}>
-                <Ionicons
-                  name={showToken ? 'eye-off-outline' : 'eye-outline'}
-                  size={20}
-                  color="#aaa"
-                />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.hint}>Disimpan terenkripsi di HP ini saja. Jangan dibagikan.</Text>
+            {usingDefaultToken ? (
+              <>
+                <View style={styles.inputRow}>
+                  <View style={[styles.input, styles.defaultToken]}>
+                    <Ionicons name="shield-checkmark-outline" size={18} color="#8ea1ff" />
+                    <Text style={styles.defaultTokenText}>Default Token</Text>
+                  </View>
+                  <TouchableOpacity style={styles.iconBtn} onPress={() => setToken('')}>
+                    <Text style={styles.link}>Ganti</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.hint}>
+                  Token bawaan aplikasi, tidak ditampilkan. Ketuk Ganti untuk memakai token bot
+                  milikmu.
+                </Text>
+              </>
+            ) : (
+              <>
+                <View style={styles.inputRow}>
+                  <TextInput
+                    style={[styles.input, { flex: 1 }]}
+                    value={token}
+                    onChangeText={setToken}
+                    placeholder="Tempel token bot di sini"
+                    placeholderTextColor="#555"
+                    secureTextEntry={!showToken}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity style={styles.iconBtn} onPress={() => setShowToken((v) => !v)}>
+                    <Ionicons
+                      name={showToken ? 'eye-off-outline' : 'eye-outline'}
+                      size={20}
+                      color="#aaa"
+                    />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.hint}>
+                  Disimpan terenkripsi di HP ini saja. Jangan dibagikan.
+                </Text>
+                {!!SEED_TOKEN && (
+                  <TouchableOpacity onPress={() => setToken(SEED_TOKEN)} style={{ marginTop: 8 }}>
+                    <Text style={styles.link}>Pakai Default Token</Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
 
             <Text style={[styles.label, { marginTop: 24 }]}>CHANNEL</Text>
             <View style={styles.inputRow}>
@@ -379,6 +412,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hint: { color: '#666', fontSize: 12, marginTop: 6 },
+  defaultToken: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  defaultTokenText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   message: { fontSize: 13, marginTop: 10, lineHeight: 18 },
   ok: { color: '#4cd964' },
   err: { color: '#ff6b60' },

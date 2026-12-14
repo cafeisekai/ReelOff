@@ -328,8 +328,9 @@ Tidak perlu komputer. GitHub membangunnya untukmu:
 
 **Sumber Discord bawaan.** Token bot bawaan tidak ada di repo. Simpan di **Settings → Secrets and
 variables → Actions → New repository secret** dengan nama `REELOFF_BOT_TOKEN`; saat build, token
-ditulis ke bundel dalam bentuk tersamarkan (`scripts/generate-seed.mjs`). Tanpa secret itu, APK
-tetap jadi, hanya tanpa token bawaan. Penyamaran bukan enkripsi: siapa pun yang memiliki APK bisa
+ditulis ke bundel dalam bentuk tersamarkan (`scripts/generate-seed.mjs`). Di Pengaturan Discord token bawaan tampil sebagai **Default Token** (tanpa teksnya); ketuk
+**Ganti** untuk memakai token sendiri, dan **Pakai Default Token** untuk kembali. Tanpa secret itu,
+APK tetap jadi, hanya tanpa token bawaan. Penyamaran bukan enkripsi: siapa pun yang memiliki APK bisa
 mengekstrak token dengan usaha cukup, jadi pakai bot dengan izin seminimal mungkin (baca saja).
 
 Pembaruan OTA (`expo-updates`) dimatikan supaya aplikasi tidak tertimpa pembaruan dari proyek aslinya.
