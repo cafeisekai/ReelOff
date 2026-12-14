@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MediaLibrary from 'expo-media-library';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -140,6 +141,17 @@ export default function HomeScreen({ onRestored }) {
     setIsSettingsVisible(false);
     setIsDiscordSettingsVisible(true);
   };
+
+  // Fresh install with the built-in sources: open on Discord straight away. A mode that was
+  // chosen before (an update over an older install) is left alone.
+  useEffect(() => {
+    if (!discord.justSeeded) return;
+    (async () => {
+      const saved = await AsyncStorage.getItem('@offreel_app_mode');
+      if (!saved) await enableMode('discord');
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discord.justSeeded]);
 
   const handleSaveDiscord = async (settings) => {
     await discord.saveSettings(settings);
@@ -534,20 +546,6 @@ export default function HomeScreen({ onRestored }) {
         </View>
 
         <TouchableOpacity
-          style={[styles.buttonMain, galleryPermissionStatus !== 'granted' && { opacity: 0.5 }]}
-          onPress={galleryPermissionStatus === 'granted' ? autoScanGallery : null}>
-          <Ionicons name="sync" size={20} color="#000" style={{ marginRight: 8 }} />
-          <Text style={styles.buttonMainText}>Live Auto-Sync OS Gallery</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.buttonOutline, galleryPermissionStatus !== 'granted' && { opacity: 0.5 }]}
-          onPress={galleryPermissionStatus === 'granted' ? handleManualPath : null}>
-          <Ionicons name="folder-open-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
-          <Text style={styles.buttonOutlineText}>Custom Select Manually</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
           style={[styles.buttonOutline, { borderColor: 'rgba(88,101,242,0.6)' }]}
           onPress={() => setIsDiscordSettingsVisible(true)}>
           <Ionicons name="logo-discord" size={20} color="#5865F2" style={{ marginRight: 8 }} />
@@ -559,6 +557,20 @@ export default function HomeScreen({ onRestored }) {
           onPress={() => setIsPikpakSettingsVisible(true)}>
           <Ionicons name="cloud" size={20} color="#ff8a3d" style={{ marginRight: 8 }} />
           <Text style={styles.buttonOutlineText}>Putar dari PikPak</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.buttonMain, galleryPermissionStatus !== 'granted' && { opacity: 0.5 }]}
+          onPress={galleryPermissionStatus === 'granted' ? autoScanGallery : null}>
+          <Ionicons name="sync" size={20} color="#000" style={{ marginRight: 8 }} />
+          <Text style={styles.buttonMainText}>Live Auto-Sync OS Gallery</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.buttonOutline, galleryPermissionStatus !== 'granted' && { opacity: 0.5 }]}
+          onPress={galleryPermissionStatus === 'granted' ? handleManualPath : null}>
+          <Ionicons name="folder-open-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+          <Text style={styles.buttonOutlineText}>Custom Select Manually</Text>
         </TouchableOpacity>
 
         {/* Picker Modal positioned for early access */}
@@ -829,7 +841,61 @@ export default function HomeScreen({ onRestored }) {
                 <Text style={styles.sectionLabel}>SYNC ENGINE</Text>
 
                 <TouchableOpacity
-                  style={[styles.actionRow, appMode === 'auto' && styles.actionRowActive]}
+                  style={[styles.actionRow, isDiscord && styles.actionRowActive]}
+                  onPress={openDiscordSettings}>
+                  <View style={styles.actionRowLeft}>
+                    <View
+                      style={[
+                        styles.iconCircle,
+                        { backgroundColor: isDiscord ? '#5865F2' : '#262626' },
+                      ]}>
+                      <Ionicons name="logo-discord" size={16} color={isDiscord ? '#fff' : '#aaa'} />
+                    </View>
+                    <View>
+                      <Text style={[styles.actionTitle, isDiscord && { color: '#000' }]}>
+                        Channel Discord
+                      </Text>
+                      <Text style={[styles.actionSub, isDiscord && { color: '#444' }]}>
+                        {discord.config.channels.length
+                          ? `${discord.config.channels.length} channel tersambung`
+                          : 'Putar media dari channel'}
+                      </Text>
+                    </View>
+                  </View>
+                  {isDiscord && <Ionicons name="checkmark-circle" size={24} color="#000" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.actionRow, isPikpak && styles.actionRowActive, { marginTop: 10 }]}
+                  onPress={openPikpakSettings}>
+                  <View style={styles.actionRowLeft}>
+                    <View
+                      style={[
+                        styles.iconCircle,
+                        { backgroundColor: isPikpak ? '#ff8a3d' : '#262626' },
+                      ]}>
+                      <Ionicons name="cloud" size={16} color={isPikpak ? '#fff' : '#aaa'} />
+                    </View>
+                    <View>
+                      <Text style={[styles.actionTitle, isPikpak && { color: '#000' }]}>
+                        PikPak
+                      </Text>
+                      <Text style={[styles.actionSub, isPikpak && { color: '#444' }]}>
+                        {pikpak.loggedIn
+                          ? `${pikpak.username || 'Sudah masuk'} · ${pikpak.config.folderName}`
+                          : 'Putar video dari akun PikPak'}
+                      </Text>
+                    </View>
+                  </View>
+                  {isPikpak && <Ionicons name="checkmark-circle" size={24} color="#000" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.actionRow,
+                    appMode === 'auto' && styles.actionRowActive,
+                    { marginTop: 10 },
+                  ]}
                   onPress={handleAutoScan}>
                   <View style={styles.actionRowLeft}>
                     <View
@@ -892,56 +958,6 @@ export default function HomeScreen({ onRestored }) {
                   {appMode === 'manual' && (
                     <Ionicons name="checkmark-circle" size={24} color="#000" />
                   )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.actionRow, isDiscord && styles.actionRowActive, { marginTop: 10 }]}
-                  onPress={openDiscordSettings}>
-                  <View style={styles.actionRowLeft}>
-                    <View
-                      style={[
-                        styles.iconCircle,
-                        { backgroundColor: isDiscord ? '#5865F2' : '#262626' },
-                      ]}>
-                      <Ionicons name="logo-discord" size={16} color={isDiscord ? '#fff' : '#aaa'} />
-                    </View>
-                    <View>
-                      <Text style={[styles.actionTitle, isDiscord && { color: '#000' }]}>
-                        Channel Discord
-                      </Text>
-                      <Text style={[styles.actionSub, isDiscord && { color: '#444' }]}>
-                        {discord.config.channels.length
-                          ? `${discord.config.channels.length} channel tersambung`
-                          : 'Putar media dari channel'}
-                      </Text>
-                    </View>
-                  </View>
-                  {isDiscord && <Ionicons name="checkmark-circle" size={24} color="#000" />}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.actionRow, isPikpak && styles.actionRowActive, { marginTop: 10 }]}
-                  onPress={openPikpakSettings}>
-                  <View style={styles.actionRowLeft}>
-                    <View
-                      style={[
-                        styles.iconCircle,
-                        { backgroundColor: isPikpak ? '#ff8a3d' : '#262626' },
-                      ]}>
-                      <Ionicons name="cloud" size={16} color={isPikpak ? '#fff' : '#aaa'} />
-                    </View>
-                    <View>
-                      <Text style={[styles.actionTitle, isPikpak && { color: '#000' }]}>
-                        PikPak
-                      </Text>
-                      <Text style={[styles.actionSub, isPikpak && { color: '#444' }]}>
-                        {pikpak.loggedIn
-                          ? `${pikpak.username || 'Sudah masuk'} · ${pikpak.config.folderName}`
-                          : 'Putar video dari akun PikPak'}
-                      </Text>
-                    </View>
-                  </View>
-                  {isPikpak && <Ionicons name="checkmark-circle" size={24} color="#000" />}
                 </TouchableOpacity>
 
                 <TouchableOpacity

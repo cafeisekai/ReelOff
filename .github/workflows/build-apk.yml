@@ -47,6 +47,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The default bot token comes from a repository secret and is written (concealed)
+      # into the bundle at build time, so it is never committed to this public repo.
+      - name: Embed default sources
+        env:
+          REELOFF_BOT_TOKEN: ${{ secrets.REELOFF_BOT_TOKEN }}
+        run: node scripts/generate-seed.mjs
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
 

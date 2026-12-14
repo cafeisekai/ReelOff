@@ -3,11 +3,13 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { getSeed } from '../config/seed';
 import {
   fetchChannelMedia,
   fetchRandomMediaFromSources,
   fetchSeriesParts,
   fetchThreads,
+  getChannelInfo,
   getGuildName,
   normalizeToken,
   pickSources,
@@ -45,6 +47,8 @@ export function useDiscordFeed(enabled) {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [token, setToken] = useState('');
   const [ready, setReady] = useState(false);
+  // True after a first launch filled the built-in sources (the app then opens on Discord).
+  const [justSeeded, setJustSeeded] = useState(false);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -79,6 +83,25 @@ export function useDiscordFeed(enabled) {
         if (rawConfig) setConfig({ ...DEFAULT_CONFIG, ...JSON.parse(rawConfig) });
         if (rawHidden) hidden.current = new Set(JSON.parse(rawHidden));
         if (savedToken) setToken(savedToken);
+
+        // First launch of a fresh install: fill in the built-in sources. Only when nothing
+        // is saved yet, so whatever the user changes or deletes later stays that way.
+        const seed = getSeed();
+        if (!rawConfig && !savedToken && seed.token && seed.channelIds.length) {
+          const resolved = await Promise.all(
+            seed.channelIds.map((id) => getChannelInfo(seed.token, id).catch(() => null))
+          );
+          const channels = resolved.filter(Boolean);
+          // Offline or token rejected: save nothing, so the next launch tries again.
+          if (channels.length) {
+            const next = { ...DEFAULT_CONFIG, channels };
+            await SecureStore.setItemAsync(TOKEN_KEY, seed.token);
+            await AsyncStorage.setItem(CONFIG_KEY, JSON.stringify(next));
+            setToken(seed.token);
+            setConfig(next);
+            setJustSeeded(true);
+          }
+        }
       } catch (e) {
         console.warn('Discord config restore failed:', e);
       } finally {
@@ -367,6 +390,7 @@ export function useDiscordFeed(enabled) {
 
   return {
     ready,
+    justSeeded,
     token,
     config,
     items,
