@@ -102,3 +102,63 @@ export function nextPart(parts, current) {
 export function partLabel(p) {
   return `Part ${p.partNo}${p.partTotal ? ` / ${p.partTotal}` : ''}`;
 }
+
+/**
+ * Numbered images ("pic-001.jpg", "pic-002.jpg", ...) of one channel become a single
+ * carousel item: the images whose names differ only by a consecutive number are folded
+ * into one item with `images`, placed where the first of them was. A lone image, or a
+ * number that does not continue the run, stays a normal item.
+ */
+export function groupImageRuns(items) {
+  const byName = new Map();
+  items.forEach((item, at) => {
+    if (item.kind !== 'image' || item.partNo == null || item.images) return;
+    const key = `${item.channelId}|${item.partBase}`;
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push({ item, at });
+  });
+
+  const carouselAt = new Map(); // index in `items` -> carousel item
+  const folded = new Set(); // indexes of the images that went into a carousel
+
+  const closeRun = (run) => {
+    if (run.length < 2) return;
+    const first = run[0].item;
+    const anchor = Math.min(...run.map((r) => r.at));
+    carouselAt.set(anchor, {
+      ...first,
+      id: `dcg-${first.id}`,
+      images: run.map(({ item: im }) => ({
+        id: im.id,
+        uri: im.uri,
+        posterUri: im.posterUri,
+        width: im.width,
+        height: im.height,
+        filename: im.filename,
+      })),
+    });
+    run.forEach((r) => folded.add(r.at));
+  };
+
+  for (const members of byName.values()) {
+    const ordered = [...members].sort((a, b) => a.item.partNo - b.item.partNo);
+    let run = [];
+    for (const m of ordered) {
+      const last = run[run.length - 1];
+      if (last && m.item.partNo === last.item.partNo) continue; // same number twice: keep the first
+      if (last && m.item.partNo !== last.item.partNo + 1) {
+        closeRun(run);
+        run = [];
+      }
+      run.push(m);
+    }
+    closeRun(run);
+  }
+
+  const out = [];
+  items.forEach((item, at) => {
+    if (carouselAt.has(at)) out.push(carouselAt.get(at));
+    else if (!folded.has(at)) out.push(item);
+  });
+  return out;
+}

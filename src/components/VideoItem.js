@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 
 import ChannelPicker from './ChannelPicker';
+import ImageCarousel from './ImageCarousel';
 import { MAIN_ONLY } from '../utils/discord';
 import { clearFullscreenAction, setFullscreenAction } from '../utils/fullscreenBridge';
 import { partLabel } from '../utils/playlist';
@@ -807,35 +808,50 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus }) {
     }
   };
 
+  const handleLongPress = () => {
+    onToggleFocus?.();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  };
+  // Several numbered pictures in one post: swipe sideways, with page dots.
+  const isCarousel = asset.images?.length > 1;
+
   return (
     <View style={styles.videoContainer}>
-      <Image
-        source={{ uri: asset.uri }}
-        style={styles.video}
-        resizeMode={contentFit === 'cover' ? 'cover' : 'contain'}
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
-      />
-      {!loaded && !failed && (
-        <View style={styles.centerOverlay} pointerEvents="none">
-          <ActivityIndicator size="large" color="rgba(255,255,255,0.85)" />
-        </View>
+      {isCarousel ? (
+        <ImageCarousel
+          images={asset.images}
+          contentFit={contentFit}
+          onPress={handleTap}
+          onLongPress={handleLongPress}
+        />
+      ) : (
+        <>
+          <Image
+            source={{ uri: asset.uri }}
+            style={styles.video}
+            resizeMode={contentFit === 'cover' ? 'cover' : 'contain'}
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+          />
+          {!loaded && !failed && (
+            <View style={styles.centerOverlay} pointerEvents="none">
+              <ActivityIndicator size="large" color="rgba(255,255,255,0.85)" />
+            </View>
+          )}
+          {failed && (
+            <View style={styles.centerOverlay} pointerEvents="none">
+              <Ionicons name="image-outline" size={42} color="rgba(255,255,255,0.6)" />
+              <Text style={styles.errorText}>Gambar gagal dimuat.</Text>
+            </View>
+          )}
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={handleTap}
+            delayLongPress={400}
+            onLongPress={handleLongPress}
+          />
+        </>
       )}
-      {failed && (
-        <View style={styles.centerOverlay} pointerEvents="none">
-          <Ionicons name="image-outline" size={42} color="rgba(255,255,255,0.6)" />
-          <Text style={styles.errorText}>Gambar gagal dimuat.</Text>
-        </View>
-      )}
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        onPress={handleTap}
-        delayLongPress={400}
-        onLongPress={() => {
-          onToggleFocus?.();
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        }}
-      />
       <Animated.View
         pointerEvents="none"
         style={[

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { getSeed } from '../config/seed';
+import { groupImageRuns } from '../utils/playlist';
 import {
   fetchChannelMedia,
   fetchRandomMediaFromSources,
@@ -64,6 +65,8 @@ export function useDiscordFeed(enabled) {
   const cursors = useRef({});
   // Shuffle mode: what was already shown this session, and how many loads in a row found nothing new.
   const seenIds = useRef(new Set());
+  // Pictures that already sit inside a carousel, so a later batch does not show them again.
+  const inCarousel = useRef(new Set());
   const emptyStreak = useRef(0);
   const lastFetch = useRef(0);
   const busy = useRef(false);
@@ -151,6 +154,7 @@ export function useDiscordFeed(enabled) {
       if (reset) {
         cursors.current = {};
         seenIds.current = new Set();
+        inCarousel.current = new Set();
         emptyStreak.current = 0;
         setLoading(true);
         setError(null);
@@ -234,6 +238,10 @@ export function useDiscordFeed(enabled) {
           });
           batch = batch.filter((it) => !hidden.current.has(it.id));
         }
+
+        // Numbered pictures (pic-001, pic-002, ...) become one swipeable carousel item.
+        batch = groupImageRuns(batch.filter((it) => !inCarousel.current.has(it.id)));
+        batch.forEach((it) => it.images?.forEach((im) => inCarousel.current.add(im.id)));
 
         if (config.shuffle) shuffleInPlace(batch);
         else batch.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
