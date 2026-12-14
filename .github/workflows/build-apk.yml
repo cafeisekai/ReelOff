@@ -1,11 +1,13 @@
 name: Build APK
 
-# Builds a release APK on every push to main/master (or manually from the
-# Actions tab) and publishes it as a GitHub Release so it can be downloaded
+# Builds a release APK and publishes it as a GitHub Release so it can be downloaded
 # straight from a phone browser.
+#   - push to main/master (or manual run): a pre-release "build", for testing;
+#   - push of a tag like v1.0.0: the stable release, with the notes from RELEASE_NOTES.md.
 on:
   push:
     branches: [main, master]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -65,10 +67,16 @@ jobs:
         id: apk
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
-          NAME="ReelOFF-v${VERSION}-build${{ github.run_number }}.apk"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            NAME="ReelOFF-v${VERSION}.apk"
+          else
+            NAME="ReelOFF-v${VERSION}-build${{ github.run_number }}.apk"
+          fi
           mv android/app/build/outputs/apk/release/app-release.apk "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$NAME" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "size=$(du -h "$NAME" | cut -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -76,13 +84,47 @@ jobs:
           name: reeloff-apk
           path: ${{ steps.apk.outputs.name }}
 
-      - name: Publish GitHub Release
+      # ---- Stable release (tag v*) ---------------------------------------------
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if [ "$GITHUB_REF_NAME" != "v${{ steps.apk.outputs.version }}" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match app.json version ${{ steps.apk.outputs.version }}"
+            exit 1
+          fi
+
+      - name: Write release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          sed \
+            -e "s|{{VERSION}}|${{ steps.apk.outputs.version }}|g" \
+            -e "s|{{APK}}|${{ steps.apk.outputs.name }}|g" \
+            -e "s|{{SIZE}}|${{ steps.apk.outputs.size }}B|g" \
+            -e "s|{{SHA256}}|${{ steps.apk.outputs.sha256 }}|g" \
+            -e "s|{{COMMIT}}|${GITHUB_SHA::7}|g" \
+            RELEASE_NOTES.md > release-body.md
+
+      - name: Publish stable release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ReelOFF v${{ steps.apk.outputs.version }} — Stable
+          body_path: release-body.md
+          files: ${{ steps.apk.outputs.name }}
+          prerelease: false
+          make_latest: true
+
+      # ---- Test build (every other push) ---------------------------------------
+      - name: Publish test build
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: reeloff-build-${{ github.run_number }}
           name: ReelOFF v${{ steps.apk.outputs.version }} (build ${{ github.run_number }})
           body: |
-            APK otomatis dari commit ${{ github.sha }}.
-            Install di HP Android (arm64). Bukan app OffReel asli; ID paket tetap sama dengan build sebelumnya, jadi ini meng-update ReelOFF yang sudah terpasang.
+            Build uji otomatis dari commit ${{ github.sha }}. Untuk rilis stabil, lihat rilis berlabel **Latest**.
+            SHA-256: `${{ steps.apk.outputs.sha256 }}`
           files: ${{ steps.apk.outputs.name }}
-          make_latest: true
+          prerelease: true
+          make_latest: false

@@ -3,7 +3,7 @@
     "name": "ReelOFF",
     "slug": "offreel",
     "scheme": "offreeldiscord",
-    "version": "1.2.5",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -32,7 +32,8 @@
         "android.permission.ACCESS_MEDIA_LOCATION",
         "android.permission.INTERNET"
       ],
-      "package": "com.elvisthebuilder.offreel.discord"
+      "package": "com.elvisthebuilder.offreel.discord",
+      "versionCode": 100
     },
     "web": {
       "favicon": "./assets/favicon.png"

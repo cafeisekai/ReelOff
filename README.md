@@ -30,7 +30,13 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
 ## Fitur
 
 - **Feed vertikal** yang digeser naik/turun, satu video penuh layar per halaman.
-- **Tiga sumber video**: galeri HP, channel Discord, dan akun PikPak.
+- **Tiga sumber**, dengan urutan ini: **Discord**, **PikPak**, dan **Lokal** (galeri HP). Pada
+  instalasi baru, ReelOFF langsung terbuka di sumber Discord bawaan; semuanya bisa diganti,
+  ditambah, atau dihapus di Pengaturan.
+- **Carousel gambar**: gambar yang namanya bernomor berurutan (`pic-001.jpg`, `pic-002.jpg`, ...)
+  digabung jadi satu posting yang bisa digeser ke samping, dengan indikator titik ala TikTok.
+  Hanya gambar dalam satu channel dengan nama dasar sama dan nomor yang berlanjut yang digabung;
+  gambar tunggal tetap tampil biasa.
 - **Seek bar pintar**: saat video diputar hanya berupa garis tipis. Saat dijeda, bar membesar,
   menampilkan waktu, dan pindah ke atas panel tombol sehingga mudah disentuh.
 - **Geser kiri/kanan untuk maju-mundur**: usap horizontal di layar, dan tampil pratinjau `+12s`/`−8s`.
@@ -112,8 +118,8 @@ supaya mudah dilacak.
 
 1. Buka halaman **Releases** repo ini di browser HP:
    `https://github.com/cafeisekai/ReelOff/releases`
-   (repo ini privat, jadi kamu harus masuk ke GitHub dengan akun pemiliknya).
-2. Pilih rilis paling atas, lalu unduh file **`ReelOFF-v….apk`** dari bagian **Assets**.
+2. Pilih rilis berlabel **Latest** (rilis stabil), lalu unduh file **`ReelOFF-v….apk`** dari bagian
+   **Assets**. Rilis berlabel _Pre-release_ adalah build uji.
 3. Buka file yang sudah diunduh. Kalau HP menanyakan izin, aktifkan **Izinkan pemasangan dari sumber ini**
    untuk browser atau file manager yang kamu pakai, lalu kembali dan tekan **Install**.
 4. Buka **ReelOFF**.
@@ -313,8 +319,18 @@ Tidak perlu komputer. GitHub membangunnya untukmu:
 1. Setiap kali ada perubahan di cabang `main`, workflow **Build APK**
    (`.github/workflows/build-apk.yml`) berjalan otomatis. Prosesnya sekitar 10 menit.
 2. Atau jalankan manual: tab **Actions → Build APK → Run workflow**.
-3. Hasilnya muncul di halaman **Releases** sebagai `ReelOFF-v<versi>-build<nomor>.apk`.
+3. Hasilnya muncul di halaman **Releases** sebagai _Pre-release_ `ReelOFF-v<versi>-build<nomor>.apk`.
    Salinan juga tersimpan di **Artifacts** pada halaman run.
+4. **Rilis stabil:** naikkan `version` di `app.json`, lalu beri tag yang sama, misalnya
+   `git tag -a v1.0.0 -m "ReelOFF 1.0.0"` dan `git push origin v1.0.0`. Workflow membangun APK dan
+   menerbitkan rilis **Latest** dengan deskripsi dari `RELEASE_NOTES.md`, lengkap dengan ukuran dan
+   SHA-256 APK.
+
+**Sumber Discord bawaan.** Token bot bawaan tidak ada di repo. Simpan di **Settings → Secrets and
+variables → Actions → New repository secret** dengan nama `REELOFF_BOT_TOKEN`; saat build, token
+ditulis ke bundel dalam bentuk tersamarkan (`scripts/generate-seed.mjs`). Tanpa secret itu, APK
+tetap jadi, hanya tanpa token bawaan. Penyamaran bukan enkripsi: siapa pun yang memiliki APK bisa
+mengekstrak token dengan usaha cukup, jadi pakai bot dengan izin seminimal mungkin (baca saja).
 
 Pembaruan OTA (`expo-updates`) dimatikan supaya aplikasi tidak tertimpa pembaruan dari proyek aslinya.
 
