@@ -17,6 +17,8 @@ export default function TopBar({
   leftLoading,
   onLeftPress,
   onFullscreen,
+  sync,
+  onSyncPress,
 }) {
   return (
     <SafeAreaView style={styles.wrap} edges={['top']} pointerEvents="box-none">
@@ -55,15 +57,27 @@ export default function TopBar({
         </View>
       </View>
 
-      {onFullscreen && (
+      {(sync?.visible || onFullscreen) && (
         <View style={styles.belowRow} pointerEvents="box-none">
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={onFullscreen}
-            hitSlop={8}
-            activeOpacity={0.7}>
-            <Ionicons name="expand" size={22} color="#fff" style={styles.shadow} />
-          </TouchableOpacity>
+          {sync?.visible && (
+            <TouchableOpacity style={styles.syncButton} onPress={onSyncPress} hitSlop={8}>
+              <Text style={[styles.syncText, styles.shadow]}>
+                {Math.floor(sync.fraction * 100)}%
+              </Text>
+              <View style={styles.syncTrack}>
+                <View style={[styles.syncFill, { width: `${Math.floor(sync.fraction * 100)}%` }]} />
+              </View>
+            </TouchableOpacity>
+          )}
+          {onFullscreen && (
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={onFullscreen}
+              hitSlop={8}
+              activeOpacity={0.7}>
+              <Ionicons name="expand" size={22} color="#fff" style={styles.shadow} />
+            </TouchableOpacity>
+          )}
         </View>
       )}
     </SafeAreaView>
@@ -79,6 +93,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   // Same left padding as `row`, so the icon lines up exactly under the left action.
+  syncButton: { width: 40, height: 34, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  syncText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  syncTrack: {
+    width: 24,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    overflow: 'hidden',
+  },
+  syncFill: { height: '100%', backgroundColor: '#fff' },
   belowRow: { paddingHorizontal: 12, alignItems: 'flex-start' },
   side: { width: 48, alignItems: 'flex-start' },
   sideRight: { alignItems: 'flex-end' },

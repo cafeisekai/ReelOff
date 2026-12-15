@@ -23,8 +23,10 @@ import TopBar from '../components/TopBar';
 import CollectionFeedModal from '../components/CollectionFeedModal';
 import CollectionsModal from '../components/CollectionsModal';
 import DiscordSettings from '../components/DiscordSettings';
+import SyncSheet from '../components/SyncSheet';
 import PikpakSettings from '../components/PikpakSettings';
 import VideoFeed from '../components/VideoFeed';
+import { useCatalog } from '../hooks/useCatalog';
 import { useDiscordFeed } from '../hooks/useDiscordFeed';
 import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
@@ -56,6 +58,13 @@ export default function HomeScreen({ onRestored }) {
 
   const isDiscord = appMode === 'discord';
   const discord = useDiscordFeed(isDiscord);
+  // Local catalog of the Discord sources, filled in the background while the app is open.
+  const catalog = useCatalog({
+    token: discord.token,
+    sources: discord.catalogSources,
+    enabled: isDiscord && discord.ready,
+  });
+  const [syncSheetVisible, setSyncSheetVisible] = useState(false);
   const [isDiscordSettingsVisible, setIsDiscordSettingsVisible] = useState(false);
 
   const isPikpak = appMode === 'pikpak';
@@ -705,13 +714,20 @@ export default function HomeScreen({ onRestored }) {
             leftLoading={isRemote && (remote.loading || remote.loadingMore)}
             onLeftPress={appMode === 'manual' ? handleManualPath : remote.refresh}
             onFullscreen={fullscreenAction ? fullscreenAction.enter : undefined}
+            sync={catalog}
+            onSyncPress={() => setSyncSheetVisible(true)}
+          />
+          <SyncSheet
+            visible={syncSheetVisible}
+            sync={catalog}
+            onClose={() => setSyncSheetVisible(false)}
           />
 
           {!isRemote && (
             <View
               style={{
                 position: 'absolute',
-                top: fullscreenAction ? 140 : 96,
+                top: 96 + (fullscreenAction ? 44 : 0) + (catalog.visible ? 44 : 0),
                 zIndex: 10,
                 width: '100%',
               }}>

@@ -12,6 +12,7 @@ import {
   fetchThreads,
   getChannelInfo,
   getGuildName,
+  isForumChannel,
   normalizeToken,
   pickSources,
   shuffleInPlace,
@@ -60,6 +61,8 @@ export function useDiscordFeed(enabled) {
   const [feedVersion, setFeedVersion] = useState(0);
   // Threads of every channel that was read, for the thread drop-down: { [channelId]: [{ id, name }] }.
   const [threadMap, setThreadMap] = useState({});
+  // Every channel and thread of the configured channels: what the local catalog indexes.
+  const [catalogSources, setCatalogSources] = useState([]);
 
   const hidden = useRef(new Set());
   const cursors = useRef({});
@@ -170,6 +173,9 @@ export function useDiscordFeed(enabled) {
             channel: ch,
             list: pickSources(ch, threads, { includeThreads: config.includeThreads, threadId }),
           }));
+          setCatalogSources(
+            found.flatMap(({ ch, threads }) => [...(isForumChannel(ch) ? [] : [ch]), ...threads])
+          );
           setThreadMap(
             Object.fromEntries(
               found.map(({ ch, threads }) => [
@@ -417,6 +423,7 @@ export function useDiscordFeed(enabled) {
     onMediaError,
     saveSettings,
     threadMap,
+    catalogSources,
     fetchParts,
     insertAfter,
     selectChannel,

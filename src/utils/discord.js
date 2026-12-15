@@ -266,6 +266,15 @@ function mediaFromParts(parts, msg, channel, out, seen) {
 }
 
 /** Turns raw Discord messages (newest first) into ReelOFF feed items. */
+/** One page (up to 100) of a channel's or thread's messages, newest first. */
+export async function fetchMessagesPage(token, channelId, { before, after } = {}) {
+  const q = ['limit=100', before && `before=${before}`, after && `after=${after}`]
+    .filter(Boolean)
+    .join('&');
+  const messages = await api(token, `/channels/${channelId}/messages?${q}`);
+  return Array.isArray(messages) ? messages : [];
+}
+
 export function extractMedia(messages, channel) {
   const out = [];
   const seen = new Set();

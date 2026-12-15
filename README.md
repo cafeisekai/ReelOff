@@ -217,6 +217,14 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
   pengaturan Discord). Part terakhir mengulang seperti biasa. Nama yang hanya berakhiran angka
   (`klip_2`) tidak menampilkan chip, tapi tetap dilanjutkan kalau angka berikutnya ada.
   Playlist hanya aktif di feed Discord.
+- **Katalog lokal**: selama app terbuka, ReelOFF mengindeks nama file semua channel dan thread
+  Discord ke penyimpanan HP (hanya metadata: ID pesan, nama file, nomor part; tautan media tidak
+  disimpan karena kedaluwarsa). Ini dasar untuk pencarian dan playlist. Prosesnya berjalan di latar
+  tanpa memblokir feed, dilanjutkan otomatis kalau terputus, dan dijeda saat app ke latar. Selama
+  masih mengindeks, di kolom kiri atas muncul indikator persen di antara tombol refresh dan
+  Fullscreen; ketuk untuk melihat detail atau mengindeks ulang. Persennya perkiraan (dari rentang
+  waktu yang sudah dilewati), karena Discord tidak memberi tahu jumlah pesan. Setelah indeks awal
+  selesai, hanya pesan baru yang diambil.
 - Menu **⋮** menyediakan **Simpan ke Galeri**, **Buka di Discord**, dan **Sembunyikan dari Feed**.
 - Link media Discord kedaluwarsa sekitar 24 jam. Feed dimuat ulang otomatis saat aplikasi dibuka
   kembali setelah lebih dari 6 jam, atau saat ada video yang gagal diputar.
@@ -350,27 +358,29 @@ pnpm format      # rapikan kode (Prettier)
 
 Struktur kode utama:
 
-| Berkas                                  | Fungsi                                                           |
-| :-------------------------------------- | :--------------------------------------------------------------- |
-| `src/screens/HomeScreen.js`             | Layar utama, pengaturan, dan pemilihan sumber                    |
-| `src/components/VideoFeed.js`           | Daftar vertikal dan perpindahan halaman                          |
-| `src/components/VideoItem.js`           | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
-| `src/utils/playlist.js`                 | Mengenali part dari nama file dan memilih part berikutnya        |
-| `src/utils/backup.js`, `backupIO.js`    | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor         |
-| `src/components/FloatingPill.js`        | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)          |
-| `src/components/TopBar.js`              | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan   |
-| `src/utils/fullscreenBridge.js`         | Penghubung video aktif ke ikon Fullscreen di bilah atas          |
-| `src/components/ChannelPicker.js`       | Daftar kecil pemilih channel di keterangan video                 |
-| `src/utils/discord.js`                  | Klien REST Discord dan penerjemah pesan menjadi item feed        |
-| `src/hooks/useDiscordFeed.js`           | Status dan pemuatan feed Discord                                 |
-| `src/utils/pikpak.js`                   | Klien PikPak: login, refresh token, daftar file, pemindai folder |
-| `src/hooks/usePikpakFeed.js`            | Status dan pemuatan feed PikPak                                  |
-| `src/hooks/useVideos.js`                | Galeri HP dan penyimpanan mode                                   |
-| `src/hooks/useCollections.js`           | Penyimpanan suka dan koleksi (disimpan di HP)                    |
-| `src/utils/collections.js`              | Logika koleksi (fungsi murni, mudah dites)                       |
-| `src/components/CollectionsModal.js`    | Halaman Koleksi: daftar, isi, kelola                             |
-| `src/components/CollectionFeedModal.js` | Pemutar koleksi sebagai feed                                     |
-| `src/components/CollectionSaveSheet.js` | Lembar "Simpan ke koleksi"                                       |
+| Berkas                                    | Fungsi                                                           |
+| :---------------------------------------- | :--------------------------------------------------------------- |
+| `src/screens/HomeScreen.js`               | Layar utama, pengaturan, dan pemilihan sumber                    |
+| `src/components/VideoFeed.js`             | Daftar vertikal dan perpindahan halaman                          |
+| `src/components/VideoItem.js`             | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
+| `src/utils/playlist.js`                   | Mengenali part dari nama file dan memilih part berikutnya        |
+| `src/utils/catalog.js`, `catalogStore.js` | Mesin sinkronisasi katalog (bisa dilanjutkan) dan penyimpanannya |
+| `src/hooks/useCatalog.js`                 | Menjalankan sinkronisasi di latar dan mengabarkan progresnya     |
+| `src/utils/backup.js`, `backupIO.js`      | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor         |
+| `src/components/FloatingPill.js`          | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)          |
+| `src/components/TopBar.js`                | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan   |
+| `src/utils/fullscreenBridge.js`           | Penghubung video aktif ke ikon Fullscreen di bilah atas          |
+| `src/components/ChannelPicker.js`         | Daftar kecil pemilih channel di keterangan video                 |
+| `src/utils/discord.js`                    | Klien REST Discord dan penerjemah pesan menjadi item feed        |
+| `src/hooks/useDiscordFeed.js`             | Status dan pemuatan feed Discord                                 |
+| `src/utils/pikpak.js`                     | Klien PikPak: login, refresh token, daftar file, pemindai folder |
+| `src/hooks/usePikpakFeed.js`              | Status dan pemuatan feed PikPak                                  |
+| `src/hooks/useVideos.js`                  | Galeri HP dan penyimpanan mode                                   |
+| `src/hooks/useCollections.js`             | Penyimpanan suka dan koleksi (disimpan di HP)                    |
+| `src/utils/collections.js`                | Logika koleksi (fungsi murni, mudah dites)                       |
+| `src/components/CollectionsModal.js`      | Halaman Koleksi: daftar, isi, kelola                             |
+| `src/components/CollectionFeedModal.js`   | Pemutar koleksi sebagai feed                                     |
+| `src/components/CollectionSaveSheet.js`   | Lembar "Simpan ke koleksi"                                       |
 
 Konvensi commit: satu fitur satu commit, dengan awalan seperti `feat(player):`, `fix(player):`,
 `feat(pikpak):`, `ci:`.
