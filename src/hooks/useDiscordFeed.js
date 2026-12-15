@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { getSeed } from '../config/seed';
 import { missingParts } from '../utils/catalog';
+import { noteItem, shouldHidePart, whenReady } from '../utils/catalogIndex';
 import { catalogStore } from '../utils/catalogStore';
 import { groupImageRuns, sortParts } from '../utils/playlist';
 import {
@@ -44,6 +45,8 @@ const DEFAULT_CONFIG = {
   includeThreads: false,
   // Split uploads ("part 1", "part 2"...): play the next part when one ends.
   autoNextPart: true,
+  // Of a split video only its first part shows in the feed; the Playlist chip opens the rest.
+  hideExtraParts: true,
 };
 // Ordered mode with many threads: read this many sources per round, not all at once.
 const ORDERED_SOURCES_PER_ROUND = 4;
@@ -252,6 +255,14 @@ export function useDiscordFeed(enabled) {
         batch = groupImageRuns(batch.filter((it) => !inCarousel.current.has(it.id)));
         batch.forEach((it) => it.images?.forEach((im) => inCarousel.current.add(im.id)));
 
+        // Split videos: keep only the first part. The index is read from the catalog in the
+        // background; wait for it briefly so the very first batch is already filtered.
+        batch.forEach(noteItem);
+        if (config.hideExtraParts !== false) {
+          await whenReady(1500);
+          batch = batch.filter((it) => !shouldHidePart(it));
+        }
+
         if (config.shuffle) shuffleInPlace(batch);
         else batch.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
 
@@ -289,7 +300,14 @@ export function useDiscordFeed(enabled) {
         }
       }
     },
-    [token, targets, config.shuffle, config.includeThreads, config.activeThreadId]
+    [
+      token,
+      targets,
+      config.shuffle,
+      config.includeThreads,
+      config.activeThreadId,
+      config.hideExtraParts,
+    ]
   );
 
   // Reload whenever the source changes (channel, token, shuffle).
@@ -331,6 +349,7 @@ export function useDiscordFeed(enabled) {
     shuffle,
     includeThreads,
     autoNextPart,
+    hideExtraParts,
   }) => {
     const clean = normalizeToken(nextToken);
     if (clean !== token) {
@@ -345,6 +364,7 @@ export function useDiscordFeed(enabled) {
       shuffle,
       includeThreads: Boolean(includeThreads),
       autoNextPart: autoNextPart !== false,
+      hideExtraParts: hideExtraParts !== false,
       activeChannelId: stillThere ? config.activeChannelId : null,
       activeThreadId: stillThere ? config.activeThreadId : null,
     });

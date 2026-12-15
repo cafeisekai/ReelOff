@@ -31,6 +31,7 @@ export default function DiscordSettings({
   initialShuffle,
   initialIncludeThreads,
   initialAutoNextPart,
+  initialHideExtraParts,
   hiddenCount,
   onSave,
   onClearHidden,
@@ -44,6 +45,7 @@ export default function DiscordSettings({
   const [shuffle, setShuffle] = useState(initialShuffle ?? true);
   const [includeThreads, setIncludeThreads] = useState(initialIncludeThreads ?? false);
   const [autoNextPart, setAutoNextPart] = useState(initialAutoNextPart ?? true);
+  const [hideExtraParts, setHideExtraParts] = useState(initialHideExtraParts ?? true);
   const [channelInput, setChannelInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -58,6 +60,7 @@ export default function DiscordSettings({
       setShuffle(initialShuffle ?? true);
       setIncludeThreads(initialIncludeThreads ?? false);
       setAutoNextPart(initialAutoNextPart ?? true);
+      setHideExtraParts(initialHideExtraParts ?? true);
       setChannelInput('');
       setMessage(null);
       setShowHelp(!(initialToken && initialChannels?.length));
@@ -69,6 +72,7 @@ export default function DiscordSettings({
     initialShuffle,
     initialIncludeThreads,
     initialAutoNextPart,
+    initialHideExtraParts,
   ]);
 
   const addChannel = async () => {
@@ -106,7 +110,7 @@ export default function DiscordSettings({
     }
     setSaving(true);
     try {
-      await onSave({ token, channels, shuffle, includeThreads, autoNextPart });
+      await onSave({ token, channels, shuffle, includeThreads, autoNextPart, hideExtraParts });
     } finally {
       setSaving(false);
     }
@@ -308,6 +312,23 @@ export default function DiscordSettings({
               <Switch
                 value={autoNextPart}
                 onValueChange={setAutoNextPart}
+                trackColor={{ true: BLURPLE, false: '#333' }}
+                thumbColor="#fff"
+              />
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchTitle}>Feed: hanya part pertama</Text>
+                <Text style={styles.hint}>
+                  Dari video yang dipotong, feed hanya menampilkan part pertamanya. Part lainnya
+                  dibuka lewat chip &quot;Playlist&quot;. Matikan untuk menampilkan semua part di
+                  feed.
+                </Text>
+              </View>
+              <Switch
+                value={hideExtraParts}
+                onValueChange={setHideExtraParts}
                 trackColor={{ true: BLURPLE, false: '#333' }}
                 thumbColor="#fff"
               />

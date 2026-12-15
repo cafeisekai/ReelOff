@@ -19,6 +19,7 @@ export default function TopBar({
   onFullscreen,
   sync,
   onSyncPress,
+  onSearch,
 }) {
   return (
     <SafeAreaView style={styles.wrap} edges={['top']} pointerEvents="box-none">
@@ -51,6 +52,11 @@ export default function TopBar({
         </View>
 
         <View style={[styles.side, styles.sideRight]}>
+          {onSearch && (
+            <TouchableOpacity style={styles.iconButton} onPress={onSearch} hitSlop={8}>
+              <Ionicons name="search" size={23} color="#fff" style={styles.shadow} />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.iconButton} onPress={onOpenSettings} hitSlop={8}>
             <Ionicons name="settings-outline" size={23} color="#fff" style={styles.shadow} />
           </TouchableOpacity>
@@ -104,8 +110,8 @@ const styles = StyleSheet.create({
   },
   syncFill: { height: '100%', backgroundColor: '#fff' },
   belowRow: { paddingHorizontal: 12, alignItems: 'flex-start' },
-  side: { width: 48, alignItems: 'flex-start' },
-  sideRight: { alignItems: 'flex-end' },
+  side: { width: 88, alignItems: 'flex-start' },
+  sideRight: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
   iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   tabs: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   tab: {

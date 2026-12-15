@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MediaLibrary from 'expo-media-library';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -24,6 +24,7 @@ import CollectionFeedModal from '../components/CollectionFeedModal';
 import CollectionsModal from '../components/CollectionsModal';
 import DiscordSettings from '../components/DiscordSettings';
 import PlaylistModal from '../components/PlaylistModal';
+import SearchModal from '../components/SearchModal';
 import SyncSheet from '../components/SyncSheet';
 import PikpakSettings from '../components/PikpakSettings';
 import VideoFeed from '../components/VideoFeed';
@@ -32,7 +33,10 @@ import { useDiscordFeed } from '../hooks/useDiscordFeed';
 import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
 import { galleryItemFromRecord } from '../utils/collections';
-import { resolveSavedDiscord } from '../utils/discord';
+import { catalogStore } from '../utils/catalogStore';
+import { seriesInfo } from '../utils/catalogIndex';
+import { recFromEntry, resolveEntries, resolveSavedDiscord } from '../utils/discord';
+import { groupImageRuns } from '../utils/playlist';
 import { BackupError } from '../utils/backup';
 import { exportToFolder, exportViaShare, importFromPicker } from '../utils/backupIO';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
@@ -109,12 +113,63 @@ export default function HomeScreen({ onRestored }) {
   // ---- Collections ("Koleksi") -------------------------------------------------
   const [collectionsVisible, setCollectionsVisible] = useState(false);
   const [playing, setPlaying] = useState(null); // { id, startKey } while a collection plays
-  const [playlistAsset, setPlaylistAsset] = useState(null); // the part tapped, while its playlist plays
+  // What the playlist screen shows: { asset } (the part tapped; its parts are looked up) or
+  // { items, title } (a ready-made list, e.g. a search result).
+  const [viewer, setViewer] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchChannel, setSearchChannel] = useState(null);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const currentItem = useRef(null); // the item showing in the main feed
+  const handleActiveItem = useCallback((item) => {
+    currentItem.current = item;
+  }, []);
   const discordToken = discord.token;
   const resolvePikpakFile = pikpak.resolveFile;
 
   // Saved records hold no playable link (Discord/PikPak links expire), so each one is
   // looked up again from where it came from.
+  // ---- Search (over the local catalog) --------------------------------------
+  const openSearch = () => {
+    // Starts in the channel that is playing (a thread counts as its channel).
+    setSearchChannel(currentItem.current?.parentId || discord.config.activeChannelId || null);
+    setSearchOpen(true);
+  };
+
+  const openSearchThread = (thread) => {
+    setSearchOpen(false);
+    discord.selectThread(thread.parentId, thread.id);
+  };
+
+  const openSearchResult = async (group) => {
+    const source = discord.catalogSources.find((s) => s.id === group.src);
+    if (!source) return;
+    setSearchBusy(true);
+    try {
+      if (group.type === 'playlist' || group.type === 'video') {
+        // One part is enough: the playlist screen looks up the others.
+        const asset = await resolveSavedDiscord(
+          discord.token,
+          recFromEntry(group.entries[0], source)
+        );
+        if (!asset) throw new Error('Pesan atau filenya sudah dihapus.');
+        setSearchOpen(false);
+        setViewer({ asset });
+      } else {
+        const items = groupImageRuns(await resolveEntries(discord.token, source, group.entries));
+        if (!items.length) throw new Error('Pesan atau filenya sudah dihapus.');
+        setSearchOpen(false);
+        setViewer({
+          items,
+          title: group.type === 'album' ? `Album · ${group.count} gambar` : 'Gambar',
+        });
+      }
+    } catch (e) {
+      Alert.alert('Tidak bisa dibuka', e?.message || 'Coba lagi sebentar lagi.');
+    } finally {
+      setSearchBusy(false);
+    }
+  };
+
   const resolveRecord = useCallback(
     async (rec) => {
       if (rec.source === 'discord') return resolveSavedDiscord(discordToken, rec);
@@ -186,6 +241,7 @@ export default function HomeScreen({ onRestored }) {
         initialShuffle={discord.config.shuffle}
         initialIncludeThreads={discord.config.includeThreads}
         initialAutoNextPart={discord.config.autoNextPart}
+        initialHideExtraParts={discord.config.hideExtraParts}
         hiddenCount={discord.hiddenCount}
         onSave={handleSaveDiscord}
         onClearHidden={() => {
@@ -684,6 +740,7 @@ export default function HomeScreen({ onRestored }) {
         playbackSpeed={playbackSpeed}
         onVideoDeleted={isRemote ? remote.hideItem : deleteVideo}
         onFocusModeChange={setIsFocusMode}
+        onActiveItemChange={handleActiveItem}
         onEndReached={isRemote ? remote.loadMore : undefined}
         onMediaError={isRemote ? remote.onMediaError : undefined}
         playlist={
@@ -692,11 +749,12 @@ export default function HomeScreen({ onRestored }) {
                 // In the main feed a part plays like any video; the Part chip opens the playlist.
                 autoNext: false,
                 fetchParts: discord.fetchParts,
-                onOpen: setPlaylistAsset,
+                onOpen: (asset) => setViewer({ asset }),
+                partCount: (asset) => seriesInfo(asset.channelId, asset.partBase)?.count ?? null,
               }
             : undefined
         }
-        suspended={collectionsVisible || !!playing || !!playlistAsset}
+        suspended={collectionsVisible || !!playing || !!viewer}
         channelPicker={
           isDiscord && discord.config.channels.length > 0
             ? {
@@ -724,6 +782,7 @@ export default function HomeScreen({ onRestored }) {
             onFullscreen={fullscreenAction ? fullscreenAction.enter : undefined}
             sync={catalog}
             onSyncPress={() => setSyncSheetVisible(true)}
+            onSearch={isDiscord ? openSearch : undefined}
           />
           <SyncSheet
             visible={syncSheetVisible}
@@ -756,12 +815,24 @@ export default function HomeScreen({ onRestored }) {
         onClose={() => setCollectionsVisible(false)}
         onPlay={(id, startKey) => setPlaying({ id, startKey })}
       />
+      <SearchModal
+        visible={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        sources={discord.catalogSources}
+        channelId={searchChannel}
+        loadEntries={catalogStore.loadEntries}
+        busy={searchBusy}
+        onOpenThread={openSearchThread}
+        onOpenResult={openSearchResult}
+      />
       <PlaylistModal
-        visible={!!playlistAsset}
-        asset={playlistAsset}
+        visible={!!viewer}
+        asset={viewer?.asset}
+        items={viewer?.items}
+        title={viewer?.title}
         fetchParts={discord.fetchParts}
         autoNext={discord.config.autoNextPart !== false}
-        onClose={() => setPlaylistAsset(null)}
+        onClose={() => setViewer(null)}
         defaultFit={defaultFit}
         playbackSpeed={playbackSpeed}
       />

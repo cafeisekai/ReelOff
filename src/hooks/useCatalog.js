@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { computeProgress, emptyState, isCovered, syncSource, toEntry } from '../utils/catalog';
 import { catalogStore } from '../utils/catalogStore';
+import { build as buildSeriesIndex, noteItem } from '../utils/catalogIndex';
 import { extractMedia, fetchMessagesPage } from '../utils/discord';
 
 const REQUEST_GAP_MS = 220; // about 4 requests a second: gentle on Discord and on the feed
@@ -64,7 +65,11 @@ export function useCatalog({ token, sources, enabled }) {
         await sleep(REQUEST_GAP_MS);
         return fetchMessagesPage(tk, id, params);
       },
-      extract: extractMedia,
+      extract: (messages, source) => {
+        const items = extractMedia(messages, source);
+        items.forEach(noteItem); // keeps the series index current while syncing
+        return items;
+      },
       store: catalogStore,
       shouldStop: () => stop.current || AppState.currentState !== 'active',
       onProgress: (id, st) => {
@@ -100,6 +105,14 @@ export function useCatalog({ token, sources, enabled }) {
   }, [publish]);
 
   const sourcesKey = sources.map((s) => s.id).join(',');
+
+  // The series index (how many parts each split video has) is read as soon as the sources
+  // are known, well before the sync starts: the feed uses it to show only first parts.
+  useEffect(() => {
+    if (!enabled || !sources.length) return;
+    buildSeriesIndex(sources, catalogStore.loadEntries).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, sourcesKey]);
 
   // Start a few seconds after the sources are known.
   useEffect(() => {

@@ -267,8 +267,13 @@ function mediaFromParts(parts, msg, channel, out, seen) {
 
 /** Turns raw Discord messages (newest first) into ReelOFF feed items. */
 /** One page (up to 100) of a channel's or thread's messages, newest first. */
-export async function fetchMessagesPage(token, channelId, { before, after } = {}) {
-  const q = ['limit=100', before && `before=${before}`, after && `after=${after}`]
+export async function fetchMessagesPage(token, channelId, { before, after, around } = {}) {
+  const q = [
+    'limit=100',
+    before && `before=${before}`,
+    after && `after=${after}`,
+    around && `around=${around}`,
+  ]
     .filter(Boolean)
     .join('&');
   const messages = await api(token, `/channels/${channelId}/messages?${q}`);
@@ -412,6 +417,42 @@ export async function resolveSavedDiscord(token, rec) {
   const msg = await api(token, `/channels/${rec.channelId}/messages/${rec.messageId}`);
   const items = extractMedia([msg], channelOf(rec));
   return items.find((it) => it.id === rec.key) || items[0] || null;
+}
+
+/** A saved-item style record for a catalog entry, so it can be found again with fresh links. */
+export function recFromEntry(entry, source) {
+  return {
+    channelId: source.id,
+    messageId: entry.m,
+    key: entry.i,
+    messageUrl: `https://discord.com/channels/${source.guildId}/${source.id}/${entry.m}`,
+    threadName: source.parentId ? source.name : undefined,
+    parentId: source.parentId || source.id,
+    channelName: source.parentName || source.name,
+    guildName: source.guildName,
+  };
+}
+
+/**
+ * Turns catalog entries (no links) into playable items with fresh links. Entries posted
+ * close together share one request: it reads the messages around the first unresolved
+ * entry and takes every wanted entry found there. Entries whose message is gone are skipped.
+ */
+export async function resolveEntries(token, source, entries, { maxRequests = 12 } = {}) {
+  if (!entries.length) return [];
+  const channel = channelOf(recFromEntry(entries[0], source));
+  const wanted = new Set(entries.map((e) => e.i));
+  const found = new Map();
+  const gone = new Set();
+  for (let requests = 0; requests < maxRequests; requests++) {
+    const next = entries.find((e) => !found.has(e.i) && !gone.has(e.i));
+    if (!next) break;
+    const page = await fetchMessagesPage(token, source.id, { around: next.m });
+    for (const item of extractMedia(page, channel))
+      if (wanted.has(item.id)) found.set(item.id, item);
+    if (!found.has(next.i)) gone.add(next.i);
+  }
+  return entries.map((e) => found.get(e.i)).filter(Boolean);
 }
 
 const idOf = (m) => BigInt(m.id);

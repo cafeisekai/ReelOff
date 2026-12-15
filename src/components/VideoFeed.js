@@ -24,9 +24,14 @@ export default function VideoFeed({
   collectionName = null,
   channelPicker = undefined,
   playlist = undefined,
+  onActiveItemChange,
 }) {
   const flatListRef = useRef(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+  // Lets the screen know which item is showing (the search starts in that item's channel).
+  useEffect(() => {
+    onActiveItemChange?.(videos[activeVideoIndex] || null);
+  }, [videos, activeVideoIndex, onActiveItemChange]);
   const [feedHeight, setFeedHeight] = useState(height);
   const { likedKeys, like } = useCollections();
   // Focus mode: hold on the video to hide every button/caption, hold again to bring
@@ -102,6 +107,8 @@ export default function VideoFeed({
             fetchParts: playlist.fetchParts,
             // Set in the main feed: the Part chip then opens the playlist screen.
             onOpen: playlist.onOpen,
+            // How many parts the video of `asset` has, when the catalog knows.
+            partCount: playlist.partCount,
             playPart,
             // The part after `asset`, or null (last part, or the parts could not be read).
             findNext: async (asset) => {

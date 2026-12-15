@@ -220,6 +220,19 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
   ke part berikutnya bisa dimatikan di pengaturan Discord. Daftar part dilengkapi dari katalog
   lokal, jadi part yang diunggah berjauhan tetap ikut. Nama yang hanya berakhiran angka
   (`klip_2`) tidak menampilkan chip. Playlist hanya aktif di feed Discord.
+- **Feed hanya menampilkan part pertama**: dari video yang dipotong, feed hanya memuat part pertama
+  (atau part terkecil yang ada) dan chip menunjukkan jumlah part, misalnya **Playlist · 21 part**.
+  Part lainnya dibuka lewat playlist. Bisa dimatikan di pengaturan Discord ("Feed: hanya part
+  pertama"). Jumlah part diketahui dari katalog, jadi sebelum katalog selesai diindeks, sebagian
+  part lanjutan masih bisa tampil di feed.
+- **Pencarian** (ikon kaca pembesar di kanan atas, mode Discord): mencari nama file video dan gambar
+  serta nama thread di katalog lokal, tanpa permintaan ke Discord. Kata yang diketik harus ada
+  semuanya, tanpa peduli huruf besar-kecil, aksen, atau tanda `-` `_` `.`. Part dari satu video
+  tampil sebagai satu hasil **Playlist** (ketuk untuk membuka seluruh part), gambar bernomor sebagai
+  satu **Album**, dan nama thread (misalnya "dailymotion") sebagai hasil **Thread** yang membuka
+  thread itu di feed. Bawaannya mencari di channel yang sedang diputar beserta thread-nya; chip
+  **Semua channel** melebarkannya. Pencarian memakai katalog, jadi yang belum selesai diindeks
+  belum bisa ditemukan.
 - **Katalog lokal**: selama app terbuka, ReelOFF mengindeks nama file semua channel dan thread
   Discord ke penyimpanan HP (hanya metadata: ID pesan, nama file, nomor part; tautan media tidak
   disimpan karena kedaluwarsa). Ini dasar untuk pencarian dan playlist. Prosesnya berjalan di latar
@@ -371,6 +384,10 @@ Struktur kode utama:
 | `src/utils/playlist.js`                   | Mengenali part dari nama file dan memilih part berikutnya        |
 | `src/utils/catalog.js`, `catalogStore.js` | Mesin sinkronisasi katalog (bisa dilanjutkan) dan penyimpanannya |
 | `src/hooks/useCatalog.js`                 | Menjalankan sinkronisasi di latar dan mengabarkan progresnya     |
+| `src/utils/catalogIndex.js`               | Indeks jumlah part tiap video (untuk feed dan chip Playlist)     |
+| `src/utils/catalogSearch.js`              | Mesin pencarian di katalog dan penggabungan hasil                |
+| `src/components/SearchModal.js`           | Layar pencarian                                                  |
+| `src/components/PlaylistModal.js`         | Layar playlist (part video atau hasil pencarian)                 |
 | `src/utils/backup.js`, `backupIO.js`      | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor         |
 | `src/components/FloatingPill.js`          | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)          |
 | `src/components/TopBar.js`                | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan   |

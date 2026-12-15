@@ -911,7 +911,12 @@ function DiscordCaption({ asset, picker, playlist }) {
       setOpen(true);
     });
   };
-  const canPickPart = !!playlist && asset.partNo != null && asset.partStrong;
+  const partCount = playlist?.partCount?.(asset) ?? null;
+  const canPickPart =
+    !!playlist &&
+    asset.partNo != null &&
+    !!asset.partStrong &&
+    !(partCount === 1 && !(asset.partTotal > 1));
   const partRows = (parts || []).map((p) => ({ id: p.id, label: partLabel(p) }));
   const openPartPicker = () => {
     if (playlist.onOpen) {
@@ -987,7 +992,9 @@ function DiscordCaption({ asset, picker, playlist }) {
               style={styles.channelChip}>
               <Ionicons name="list" size={12} color="#fff" />
               <Text style={styles.channelChipText} numberOfLines={1}>
-                {playlist.onOpen ? `Playlist · ${partLabel(asset)}` : partLabel(asset)}
+                {playlist.onOpen
+                  ? `Playlist · ${partCount > 1 ? `${partCount} part` : partLabel(asset)}`
+                  : partLabel(asset)}
               </Text>
               <Ionicons
                 name={playlist.onOpen ? 'chevron-forward' : 'chevron-down'}

@@ -11,10 +11,14 @@ import { useFullscreenAction } from '../utils/fullscreenBridge';
  * one: it starts at the part that was tapped, plays the parts in order (each part is
  * followed by the next one when "play next part" is on) and stops at the last part. Close
  * it to return to the main feed where you left it.
+ * With `items` (a ready-made list, e.g. a search result) it shows that list instead of
+ * looking up the parts of `asset`; `title` then names it.
  */
 export default function PlaylistModal({
   visible,
   asset,
+  items,
+  title,
   fetchParts,
   autoNext,
   onClose,
@@ -25,9 +29,16 @@ export default function PlaylistModal({
   const [focusMode, setFocusMode] = useState(false);
   const fullscreenAction = useFullscreenAction();
 
+  const startId = asset?.id ?? items?.[0]?.id;
+
   useEffect(() => {
-    if (!visible || !asset) {
+    if (!visible || (!asset && !items)) {
       setParts(null);
+      return undefined;
+    }
+    if (items) {
+      setParts(items);
+      setFocusMode(false);
       return undefined;
     }
     let alive = true;
@@ -40,7 +51,7 @@ export default function PlaylistModal({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, asset?.id]);
+  }, [visible, asset?.id, items]);
 
   // Inside the playlist every part is already in the list, so "the parts of this video"
   // is simply that list.
@@ -54,10 +65,10 @@ export default function PlaylistModal({
       <View style={styles.root}>
         {parts ? (
           <VideoFeed
-            key={asset?.id}
+            key={startId}
             videos={parts}
             defaultFit={defaultFit}
-            initialVideoId={asset?.id}
+            initialVideoId={startId}
             playbackSpeed={playbackSpeed}
             playlist={playlist}
             onFocusModeChange={setFocusMode}
@@ -71,26 +82,26 @@ export default function PlaylistModal({
 
         {!focusMode && (
           <SafeAreaView style={styles.topBar} edges={['top']} pointerEvents="box-none">
-            <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.8}>
-              <Ionicons name="chevron-down" size={22} color="#fff" />
-            </TouchableOpacity>
+            {/* Close and Fullscreen share one column, so they can never overlap. */}
+            <View style={styles.leftColumn}>
+              <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.8}>
+                <Ionicons name="chevron-down" size={22} color="#fff" />
+              </TouchableOpacity>
+              {fullscreenAction && (
+                <TouchableOpacity
+                  style={[styles.closeButton, styles.stacked]}
+                  onPress={fullscreenAction.enter}
+                  activeOpacity={0.8}>
+                  <Ionicons name="expand" size={19} color="#fff" />
+                </TouchableOpacity>
+              )}
+            </View>
             <View style={styles.titlePill} pointerEvents="none">
               <Ionicons name="list" size={13} color="#8ea1ff" />
               <Text style={styles.titleText} numberOfLines={1}>
-                {parts ? `Playlist · ${parts.length} part` : 'Playlist'}
+                {title || (parts ? `Playlist · ${parts.length} part` : 'Playlist')}
               </Text>
             </View>
-          </SafeAreaView>
-        )}
-
-        {!focusMode && fullscreenAction && (
-          <SafeAreaView style={styles.fsRow} edges={['top']} pointerEvents="box-none">
-            <TouchableOpacity
-              style={styles.closeButton}
-              onPress={fullscreenAction.enter}
-              activeOpacity={0.8}>
-              <Ionicons name="expand" size={19} color="#fff" />
-            </TouchableOpacity>
           </SafeAreaView>
         )}
       </View>
@@ -108,20 +119,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
     paddingHorizontal: 14,
     paddingTop: 8,
     zIndex: 50,
   },
-  fsRow: {
-    position: 'absolute',
-    top: 46,
-    left: 0,
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    zIndex: 50,
-  },
+  leftColumn: { gap: 8 },
+  stacked: { marginTop: 0 },
   closeButton: {
     width: 40,
     height: 40,
@@ -133,6 +138,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titlePill: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

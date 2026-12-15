@@ -84,26 +84,26 @@ export default function CollectionFeedModal({
 
         {!focusMode && (
           <SafeAreaView style={styles.topBar} edges={['top']} pointerEvents="box-none">
-            <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.8}>
-              <Ionicons name="chevron-down" size={22} color="#fff" />
-            </TouchableOpacity>
+            {/* Close and Fullscreen share one column, so they can never overlap. */}
+            <View style={styles.leftColumn}>
+              <TouchableOpacity style={styles.closeButton} onPress={onClose} activeOpacity={0.8}>
+                <Ionicons name="chevron-down" size={22} color="#fff" />
+              </TouchableOpacity>
+              {fullscreenAction && (
+                <TouchableOpacity
+                  style={[styles.closeButton, styles.stacked]}
+                  onPress={fullscreenAction.enter}
+                  activeOpacity={0.8}>
+                  <Ionicons name="expand" size={19} color="#fff" />
+                </TouchableOpacity>
+              )}
+            </View>
             <View style={styles.titlePill} pointerEvents="none">
               <Ionicons name="bookmark" size={13} color="#ffcc00" />
               <Text style={styles.titleText} numberOfLines={1}>
                 {collection?.name}
               </Text>
             </View>
-          </SafeAreaView>
-        )}
-
-        {!focusMode && fullscreenAction && (
-          <SafeAreaView style={styles.fsRow} edges={['top']} pointerEvents="box-none">
-            <TouchableOpacity
-              style={styles.closeButton}
-              onPress={fullscreenAction.enter}
-              activeOpacity={0.8}>
-              <Ionicons name="expand" size={19} color="#fff" />
-            </TouchableOpacity>
           </SafeAreaView>
         )}
       </View>
@@ -121,21 +121,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
     paddingHorizontal: 14,
     paddingTop: 8,
     zIndex: 50,
   },
-  // Fullscreen icon: directly under the close button.
-  fsRow: {
-    position: 'absolute',
-    top: 46,
-    left: 0,
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    zIndex: 50,
-  },
+  leftColumn: { gap: 8 },
+  stacked: { marginTop: 0 },
   closeButton: {
     width: 40,
     height: 40,
@@ -147,6 +140,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titlePill: {
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

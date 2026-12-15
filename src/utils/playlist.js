@@ -29,8 +29,9 @@ const tidy = (text) =>
 
 /**
  * Reads the part number out of a file name.
- * Returns null, or { base, n, total, strong }:
+ * Returns null, or { base, title, n, total, strong }:
  * - `base`: the name without the part marker (the same for every part of one video),
+ *   lower-cased and tidied; `title` is the same name as written,
  * - `n`: the part number, `total`: how many parts when the name says so (else undefined),
  * - `strong`: the name explicitly says "part"/"of"; a bare trailing number is not strong.
  */
@@ -44,7 +45,9 @@ export function parsePart(filename) {
     const key = tidy(base);
     const part = Number(n);
     if (key.length < 2 || !(part >= 0)) return null;
-    return { base: key, n: part, total: total ? Number(total) : undefined, strong };
+    // `title` keeps the original capitalisation, for showing the video's name.
+    const title = base.replace(/[\s._-]+$/, '').trim();
+    return { base: key, title, n: part, total: total ? Number(total) : undefined, strong };
   };
 
   let m = name.match(OF_RE);
