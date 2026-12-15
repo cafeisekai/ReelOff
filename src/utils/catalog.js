@@ -225,3 +225,12 @@ export function missingParts(entries, base, haveNumbers, cap = 60) {
   }
   return [...byNumber.values()].sort((a, b) => a.n - b.n).slice(0, cap);
 }
+
+/**
+ * Every channel and thread to index: all the configured channels (a forum only through its
+ * threads) with their threads. It must not depend on which channel the feed is showing,
+ * or "all channels" would shrink to the one that was picked.
+ */
+export function buildCatalogSources(channels, threadsOf, isForum) {
+  return channels.flatMap((ch) => [...(isForum(ch) ? [] : [ch]), ...(threadsOf(ch.id) || [])]);
+}

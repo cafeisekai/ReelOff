@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { getSeed } from '../config/seed';
-import { missingParts } from '../utils/catalog';
+import { buildCatalogSources, missingParts } from '../utils/catalog';
 import { noteItem, shouldHidePart, whenReady } from '../utils/catalogIndex';
 import { catalogStore } from '../utils/catalogStore';
 import { groupImageRuns, sortParts } from '../utils/playlist';
@@ -152,6 +152,35 @@ export function useDiscordFeed(enabled) {
     return active ? [active] : config.channels;
   }, [config.channels, config.activeChannelId]);
 
+  // ---- Catalog sources ------------------------------------------------------
+  // Every channel and thread of ALL configured channels, whichever one the feed is showing
+  // (`targets` shrinks to the picked channel, and the catalog and search must not).
+  const threadCache = useRef(new Map()); // channelId -> its threads, for this session
+  const channelsKey = config.channels.map((c) => c.id).join(',');
+  useEffect(() => {
+    if (!enabled || !ready || !token || !config.channels.length) return undefined;
+    let alive = true;
+    (async () => {
+      for (const ch of config.channels) {
+        if (threadCache.current.has(ch.id)) continue;
+        try {
+          threadCache.current.set(ch.id, await fetchThreads(token, ch));
+        } catch (_) {
+          /* try again next time: this channel is indexed without its threads for now */
+        }
+      }
+      if (alive) {
+        setCatalogSources(
+          buildCatalogSources(config.channels, (id) => threadCache.current.get(id), isForumChannel)
+        );
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, ready, token, channelsKey]);
+
   // ---- Fetching -------------------------------------------------------------
   const load = useCallback(
     async ({ reset = false } = {}) => {
@@ -179,9 +208,6 @@ export function useDiscordFeed(enabled) {
             channel: ch,
             list: pickSources(ch, threads, { includeThreads: config.includeThreads, threadId }),
           }));
-          setCatalogSources(
-            found.flatMap(({ ch, threads }) => [...(isForumChannel(ch) ? [] : [ch]), ...threads])
-          );
           setThreadMap(
             Object.fromEntries(
               found.map(({ ch, threads }) => [
