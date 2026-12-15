@@ -199,3 +199,29 @@ export function mergeSegments(segments) {
   for (const seg of segments) for (const e of seg) byId.set(e.i, e);
   return [...byId.values()];
 }
+
+/**
+ * True when the sync already holds the message `messageId` of a source whose state is `st`:
+ * a finished sync covers everything up to its newest message, an unfinished one only the
+ * stretch between its oldest and newest message. Anything else is a gap worth noting.
+ */
+export function isCovered(st, messageId) {
+  if (!st?.newest) return false;
+  const id = big(messageId);
+  if (id > big(st.newest)) return false;
+  return st.done || id >= big(st.oldest);
+}
+
+/**
+ * Part entries of the video `base` whose numbers are not in `haveNumbers`, one per number,
+ * in order, at most `cap` of them: the parts the live lookup around a message missed.
+ */
+export function missingParts(entries, base, haveNumbers, cap = 60) {
+  const have = new Set(haveNumbers);
+  const byNumber = new Map();
+  for (const e of entries) {
+    if (e.k !== 'v' || e.b !== base || e.n == null || have.has(e.n) || byNumber.has(e.n)) continue;
+    byNumber.set(e.n, e);
+  }
+  return [...byNumber.values()].sort((a, b) => a.n - b.n).slice(0, cap);
+}

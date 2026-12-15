@@ -18,7 +18,40 @@ function writeText(file, text) {
   file.write(text);
 }
 
+// Entries noticed while browsing that the sync has not reached yet (see useCatalog.noteItems).
+// Kept in one small file per source, loaded once per session.
+const live = new Map(); // sourceId -> Map(entryId -> entry)
+
+async function liveOf(id) {
+  if (live.has(id)) return live.get(id);
+  const map = new Map();
+  const file = new File(dirOf(id), 'live.json');
+  if (file.exists) {
+    try {
+      for (const e of JSON.parse(await file.text())) map.set(e.i, e);
+    } catch (_) {
+      /* damaged: start empty */
+    }
+  }
+  live.set(id, map);
+  return map;
+}
+
 export const catalogStore = {
+  /** Adds entries not seen before; returns how many were new. */
+  async addLive(id, entries) {
+    const map = await liveOf(id);
+    let added = 0;
+    for (const e of entries) {
+      if (map.has(e.i)) continue;
+      map.set(e.i, e);
+      added += 1;
+    }
+    if (added)
+      writeText(new File(ensure(dirOf(id)), 'live.json'), JSON.stringify([...map.values()]));
+    return added;
+  },
+
   async loadState(id) {
     const file = new File(dirOf(id), 'state.json');
     if (!file.exists) return null;
@@ -54,10 +87,12 @@ export const catalogStore = {
         /* skip a damaged chunk */
       }
     }
+    segments.push([...(await liveOf(id)).values()]);
     return mergeSegments(segments);
   },
 
   clearAll() {
+    live.clear();
     const dir = root();
     if (dir.exists) dir.delete();
   },

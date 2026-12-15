@@ -914,6 +914,10 @@ function DiscordCaption({ asset, picker, playlist }) {
   const canPickPart = !!playlist && asset.partNo != null && asset.partStrong;
   const partRows = (parts || []).map((p) => ({ id: p.id, label: partLabel(p) }));
   const openPartPicker = () => {
+    if (playlist.onOpen) {
+      playlist.onOpen(asset);
+      return;
+    }
     partChipRef.current?.measureInWindow((x, y) => {
       setAnchor({ x, y });
       setOpenPart(true);
@@ -983,9 +987,13 @@ function DiscordCaption({ asset, picker, playlist }) {
               style={styles.channelChip}>
               <Ionicons name="list" size={12} color="#fff" />
               <Text style={styles.channelChipText} numberOfLines={1}>
-                {partLabel(asset)}
+                {playlist.onOpen ? `Playlist · ${partLabel(asset)}` : partLabel(asset)}
               </Text>
-              <Ionicons name="chevron-down" size={13} color="#fff" />
+              <Ionicons
+                name={playlist.onOpen ? 'chevron-forward' : 'chevron-down'}
+                size={13}
+                color="#fff"
+              />
             </Pressable>
           )}
           {canPickThread && (

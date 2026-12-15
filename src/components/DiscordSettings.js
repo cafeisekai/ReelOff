@@ -296,12 +296,13 @@ export default function DiscordSettings({
 
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.switchTitle}>Putar part berikutnya otomatis</Text>
+                <Text style={styles.switchTitle}>Lanjut ke part berikutnya otomatis</Text>
                 <Text style={styles.hint}>
                   Video besar yang dipotong jadi beberapa part (nama file seperti
-                  &quot;film_part1.mp4&quot;, &quot;film_part2.mp4&quot;) diputar berurutan: saat
-                  satu part selesai, part berikutnya langsung menyusul. Ketuk label &quot;Part&quot;
-                  di keterangan untuk memilih part.
+                  &quot;film_part1.mp4&quot;, &quot;film_part2.mp4&quot;) bisa dibuka sebagai
+                  playlist lewat chip &quot;Playlist&quot; di keterangan. Di dalam playlist, saat
+                  satu part selesai, part berikutnya langsung menyusul. Di luar playlist, part
+                  diputar seperti video biasa.
                 </Text>
               </View>
               <Switch

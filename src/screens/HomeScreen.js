@@ -23,6 +23,7 @@ import TopBar from '../components/TopBar';
 import CollectionFeedModal from '../components/CollectionFeedModal';
 import CollectionsModal from '../components/CollectionsModal';
 import DiscordSettings from '../components/DiscordSettings';
+import PlaylistModal from '../components/PlaylistModal';
 import SyncSheet from '../components/SyncSheet';
 import PikpakSettings from '../components/PikpakSettings';
 import VideoFeed from '../components/VideoFeed';
@@ -65,6 +66,11 @@ export default function HomeScreen({ onRestored }) {
     enabled: isDiscord && discord.ready,
   });
   const [syncSheetVisible, setSyncSheetVisible] = useState(false);
+  // What the feed has loaded is also noted in the catalog (gaps the sync has not reached).
+  const { noteItems } = catalog;
+  useEffect(() => {
+    if (isDiscord) noteItems(discord.items);
+  }, [isDiscord, discord.items, noteItems]);
   const [isDiscordSettingsVisible, setIsDiscordSettingsVisible] = useState(false);
 
   const isPikpak = appMode === 'pikpak';
@@ -103,6 +109,7 @@ export default function HomeScreen({ onRestored }) {
   // ---- Collections ("Koleksi") -------------------------------------------------
   const [collectionsVisible, setCollectionsVisible] = useState(false);
   const [playing, setPlaying] = useState(null); // { id, startKey } while a collection plays
+  const [playlistAsset, setPlaylistAsset] = useState(null); // the part tapped, while its playlist plays
   const discordToken = discord.token;
   const resolvePikpakFile = pikpak.resolveFile;
 
@@ -682,13 +689,14 @@ export default function HomeScreen({ onRestored }) {
         playlist={
           isDiscord
             ? {
-                autoNext: discord.config.autoNextPart !== false,
+                // In the main feed a part plays like any video; the Part chip opens the playlist.
+                autoNext: false,
                 fetchParts: discord.fetchParts,
-                insertAfter: discord.insertAfter,
+                onOpen: setPlaylistAsset,
               }
             : undefined
         }
-        suspended={collectionsVisible || !!playing}
+        suspended={collectionsVisible || !!playing || !!playlistAsset}
         channelPicker={
           isDiscord && discord.config.channels.length > 0
             ? {
@@ -747,6 +755,15 @@ export default function HomeScreen({ onRestored }) {
         visible={collectionsVisible}
         onClose={() => setCollectionsVisible(false)}
         onPlay={(id, startKey) => setPlaying({ id, startKey })}
+      />
+      <PlaylistModal
+        visible={!!playlistAsset}
+        asset={playlistAsset}
+        fetchParts={discord.fetchParts}
+        autoNext={discord.config.autoNextPart !== false}
+        onClose={() => setPlaylistAsset(null)}
+        defaultFit={defaultFit}
+        playbackSpeed={playbackSpeed}
       />
       <CollectionFeedModal
         visible={!!playing}

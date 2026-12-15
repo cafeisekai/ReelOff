@@ -84,29 +84,15 @@ export default function VideoFeed({
     saveCurrentPos().catch(console.error);
   }, [activeVideoIndex, isReadyForSaving, videos]);
 
-  // ---- Playlist: jump to another part of the same (split) video ------------
-  // A part that is already in the feed is scrolled to; otherwise it is inserted right
-  // after the current video and the feed scrolls to it as soon as it is in the list.
-  const pendingPart = useRef(null);
+  // ---- Playlist (inside the playlist screen): jump to another part ---------
+  // All parts are in the list there, so playing a part is just scrolling to it.
   const playPart = useCallback(
-    (from, part) => {
+    (_from, part) => {
       const at = videos.findIndex((v) => v.id === part.id);
-      if (at >= 0) {
-        flatListRef.current?.scrollToIndex({ index: at, animated: true });
-        return;
-      }
-      pendingPart.current = part.id;
-      playlist?.insertAfter(from.id, part);
+      if (at >= 0) flatListRef.current?.scrollToIndex({ index: at, animated: true });
     },
-    [videos, playlist]
+    [videos]
   );
-  useEffect(() => {
-    if (!pendingPart.current) return;
-    const at = videos.findIndex((v) => v.id === pendingPart.current);
-    if (at < 0) return;
-    pendingPart.current = null;
-    flatListRef.current?.scrollToIndex({ index: at, animated: true });
-  }, [videos]);
 
   const playlistProps = useMemo(
     () =>
@@ -114,6 +100,8 @@ export default function VideoFeed({
         ? {
             autoNext: playlist.autoNext,
             fetchParts: playlist.fetchParts,
+            // Set in the main feed: the Part chip then opens the playlist screen.
+            onOpen: playlist.onOpen,
             playPart,
             // The part after `asset`, or null (last part, or the parts could not be read).
             findNext: async (asset) => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { computeProgress, emptyState, syncSource } from '../utils/catalog';
+import { computeProgress, emptyState, isCovered, syncSource, toEntry } from '../utils/catalog';
 import { catalogStore } from '../utils/catalogStore';
 import { extractMedia, fetchMessagesPage } from '../utils/discord';
 
@@ -128,15 +128,47 @@ export function useCatalog({ token, sources, enabled }) {
     return () => sub.remove();
   }, [enabled, run]);
 
+  // Items the feed loaded that the sync has not reached yet (newer than its last pass, or
+  // older than it has gone back): saved as they appear, with no extra request, so what you
+  // have seen is findable at once. Entries inside the covered range are skipped.
+  const noted = useRef(new Set());
+  const noteBuffer = useRef(new Map()); // sourceId -> entries
+  const noteTimer = useRef(null);
+  const noteItems = useCallback((items) => {
+    let queued = false;
+    for (const item of items) {
+      if (!item.messageId || item.images || noted.current.has(item.id)) continue;
+      noted.current.add(item.id);
+      if (isCovered(states.current[item.channelId], item.messageId)) continue;
+      if (!noteBuffer.current.has(item.channelId)) noteBuffer.current.set(item.channelId, []);
+      noteBuffer.current.get(item.channelId).push(toEntry(item));
+      queued = true;
+    }
+    if (!queued || noteTimer.current) return;
+    noteTimer.current = setTimeout(async () => {
+      noteTimer.current = null;
+      const batch = [...noteBuffer.current.entries()];
+      noteBuffer.current.clear();
+      for (const [sourceId, entries] of batch) {
+        try {
+          await catalogStore.addLive(sourceId, entries);
+        } catch (_) {
+          /* the catalog is a convenience: never bother the feed */
+        }
+      }
+    }, 5000);
+  }, []);
+
   /** Throws the catalog away and indexes everything again. */
   const reindex = useCallback(async () => {
     stop.current = true;
     while (running.current) await sleep(100);
     catalogStore.clearAll();
     states.current = {};
+    noted.current = new Set();
     publish({ ...INITIAL });
     run();
   }, [publish, run]);
 
-  return { ...state, visible: state.running && state.pending, reindex };
+  return { ...state, visible: state.running && state.pending, reindex, noteItems };
 }

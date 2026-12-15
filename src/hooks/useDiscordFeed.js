@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { getSeed } from '../config/seed';
-import { groupImageRuns } from '../utils/playlist';
+import { missingParts } from '../utils/catalog';
+import { catalogStore } from '../utils/catalogStore';
+import { groupImageRuns, sortParts } from '../utils/playlist';
 import {
   fetchChannelMedia,
   fetchRandomMediaFromSources,
@@ -15,6 +17,7 @@ import {
   isForumChannel,
   normalizeToken,
   pickSources,
+  resolveSavedDiscord,
   shuffleInPlace,
 } from '../utils/discord';
 
@@ -371,22 +374,33 @@ export function useDiscordFeed(enabled) {
       const key = `${asset.channelId}|${asset.partBase}`;
       const hit = partsCache.current.get(key);
       if (hit && Date.now() - hit.at < PARTS_TTL_MS) return hit.parts;
-      const parts = await fetchSeriesParts(token, asset);
+      let parts = await fetchSeriesParts(token, asset);
+      // The lookup around the message can miss parts that were posted far apart; the local
+      // catalog knows every part of this video, so fetch the ones that are missing.
+      try {
+        const entries = await catalogStore.loadEntries(asset.channelId);
+        const absent = missingParts(
+          entries,
+          asset.partBase,
+          parts.map((p) => p.partNo)
+        );
+        for (const entry of absent) {
+          const item = await resolveSavedDiscord(token, {
+            ...asset,
+            messageId: entry.m,
+            key: entry.i,
+          }).catch(() => null);
+          if (item) parts.push(item);
+        }
+        if (absent.length) parts = sortParts(parts, asset.partBase);
+      } catch (_) {
+        /* no catalog yet: the parts found around the message are all we have */
+      }
       partsCache.current.set(key, { at: Date.now(), parts });
       return parts;
     },
     [token]
   );
-
-  /** Puts `item` right after `afterId` in the feed (the feed jumps to it afterwards). */
-  const insertAfter = useCallback((afterId, item) => {
-    setItems((prev) => {
-      if (prev.some((p) => p.id === item.id)) return prev;
-      const at = prev.findIndex((p) => p.id === afterId);
-      if (at < 0) return [...prev, item];
-      return [...prev.slice(0, at + 1), item, ...prev.slice(at + 1)];
-    });
-  }, []);
 
   const hideItem = async (id) => {
     hidden.current.add(id);
@@ -425,7 +439,6 @@ export function useDiscordFeed(enabled) {
     threadMap,
     catalogSources,
     fetchParts,
-    insertAfter,
     selectChannel,
     selectThread,
     hideItem,

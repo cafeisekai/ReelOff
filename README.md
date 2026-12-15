@@ -211,12 +211,15 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
   samping chip channel. Ketuk untuk memilih satu thread saja, **Semua thread**, atau **Hanya
   channel utama**. Memilih thread dari channel lain otomatis pindah ke channel itu.
 - **Playlist (video yang dipotong)**: batas unggah Discord 500 MB, jadi video besar dipotong dan
-  diunggah per part. Nama file yang mengandung `part1`, `part 2`, `pt3`, `bagian 4`, `p5`, atau
-  `(2 of 5)` dikenali sebagai part. Di keterangan muncul chip **Part N**: ketuk untuk melihat dan
-  memilih part lain. Saat satu part selesai, part berikutnya otomatis diputar (bisa dimatikan di
-  pengaturan Discord). Part terakhir mengulang seperti biasa. Nama yang hanya berakhiran angka
-  (`klip_2`) tidak menampilkan chip, tapi tetap dilanjutkan kalau angka berikutnya ada.
-  Playlist hanya aktif di feed Discord.
+  diunggah per part. Nama file yang mengandung `part1`, `part-21`, `pt-02`, `bagian 4`, `p5`, atau
+  `(2 of 5)` dikenali sebagai part. Di feed, part diputar seperti video biasa dan di keterangan
+  muncul chip **Playlist · Part N**. Ketuk chip itu untuk membuka layar playlist: isinya hanya
+  part-part video itu, dimulai dari part yang kamu ketuk, berurutan, dan berhenti di part terakhir
+  (part terakhir mengulang). Di dalamnya chip **Part** membuka daftar untuk lompat ke part lain.
+  Tombol turun (chevron) menutup playlist dan kembali ke feed di posisi semula. Lanjut otomatis
+  ke part berikutnya bisa dimatikan di pengaturan Discord. Daftar part dilengkapi dari katalog
+  lokal, jadi part yang diunggah berjauhan tetap ikut. Nama yang hanya berakhiran angka
+  (`klip_2`) tidak menampilkan chip. Playlist hanya aktif di feed Discord.
 - **Katalog lokal**: selama app terbuka, ReelOFF mengindeks nama file semua channel dan thread
   Discord ke penyimpanan HP (hanya metadata: ID pesan, nama file, nomor part; tautan media tidak
   disimpan karena kedaluwarsa). Ini dasar untuk pencarian dan playlist. Prosesnya berjalan di latar
@@ -224,7 +227,9 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
   masih mengindeks, di kolom kiri atas muncul indikator persen di antara tombol refresh dan
   Fullscreen; ketuk untuk melihat detail atau mengindeks ulang. Persennya perkiraan (dari rentang
   waktu yang sudah dilewati), karena Discord tidak memberi tahu jumlah pesan. Setelah indeks awal
-  selesai, hanya pesan baru yang diambil.
+  selesai, hanya pesan baru yang diambil. Yang ditampilkan feed dan belum terjangkau sinkronisasi
+  (upload baru, atau bagian riwayat yang belum sampai) juga dicatat langsung tanpa permintaan
+  tambahan.
 - Menu **⋮** menyediakan **Simpan ke Galeri**, **Buka di Discord**, dan **Sembunyikan dari Feed**.
 - Link media Discord kedaluwarsa sekitar 24 jam. Feed dimuat ulang otomatis saat aplikasi dibuka
   kembali setelah lebih dari 6 jam, atau saat ada video yang gagal diputar.
