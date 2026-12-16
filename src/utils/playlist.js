@@ -106,11 +106,15 @@ export function partLabel(p) {
   return `Part ${p.partNo}${p.partTotal ? ` / ${p.partTotal}` : ''}`;
 }
 
+// Numbers of one picture set may skip a little (a deleted picture): two pictures belong
+// to the same album when their numbers are at most this far apart.
+export const ALBUM_MAX_STEP = 3;
+
 /**
  * Numbered images ("pic-001.jpg", "pic-002.jpg", ...) of one channel become a single
- * carousel item: the images whose names differ only by a consecutive number are folded
- * into one item with `images`, placed where the first of them was. A lone image, or a
- * number that does not continue the run, stays a normal item.
+ * carousel item: the images whose names differ only by number (with gaps of at most
+ * ALBUM_MAX_STEP) are folded into one item with `images`, placed where the first of them
+ * was. A lone image, or a number too far from the others, stays a normal item.
  */
 export function groupImageRuns(items) {
   const byName = new Map();
@@ -138,6 +142,8 @@ export function groupImageRuns(items) {
         width: im.width,
         height: im.height,
         filename: im.filename,
+        messageId: im.messageId,
+        partNo: im.partNo,
       })),
     });
     run.forEach((r) => folded.add(r.at));
@@ -149,7 +155,7 @@ export function groupImageRuns(items) {
     for (const m of ordered) {
       const last = run[run.length - 1];
       if (last && m.item.partNo === last.item.partNo) continue; // same number twice: keep the first
-      if (last && m.item.partNo !== last.item.partNo + 1) {
+      if (last && m.item.partNo - last.item.partNo > ALBUM_MAX_STEP) {
         closeRun(run);
         run = [];
       }
@@ -164,4 +170,29 @@ export function groupImageRuns(items) {
     else if (!folded.has(at)) out.push(item);
   });
   return out;
+}
+
+/**
+ * Catalog entries (all pictures of one numbered set) that complete an album which holds
+ * the numbers `haveNumbers`: the other members of the same run, by the same gap rule as
+ * groupImageRuns. In order, without the ones already held.
+ */
+export function expandRun(haveNumbers, entries) {
+  const have = new Set(haveNumbers);
+  if (!have.size) return [];
+  const byNumber = new Map();
+  for (const e of entries) if (e.n != null && !byNumber.has(e.n)) byNumber.set(e.n, e);
+  const numbers = [...new Set([...byNumber.keys(), ...have])].sort((a, b) => a - b);
+  const runs = [];
+  let run = [];
+  for (const n of numbers) {
+    if (run.length && n - run[run.length - 1] > ALBUM_MAX_STEP) {
+      runs.push(run);
+      run = [];
+    }
+    run.push(n);
+  }
+  runs.push(run);
+  const mine = runs.find((r) => r.some((n) => have.has(n))) || [];
+  return mine.filter((n) => !have.has(n) && byNumber.has(n)).map((n) => byNumber.get(n));
 }

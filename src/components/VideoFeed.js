@@ -109,6 +109,7 @@ export default function VideoFeed({
             onOpen: playlist.onOpen,
             // How many parts the video of `asset` has, when the catalog knows.
             partCount: playlist.partCount,
+            completeAlbum: playlist.completeAlbum,
             playPart,
             // The part after `asset`, or null (last part, or the parts could not be read).
             findNext: async (asset) => {

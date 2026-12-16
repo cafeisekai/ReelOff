@@ -185,6 +185,12 @@ function posterFor(proxyUrl) {
   return `${proxyUrl}${proxyUrl.includes('?') ? '&' : '?'}format=jpeg&width=540`;
 }
 
+// A small still picture (about 200 px wide) of an attachment, for lists and search results.
+function thumbFor(proxyUrl) {
+  if (!proxyUrl || !DISCORD_MEDIA_HOST.test(proxyUrl)) return null;
+  return `${proxyUrl}${proxyUrl.includes('?') ? '&' : '?'}format=jpeg&width=200`;
+}
+
 function kindOf(contentType, name) {
   const type = (contentType || '').toLowerCase();
   if (type.startsWith('video/') || VIDEO_EXT.test(name || '')) return 'video';
@@ -220,6 +226,7 @@ function mediaFromParts(parts, msg, channel, out, seen) {
       kind,
       uri: att.url,
       posterUri: kind === 'video' ? posterFor(att.proxy_url) : att.proxy_url || att.url,
+      thumbUri: thumbFor(att.proxy_url),
       filename: att.filename || `discord-${att.id}`,
       width: att.width,
       height: att.height,
@@ -418,6 +425,9 @@ export async function resolveSavedDiscord(token, rec) {
   const items = extractMedia([msg], channelOf(rec));
   return items.find((it) => it.id === rec.key) || items[0] || null;
 }
+
+/** The channel or thread a feed item or saved record came from, in `extractMedia` form. */
+export const sourceOfRecord = (rec) => channelOf(rec);
 
 /** A saved-item style record for a catalog entry, so it can be found again with fresh links. */
 export function recFromEntry(entry, source) {

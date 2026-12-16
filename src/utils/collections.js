@@ -61,6 +61,12 @@ export function snapshot(item, now = Date.now()) {
     guildName: item.guildName,
     messageId: item.messageId,
     messageUrl: item.messageUrl,
+    // A carousel of numbered pictures saves every picture (message + file id), so it comes
+    // back as the whole album and not just its first picture.
+    album:
+      item.images?.length > 1 && item.images.every((im) => im.messageId)
+        ? item.images.map((im) => ({ i: im.id, m: im.messageId }))
+        : undefined,
     pikpakId: item.pikpakId,
     // Only gallery files have a stable address; remote links are looked up again.
     uri: remote ? undefined : item.uri,

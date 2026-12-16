@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Modal,
   Pressable,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { groupResults, searchEntries, searchThreads } from '../utils/catalogSearch';
+import { getThumb, peekThumb } from '../utils/thumbCache';
 
 const MAX_RESULTS = 80;
 
@@ -24,6 +26,40 @@ const ICONS = {
   image: 'image-outline',
 };
 const KIND_LABEL = { playlist: 'Playlist', album: 'Album', video: 'Video', image: 'Gambar' };
+
+// Rows count as visible when a fifth of them is on screen; only those get a thumbnail.
+const VIEWABILITY = { itemVisiblePercentThreshold: 20 };
+
+/**
+ * Thumbnail of a result: the saved small picture when there is one, fetched the first time
+ * the row is on screen; the kind icon until then (and for good if there is none).
+ */
+function Thumb({ group, source, token, visible }) {
+  const entry = group.entries[0];
+  const [uri, setUri] = useState(() => peekThumb(entry.i));
+  useEffect(() => {
+    if (!visible || uri || !source) return undefined;
+    let alive = true;
+    getThumb(entry.i, entry, source, token).then((u) => alive && u && setUri(u));
+    return () => {
+      alive = false;
+    };
+  }, [visible, uri, entry, source, token]);
+  return (
+    <View style={styles.icon}>
+      {uri ? (
+        <>
+          <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <View style={styles.badge}>
+            <Ionicons name={ICONS[group.type]} size={11} color="#fff" />
+          </View>
+        </>
+      ) : (
+        <Ionicons name={ICONS[group.type]} size={22} color="#fff" />
+      )}
+    </View>
+  );
+}
 
 /**
  * Search over the local catalog: names of videos, numbered picture sets and threads. Parts
@@ -36,6 +72,7 @@ export default function SearchModal({
   sources,
   channelId,
   loadEntries,
+  token,
   busy,
   onOpenThread,
   onOpenResult,
@@ -44,6 +81,11 @@ export default function SearchModal({
   const [debounced, setDebounced] = useState('');
   const [scope, setScope] = useState('all');
   const [entries, setEntries] = useState(null); // null while loading
+  const [visibleKeys, setVisibleKeys] = useState(() => new Set());
+  // FlatList wants this callback to stay the same function for its whole life.
+  const onViewable = useRef(({ viewableItems }) => {
+    setVisibleKeys(new Set(viewableItems.map((v) => v.key)));
+  }).current;
 
   const channel = sources.find((s) => s.id === channelId && !s.parentId);
   const scoped = useMemo(
@@ -158,9 +200,12 @@ export default function SearchModal({
           : KIND_LABEL[g.type];
     return (
       <TouchableOpacity style={styles.row} onPress={() => onOpenResult(g)} activeOpacity={0.7}>
-        <View style={styles.icon}>
-          <Ionicons name={ICONS[g.type]} size={20} color="#fff" />
-        </View>
+        <Thumb
+          group={g}
+          source={sourceById.get(g.src)}
+          token={token}
+          visible={visibleKeys.has(item.key)}
+        />
         <View style={styles.rowText}>
           <Text style={styles.title} numberOfLines={2}>
             {g.title}
@@ -232,6 +277,9 @@ export default function SearchModal({
               renderItem={renderRow}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 24 }}
+              extraData={visibleKeys}
+              onViewableItemsChanged={onViewable}
+              viewabilityConfig={VIEWABILITY}
             />
           )}
 
@@ -304,12 +352,24 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   icon: {
-    width: 42,
-    height: 42,
+    width: 56,
+    height: 56,
     borderRadius: 12,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#1a1a1a',
+  },
+  badge: {
+    position: 'absolute',
+    right: 3,
+    bottom: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
   },
   rowText: { flex: 1 },
   title: { color: '#fff', fontSize: 15, fontWeight: '600' },

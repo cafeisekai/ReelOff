@@ -7,7 +7,7 @@ import { getSeed } from '../config/seed';
 import { buildCatalogSources, missingParts } from '../utils/catalog';
 import { noteItem, shouldHidePart, whenReady } from '../utils/catalogIndex';
 import { catalogStore } from '../utils/catalogStore';
-import { groupImageRuns, sortParts } from '../utils/playlist';
+import { expandRun, groupImageRuns, sortParts } from '../utils/playlist';
 import {
   fetchChannelMedia,
   fetchRandomMediaFromSources,
@@ -18,7 +18,9 @@ import {
   isForumChannel,
   normalizeToken,
   pickSources,
+  resolveEntries,
   resolveSavedDiscord,
+  sourceOfRecord,
   shuffleInPlace,
 } from '../utils/discord';
 
@@ -448,6 +450,59 @@ export function useDiscordFeed(enabled) {
     [token]
   );
 
+  // ---- Albums (numbered pictures) -------------------------------------------
+  const albumCache = useRef(new Map());
+  /**
+   * The full picture list of a carousel: a feed batch can end in the middle of a set, so the
+   * catalog is asked for the other pictures of the run and they are fetched. Returns the
+   * complete list, or null when nothing is missing.
+   */
+  const completeAlbum = useCallback(
+    async (asset) => {
+      if (!asset.images || !asset.partBase) return null;
+      if (albumCache.current.has(asset.id)) return albumCache.current.get(asset.id);
+      let result = null;
+      try {
+        const entries = (await catalogStore.loadEntries(asset.channelId)).filter(
+          (e) => e.k === 'i' && e.b === asset.partBase
+        );
+        const have = new Set(asset.images.map((im) => im.id));
+        const missing = expandRun(
+          asset.images.map((im) => im.partNo),
+          entries
+        )
+          .filter((e) => !have.has(e.i))
+          .slice(0, 60);
+        if (missing.length) {
+          const items = await resolveEntries(token, sourceOfRecord(asset), missing);
+          const more = items.map((im) => ({
+            id: im.id,
+            uri: im.uri,
+            posterUri: im.posterUri,
+            width: im.width,
+            height: im.height,
+            filename: im.filename,
+            messageId: im.messageId,
+            partNo: im.partNo,
+          }));
+          if (more.length) {
+            result = [...asset.images, ...more].sort((a, b) => a.partNo - b.partNo);
+            // Later batches must not show these pictures again on their own.
+            result.forEach((im) => inCarousel.current.add(im.id));
+            // The item itself now holds the whole album, so liking it saves every picture and
+            // it shows complete again when the row is rebuilt while scrolling.
+            asset.images = result;
+          }
+        }
+      } catch (_) {
+        result = null; // keep the pictures that are already there
+      }
+      albumCache.current.set(asset.id, result);
+      return result;
+    },
+    [token]
+  );
+
   const hideItem = async (id) => {
     hidden.current.add(id);
     setItems((prev) => prev.filter((it) => it.id !== id));
@@ -485,6 +540,7 @@ export function useDiscordFeed(enabled) {
     threadMap,
     catalogSources,
     fetchParts,
+    completeAlbum,
     selectChannel,
     selectThread,
     hideItem,

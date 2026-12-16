@@ -35,8 +35,11 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
   ditambah, atau dihapus di Pengaturan.
 - **Carousel gambar**: gambar yang namanya bernomor berurutan (`pic-001.jpg`, `pic-002.jpg`, ...)
   digabung jadi satu posting yang bisa digeser ke samping, dengan indikator titik ala TikTok.
-  Hanya gambar dalam satu channel dengan nama dasar sama dan nomor yang berlanjut yang digabung;
-  gambar tunggal tetap tampil biasa.
+  Hanya gambar dalam satu channel dengan nama dasar sama yang digabung, dengan toleransi celah nomor
+  kecil (misalnya 001, 002, 004 karena satu gambar dihapus); gambar tunggal tetap tampil biasa.
+  Kalau satu album terpotong di batas muatan feed, album dilengkapi dari katalog saat muncul di
+  layar. Menyukai album menyimpan semua gambarnya ke koleksi, dan membukanya kembali dari koleksi
+  memuat seluruh album.
 - **Seek bar pintar**: saat video diputar hanya berupa garis tipis. Saat dijeda, bar membesar,
   menampilkan waktu, dan pindah ke atas panel tombol sehingga mudah disentuh.
 - **Geser kiri/kanan untuk maju-mundur**: usap horizontal di layar, dan tampil pratinjau `+12s`/`−8s`.
@@ -232,7 +235,11 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
   satu **Album**, dan nama thread (misalnya "dailymotion") sebagai hasil **Thread** yang membuka
   thread itu di feed. Bawaannya mencari di channel yang sedang diputar beserta thread-nya; chip
   **Semua channel** melebarkannya. Pencarian memakai katalog, jadi yang belum selesai diindeks
-  belum bisa ditemukan.
+  belum bisa ditemukan. Hasil menampilkan thumbnail kecil (sekitar 200 px) dari video atau gambar
+  pertama, hanya untuk baris yang sedang tampil, dan disimpan di folder cache app (maksimal 30 MB;
+  yang paling lama tidak dipakai dihapus lebih dulu). Thumbnail muncul instan dan tetap ada saat
+  offline; ukurannya terlihat di sheet katalog (ketuk indikator sinkronisasi) bersama tombol
+  **Hapus thumbnail**. Thumbnail bukan bagian dari cadangan dan bisa dibuat ulang kapan saja.
 - **Katalog lokal**: selama app terbuka, ReelOFF mengindeks nama file semua channel dan thread
   Discord ke penyimpanan HP (hanya metadata: ID pesan, nama file, nomor part; tautan media tidak
   disimpan karena kedaluwarsa). Ini dasar untuk pencarian dan playlist. Prosesnya berjalan di latar
@@ -386,6 +393,7 @@ Struktur kode utama:
 | `src/hooks/useCatalog.js`                 | Menjalankan sinkronisasi di latar dan mengabarkan progresnya     |
 | `src/utils/catalogIndex.js`               | Indeks jumlah part tiap video (untuk feed dan chip Playlist)     |
 | `src/utils/catalogSearch.js`              | Mesin pencarian di katalog dan penggabungan hasil                |
+| `src/utils/thumbCache.js`, `thumbPlan.js` | Cache thumbnail pencarian dan aturan penghapusannya              |
 | `src/components/SearchModal.js`           | Layar pencarian                                                  |
 | `src/components/PlaylistModal.js`         | Layar playlist (part video atau hasil pencarian)                 |
 | `src/utils/backup.js`, `backupIO.js`      | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor         |

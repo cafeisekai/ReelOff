@@ -35,7 +35,12 @@ import { useVideos } from '../hooks/useVideos';
 import { galleryItemFromRecord } from '../utils/collections';
 import { catalogStore } from '../utils/catalogStore';
 import { seriesInfo } from '../utils/catalogIndex';
-import { recFromEntry, resolveEntries, resolveSavedDiscord } from '../utils/discord';
+import {
+  recFromEntry,
+  resolveEntries,
+  resolveSavedDiscord,
+  sourceOfRecord,
+} from '../utils/discord';
 import { groupImageRuns } from '../utils/playlist';
 import { BackupError } from '../utils/backup';
 import { exportToFolder, exportViaShare, importFromPicker } from '../utils/backupIO';
@@ -172,7 +177,21 @@ export default function HomeScreen({ onRestored }) {
 
   const resolveRecord = useCallback(
     async (rec) => {
-      if (rec.source === 'discord') return resolveSavedDiscord(discordToken, rec);
+      if (rec.source === 'discord') {
+        // A saved album: bring all its pictures back, not just the first.
+        if (rec.album?.length > 1) {
+          try {
+            const items = groupImageRuns(
+              await resolveEntries(discordToken, sourceOfRecord(rec), rec.album)
+            );
+            const album = items.find((it) => it.images) || items[0];
+            if (album) return album;
+          } catch (_) {
+            /* fall back to the first picture below */
+          }
+        }
+        return resolveSavedDiscord(discordToken, rec);
+      }
       if (rec.source === 'pikpak') return resolvePikpakFile(rec);
       return rec.uri ? galleryItemFromRecord(rec) : null;
     },
@@ -750,6 +769,7 @@ export default function HomeScreen({ onRestored }) {
                 autoNext: false,
                 fetchParts: discord.fetchParts,
                 onOpen: (asset) => setViewer({ asset }),
+                completeAlbum: discord.completeAlbum,
                 partCount: (asset) => seriesInfo(asset.channelId, asset.partBase)?.count ?? null,
               }
             : undefined
@@ -821,6 +841,7 @@ export default function HomeScreen({ onRestored }) {
         sources={discord.catalogSources}
         channelId={searchChannel}
         loadEntries={catalogStore.loadEntries}
+        token={discord.token}
         busy={searchBusy}
         onOpenThread={openSearchThread}
         onOpenResult={openSearchResult}

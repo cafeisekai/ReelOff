@@ -767,8 +767,19 @@ function ActiveVideoItem({
 }
 
 // Still image from a Discord channel: double-tap to like, long-press to hide UI.
-function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus }) {
+function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus, isActive, playlist }) {
   const [contentFit, setContentFit] = useState(defaultFit);
+  // The pictures of a carousel; completed from the catalog when it comes on screen.
+  const [images, setImages] = useState(asset.images);
+  useEffect(() => {
+    if (!isActive || !(asset.images?.length > 1) || !playlist?.completeAlbum) return undefined;
+    let alive = true;
+    playlist.completeAlbum(asset).then((full) => alive && full && setImages(full));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, asset.id]);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const heartScale = useRef(new Animated.Value(0)).current;
@@ -813,13 +824,13 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus }) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   };
   // Several numbered pictures in one post: swipe sideways, with page dots.
-  const isCarousel = asset.images?.length > 1;
+  const isCarousel = images?.length > 1;
 
   return (
     <View style={styles.videoContainer}>
       {isCarousel ? (
         <ImageCarousel
-          images={asset.images}
+          images={images}
           contentFit={contentFit}
           onPress={handleTap}
           onLongPress={handleLongPress}
@@ -1144,6 +1155,8 @@ export default function VideoItem({
             defaultFit={defaultFit}
             onDoubleTapLike={onDoubleTapLike}
             onToggleFocus={onToggleFocus}
+            isActive={isActive}
+            playlist={playlist}
           />
         ) : (
           <View style={styles.placeholder}>
