@@ -37,6 +37,9 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
   digabung jadi satu posting yang bisa digeser ke samping, dengan indikator titik ala TikTok.
   Hanya gambar dalam satu channel dengan nama dasar sama yang digabung, dengan toleransi celah nomor
   kecil (misalnya 001, 002, 004 karena satu gambar dihapus); gambar tunggal tetap tampil biasa.
+  Nama hasil `rname` dikenali penuh: `img-001.jpg` sampai `img-999.jpg`, dan `img-1000.jpg` ke atas
+  (4 sampai 5 digit hanya dibaca setelah tanda hubung, supaya nama kamera seperti `IMG_2034.jpg`
+  tidak dianggap satu set).
   Kalau satu album terpotong di batas muatan feed, album dilengkapi dari katalog saat muncul di
   layar. Menyukai album menyimpan semua gambarnya ke koleksi, dan membukanya kembali dari koleksi
   memuat seluruh album.

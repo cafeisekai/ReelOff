@@ -19,7 +19,10 @@ const WORD_RE = new RegExp(
 );
 // A bare number after a separator: "movie_02", "movie - 3", "movie (2)". Too common in
 // ordinary names to show as a part, but good enough to continue to the next number.
-const NUMBER_RE = /^(.*?)(?:[\s._-]+|\()0*(\d{1,3})\)?$/;
+// The second form reads "img-1000" and up: `rname` widens its numbers to 4 digits when a
+// folder holds thousands of files. It only applies after a hyphen, so camera names such as
+// "IMG_2034" or "IMG-20240101-WA0001" are not taken for a numbered set.
+const NUMBER_RE = /^(.*?)(?:[\s._-]+|\()0*(\d{1,3})\)?$|^(.*?)-(\d{4,5})$/;
 
 const tidy = (text) =>
   text
@@ -55,7 +58,7 @@ export function parsePart(filename) {
   m = name.match(WORD_RE);
   if (m) return make(m[1] ?? m[3], m[2] ?? m[4], undefined, true);
   m = name.match(NUMBER_RE);
-  if (m) return make(m[1], m[2], undefined, false);
+  if (m) return make(m[1] ?? m[3], m[2] ?? m[4], undefined, false);
   return null;
 }
 
