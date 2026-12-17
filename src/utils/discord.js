@@ -377,10 +377,18 @@ export function randomSnowflakeBefore(channelId, { now = Date.now(), rand = Math
  * items are collected (or `maxAttempts` requests were made). With several sources
  * (a channel plus its threads) every request picks one of them at random.
  */
+/**
+ * Random media from a set of channels/threads. Each attempt picks a source and reads the 100
+ * messages before a random moment of its life. That never reaches messages newer than the
+ * moment drawn, so the newest uploads of a quiet source were almost never drawn (a thread
+ * made months ago with four videos added yesterday showed only its old videos). To fix
+ * that, the first time a source is picked its LATEST page is read instead; `latestSeen` is
+ * the set of sources that already had that (the caller empties it on refresh).
+ */
 export async function fetchRandomMediaFromSources(
   token,
   sources,
-  { minItems = 15, maxAttempts = 6, rand = Math.random, now = Date.now() } = {}
+  { minItems = 15, maxAttempts = 6, rand = Math.random, now = Date.now(), latestSeen } = {}
 ) {
   const items = [];
   const seen = new Set();
@@ -389,8 +397,13 @@ export async function fetchRandomMediaFromSources(
 
   for (let attempt = 0; attempt < maxAttempts && items.length < minItems; attempt++) {
     const source = sources[Math.floor(rand() * sources.length)];
-    const before = randomSnowflakeBefore(source.id, { rand, now });
-    const messages = await api(token, `/channels/${source.id}/messages?limit=100&before=${before}`);
+    let query = 'limit=100';
+    if (latestSeen && !latestSeen.has(source.id)) {
+      latestSeen.add(source.id); // newest messages first, once per source
+    } else {
+      query += `&before=${randomSnowflakeBefore(source.id, { rand, now })}`;
+    }
+    const messages = await api(token, `/channels/${source.id}/messages?${query}`);
     if (!Array.isArray(messages) || messages.length === 0) continue;
     if (!source.parentId && looksLikeMissingIntent(messages)) suspectIntent = true;
     for (const item of extractMedia(messages, source)) {

@@ -76,6 +76,8 @@ export function useDiscordFeed(enabled) {
   const cursors = useRef({});
   // Shuffle mode: what was already shown this session, and how many loads in a row found nothing new.
   const seenIds = useRef(new Set());
+  // Sources whose newest messages were already read (see fetchRandomMediaFromSources).
+  const latestSeen = useRef(new Set());
   // Pictures that already sit inside a carousel, so a later batch does not show them again.
   const inCarousel = useRef(new Set());
   const emptyStreak = useRef(0);
@@ -194,6 +196,7 @@ export function useDiscordFeed(enabled) {
       if (reset) {
         cursors.current = {};
         seenIds.current = new Set();
+        latestSeen.current = new Set();
         inCarousel.current = new Set();
         emptyStreak.current = 0;
         setLoading(true);
@@ -241,6 +244,7 @@ export function useDiscordFeed(enabled) {
                 fetchRandomMediaFromSources(token, g.list, {
                   minItems: perChannel,
                   maxAttempts: g.list.length > 1 ? 9 : 6,
+                  latestSeen: latestSeen.current,
                 })
               )
             );
