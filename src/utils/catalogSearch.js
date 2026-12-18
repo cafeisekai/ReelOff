@@ -107,3 +107,101 @@ export function groupResults(matches, all) {
   }
   return results.sort((a, b) => b.score - a.score || newer(a.latest, b.latest));
 }
+
+/**
+ * Compares two names the way a person counts: "Ep 2" before "Ep 10", letters without regard
+ * to case. Digits are compared as numbers, so the zero-padding of "Ep.01" does not matter.
+ */
+export function naturalCompare(a, b) {
+  const pa =
+    String(a)
+      .toLowerCase()
+      .match(/\d+|\D+/g) || [];
+  const pb =
+    String(b)
+      .toLowerCase()
+      .match(/\d+|\D+/g) || [];
+  for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+    const x = pa[i];
+    const y = pb[i];
+    if (x === y) continue;
+    const nx = /^\d/.test(x);
+    const ny = /^\d/.test(y);
+    if (nx && ny) {
+      const d = Number(x) - Number(y);
+      if (d) return d;
+    } else {
+      const c = x < y ? -1 : 1;
+      return c;
+    }
+  }
+  return pa.length - pb.length;
+}
+
+/** Orders results: 'name' (natural order, the default), 'new' (newest first), 'relevance'. */
+export function sortResults(groups, mode) {
+  const list = [...groups];
+  if (mode === 'name') {
+    return list.sort((a, b) => naturalCompare(a.title, b.title) || newer(a.latest, b.latest));
+  }
+  if (mode === 'new') return list.sort((a, b) => newer(a.latest, b.latest));
+  return list;
+}
+
+/**
+ * The results as a play list, in the order given. Every item is a "stub": what is known
+ * from the catalog, with no link yet (links expire; they are fetched when a stub comes near
+ * the screen). A playlist result is spread into its parts, in part order; an album stays one
+ * item (a carousel); everything else is one item.
+ */
+export function playItemsOf(groups) {
+  const out = [];
+  for (const g of groups) {
+    if (g.type === 'playlist') {
+      for (const e of g.entries) {
+        out.push({
+          id: e.i,
+          groupId: g.id,
+          stub: true,
+          kind: 'video',
+          filename: e.f,
+          src: e.src,
+          entries: [e],
+        });
+      }
+    } else if (g.type === 'album') {
+      out.push({
+        id: `dcg-${g.entries[0].i}`,
+        groupId: g.id,
+        stub: true,
+        kind: 'image',
+        filename: g.title,
+        src: g.src,
+        album: true,
+        entries: g.entries,
+      });
+    } else {
+      const e = g.entries[0];
+      out.push({
+        id: e.i,
+        groupId: g.id,
+        stub: true,
+        kind: g.type === 'video' ? 'video' : 'image',
+        filename: e.f,
+        src: g.src,
+        entries: [e],
+      });
+    }
+  }
+  return out;
+}
+
+/** Which stubs around `index` still need a link (not resolved, not failed, not asked yet). */
+export function stubsToResolve(list, index, asking, { before = 2, after = 6 } = {}) {
+  const out = [];
+  for (let i = Math.max(0, index - before); i <= Math.min(list.length - 1, index + after); i++) {
+    const item = list[i];
+    if (item.stub && !item.failed && !asking.has(item.id)) out.push(item);
+  }
+  return out;
+}

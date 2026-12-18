@@ -28,6 +28,17 @@ export default function VideoFeed({
 }) {
   const flatListRef = useRef(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+  // A pinch or a zoomed picture: the feed must not page while the picture is being moved.
+  const [zoomLock, setZoomLock] = useState(false);
+  // The slide the user is on in the active album (read when downloading).
+  const slideRef = useRef(0);
+  const onSlideChange = useCallback((i) => {
+    slideRef.current = i;
+  }, []);
+  useEffect(() => {
+    slideRef.current = 0;
+    setZoomLock(false);
+  }, [activeVideoIndex]);
   // Lets the screen know which item is showing (the search starts in that item's channel).
   useEffect(() => {
     onActiveItemChange?.(videos[activeVideoIndex] || null);
@@ -162,6 +173,8 @@ export default function VideoFeed({
           playlist={playlistProps}
           focusMode={focusMode}
           onToggleFocus={toggleFocus}
+          onSlideChange={onSlideChange}
+          onZoomLock={setZoomLock}
         />
       );
     },
@@ -178,6 +191,7 @@ export default function VideoFeed({
       toggleFocus,
       channelPicker,
       playlistProps,
+      onSlideChange,
     ]
   );
 
@@ -232,6 +246,7 @@ export default function VideoFeed({
         snapToAlignment="start"
         decelerationRate="fast"
         disableIntervalMomentum
+        scrollEnabled={!zoomLock}
         onScrollBeginDrag={onScrollBeginDrag}
         onMomentumScrollEnd={onMomentumScrollEnd}
         onViewableItemsChanged={onViewableItemsChanged}
@@ -259,6 +274,8 @@ export default function VideoFeed({
       {!focusMode && (
         <FloatingPill
           activeAsset={videos[activeVideoIndex]}
+          getSlideIndex={() => slideRef.current}
+          getParts={playlist?.fetchParts}
           collectionName={collectionName}
           onDeleteVideo={(videoId) => {
             onVideoDeleted?.(videoId);

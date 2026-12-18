@@ -14,10 +14,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { groupResults, searchEntries, searchThreads } from '../utils/catalogSearch';
+import { groupResults, searchEntries, searchThreads, sortResults } from '../utils/catalogSearch';
 import { getThumb, peekThumb } from '../utils/thumbCache';
 
 const MAX_RESULTS = 80;
+
+// What the results are ordered by, and so the order they play in.
+const SORTS = [
+  { id: 'name', label: 'Nama (urut)' },
+  { id: 'new', label: 'Terbaru' },
+  { id: 'relevance', label: 'Relevan' },
+];
 
 const ICONS = {
   playlist: 'list',
@@ -75,12 +82,13 @@ export default function SearchModal({
   token,
   busy,
   onOpenThread,
-  onOpenResult,
+  onPlayResults,
 }) {
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [scope, setScope] = useState('all');
   const [entries, setEntries] = useState(null); // null while loading
+  const [sort, setSort] = useState('name');
   const [visibleKeys, setVisibleKeys] = useState(() => new Set());
   // FlatList wants this callback to stay the same function for its whole life.
   const onViewable = useRef(({ viewableItems }) => {
@@ -139,24 +147,29 @@ export default function SearchModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, scoped]);
 
+  // All results in the chosen order: this is also the order they are played in.
+  const groups = useMemo(() => {
+    if (!entries || !debounced.trim()) return [];
+    return sortResults(groupResults(searchEntries(entries, debounced), entries), sort);
+  }, [entries, debounced, sort]);
+
   const rows = useMemo(() => {
     if (!entries || !debounced.trim()) return [];
     const threads = searchThreads(
       scoped.filter((s) => s.parentId),
       debounced
     );
-    const groups = groupResults(searchEntries(entries, debounced), entries);
     const out = [];
     if (threads.length) {
       out.push({ key: 'h-threads', header: 'Thread' });
       threads.slice(0, 20).forEach((t) => out.push({ key: `t-${t.id}`, thread: t }));
     }
     if (groups.length) {
-      out.push({ key: 'h-results', header: `Hasil (${groups.length})` });
+      out.push({ key: 'h-results', controls: true, count: groups.length });
       groups.slice(0, MAX_RESULTS).forEach((g) => out.push({ key: g.id, group: g }));
     }
     return out;
-  }, [entries, debounced, scoped]);
+  }, [entries, debounced, scoped, groups]);
 
   const labelOf = (src) => {
     const s = sourceById.get(src);
@@ -173,6 +186,34 @@ export default function SearchModal({
 
   const renderRow = ({ item }) => {
     if (item.header) return <Text style={styles.header}>{item.header}</Text>;
+    if (item.controls) {
+      return (
+        <View style={styles.controls}>
+          <View style={styles.controlsTop}>
+            <Text style={styles.headerInline}>Hasil ({item.count})</Text>
+            <TouchableOpacity
+              style={styles.playAll}
+              onPress={() => onPlayResults(groups, groups[0].id, debounced)}
+              activeOpacity={0.8}>
+              <Ionicons name="play" size={14} color="#000" />
+              <Text style={styles.playAllText}>Putar semua</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.sortRow}>
+            {SORTS.map((s) => (
+              <Pressable
+                key={s.id}
+                style={[styles.chip, sort === s.id && styles.chipActive]}
+                onPress={() => setSort(s.id)}>
+                <Text style={[styles.chipText, sort === s.id && styles.chipTextActive]}>
+                  {s.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      );
+    }
     if (item.thread) {
       const t = item.thread;
       return (
@@ -199,7 +240,10 @@ export default function SearchModal({
           ? `Album · ${g.count} gambar`
           : KIND_LABEL[g.type];
     return (
-      <TouchableOpacity style={styles.row} onPress={() => onOpenResult(g)} activeOpacity={0.7}>
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() => onPlayResults(groups, g.id, debounced)}
+        activeOpacity={0.7}>
         <Thumb
           group={g}
           source={sourceById.get(g.src)}
@@ -344,6 +388,20 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 6,
   },
+  controls: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4 },
+  controlsTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerInline: { color: '#666', fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  playAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+  },
+  playAllText: { color: '#000', fontSize: 13, fontWeight: '800' },
+  sortRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

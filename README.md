@@ -43,6 +43,20 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
   Kalau satu album terpotong di batas muatan feed, album dilengkapi dari katalog saat muncul di
   layar. Menyukai album menyimpan semua gambarnya ke koleksi, dan membukanya kembali dari koleksi
   memuat seluruh album.
+- **Zoom cubit pada gambar**: cubit dengan dua jari untuk memperbesar (sampai 4x) dan perkecil;
+  titik di antara jari tetap berada di bawah jari. Saat diperbesar, seret satu jari untuk
+  menggeser gambar; feed dan carousel tidak ikut bergulir sampai gambar kembali ke ukuran normal.
+  Cubit yang berakhir di luar batas memantul kembali. Ketukan (suka dua kali, ganti tampilan,
+  tahan untuk mode fokus) tetap bekerja.
+- **Scrubber album panjang**: album dengan 9 gambar atau lebih memakai bilah geser tipis berkaca
+  di bawah, bukan titik. Sentuh dan seret di sepanjang bilah untuk berpindah cepat (dari 1 ke 97
+  sekali geser); gelembung menunjukkan pratinjau kecil dan "97 / 100", dan album melompat ke sana
+  saat jari dilepas. Album pendek tetap memakai titik ala TikTok.
+- **Unduh dari album atau seri**: tombol **Simpan ke Galeri** pada album bertanya **Slide ini**
+  (nomor slide yang sedang dilihat) atau **Seluruh album**. Pada video yang terdiri dari beberapa
+  part, pilihannya **Part ini saja** atau **Semua part**. Unduhan banyak file berjalan satu per
+  satu dengan progres ("Mengunduh 7/100"), dan ketuk tombol itu lagi untuk membatalkan (yang sudah
+  terunduh tetap tersimpan).
 - **Seek bar pintar**: saat video diputar hanya berupa garis tipis. Saat dijeda, bar membesar,
   menampilkan waktu, dan pindah ke atas panel tombol sehingga mudah disentuh.
 - **Geser kiri/kanan untuk maju-mundur**: usap horizontal di layar, dan tampil pratinjau `+12s`/`−8s`.
@@ -243,6 +257,13 @@ pesan, menghapus, atau mengubah server. Kalau server bukan milikmu, kirim link i
   yang paling lama tidak dipakai dihapus lebih dulu). Thumbnail muncul instan dan tetap ada saat
   offline; ukurannya terlihat di sheet katalog (ketuk indikator sinkronisasi) bersama tombol
   **Hapus thumbnail**. Thumbnail bukan bagian dari cadangan dan bisa dibuat ulang kapan saja.
+  **Hasil pencarian diputar sebagai satu feed**: ketuk sebuah hasil dan hasil-hasil itu diputar
+  berurutan dimulai dari yang diketuk; geser ke atas untuk hasil sebelumnya, ke bawah untuk
+  berikutnya (misalnya mencari "Canon" dan mengetuk Ep.02: di atasnya Ep.01, di bawahnya Ep.03).
+  Tombol **Putar semua** memulai dari hasil pertama. Urutannya bisa diganti: **Nama (urut)**
+  (bawaan; "Ep.2" sebelum "Ep.10") , **Terbaru**, atau **Relevan**. Hasil berupa playlist
+  dibentangkan menjadi part-partnya, sedangkan album tetap satu item. Link media baru dicari saat
+  item mendekati layar, jadi daftar panjang tidak membuat pembukaan lambat.
 - **Katalog lokal**: selama app terbuka, ReelOFF mengindeks nama file semua channel dan thread
   Discord ke penyimpanan HP (hanya metadata: ID pesan, nama file, nomor part; tautan media tidak
   disimpan karena kedaluwarsa). Ini dasar untuk pencarian dan playlist. Prosesnya berjalan di latar

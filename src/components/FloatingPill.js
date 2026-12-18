@@ -3,7 +3,7 @@ import { cacheDirectory, deleteAsync, downloadAsync } from 'expo-file-system/leg
 import * as Haptics from 'expo-haptics';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -21,11 +21,19 @@ import {
 import CollectionSaveSheet from './CollectionSaveSheet';
 import { useCollections } from '../hooks/useCollections';
 
-export default function FloatingPill({ activeAsset, onDeleteVideo, collectionName = null }) {
+export default function FloatingPill({
+  activeAsset,
+  onDeleteVideo,
+  collectionName = null,
+  getSlideIndex,
+  getParts,
+}) {
   const { likedKeys, savedKeys, toggleLike } = useCollections();
   const [modalVisible, setModalVisible] = useState(false);
   const [saveVisible, setSaveVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [progress, setProgress] = useState(null); // { done, total } while several files download
+  const cancelRef = useRef(false);
   const isDiscord = activeAsset?.source === 'discord';
   const isPikpak = activeAsset?.source === 'pikpak';
   const isRemote = isDiscord || isPikpak;
@@ -36,13 +44,13 @@ export default function FloatingPill({ activeAsset, onDeleteVideo, collectionNam
   // Heart = "Disukai" collection (saved on the phone, survives closing the app).
   const handleFavorite = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (!activeAsset) return;
+    if (!activeAsset || activeAsset.stub) return;
     toggleLike(activeAsset);
   };
 
   const handleSave = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (activeAsset) setSaveVisible(true);
+    if (activeAsset && !activeAsset.stub) setSaveVisible(true);
   };
 
   const handleShare = async () => {
@@ -78,29 +86,123 @@ export default function FloatingPill({ activeAsset, onDeleteVideo, collectionNam
     }
   };
 
-  const handleSaveToGallery = async () => {
-    if (!activeAsset || isSaving) return;
-    setIsSaving(true);
+  // Downloads one file to the cache, puts it in the gallery, and removes the temporary copy.
+  const saveOne = async ({ uri, id, filename }) => {
     let localUri = null;
     try {
-      const perm = await MediaLibrary.requestPermissionsAsync();
-      if (perm.status !== 'granted') {
-        Alert.alert('Izin dibutuhkan', 'Izinkan akses galeri untuk menyimpan media.');
-        return;
-      }
-      const safeName = (activeAsset.filename || 'discord-media').replace(/[^\w.-]+/g, '_');
-      const target = `${cacheDirectory}${activeAsset.id}-${safeName}`;
-      const result = await downloadAsync(activeAsset.uri, target);
+      const safeName = (filename || 'discord-media').replace(/[^\w.-]+/g, '_');
+      const target = `${cacheDirectory}${id}-${safeName}`;
+      const result = await downloadAsync(uri, target);
       if (result.status !== 200) throw new Error(`Download gagal (HTTP ${result.status})`);
       localUri = result.uri;
       await MediaLibrary.saveToLibraryAsync(localUri);
-      ToastAndroid.show('Tersimpan di galeri', ToastAndroid.SHORT);
-    } catch (err) {
-      Alert.alert('Gagal menyimpan', err.message);
     } finally {
       if (localUri) deleteAsync(localUri, { idempotent: true }).catch(() => {});
+    }
+  };
+
+  // Saves a list of files one after the other, with progress; tapping the button while it
+  // runs cancels (what is already saved stays).
+  const saveList = async (files) => {
+    const perm = await MediaLibrary.requestPermissionsAsync();
+    if (perm.status !== 'granted') {
+      Alert.alert('Izin dibutuhkan', 'Izinkan akses galeri untuk menyimpan media.');
+      return;
+    }
+    cancelRef.current = false;
+    setIsSaving(true);
+    let saved = 0;
+    let lastError = null;
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (cancelRef.current) break;
+        setProgress(files.length > 1 ? { done: i, total: files.length } : null);
+        try {
+          await saveOne(files[i]);
+          saved += 1;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+    } finally {
+      setProgress(null);
       setIsSaving(false);
     }
+    if (saved === 0 && lastError) Alert.alert('Gagal menyimpan', lastError.message);
+    else if (cancelRef.current) {
+      ToastAndroid.show(`Dibatalkan, ${saved} tersimpan di galeri`, ToastAndroid.SHORT);
+    } else if (saved < files.length) {
+      ToastAndroid.show(`${saved} dari ${files.length} tersimpan di galeri`, ToastAndroid.LONG);
+    } else {
+      ToastAndroid.show(
+        saved > 1 ? `${saved} file tersimpan di galeri` : 'Tersimpan di galeri',
+        ToastAndroid.SHORT
+      );
+    }
+  };
+
+  const handleSaveToGallery = async () => {
+    if (!activeAsset) return;
+    if (isSaving) {
+      // A running multi-file download: tapping again cancels it.
+      if (progress) cancelRef.current = true;
+      return;
+    }
+    if (activeAsset.stub || (!activeAsset.uri && !activeAsset.images?.length)) {
+      ToastAndroid.show('Belum siap, coba sebentar lagi', ToastAndroid.SHORT);
+      return;
+    }
+    const self = { uri: activeAsset.uri, id: activeAsset.id, filename: activeAsset.filename };
+
+    // An album of pictures: this slide, or all of them.
+    const images = activeAsset.images;
+    if (images?.length > 1) {
+      const at = Math.min(Math.max(getSlideIndex?.() ?? 0, 0), images.length - 1);
+      const toFile = (im) => ({ uri: im.uri, id: im.id, filename: im.filename });
+      Alert.alert('Simpan ke galeri', `Slide ${at + 1} dari ${images.length}`, [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: `Slide ini (${at + 1}/${images.length})`,
+          onPress: () => saveList([toFile(images[at])]),
+        },
+        {
+          text: `Seluruh album (${images.length} gambar)`,
+          onPress: () => saveList(images.map(toFile)),
+        },
+      ]);
+      return;
+    }
+
+    // A video that is a part of a series: this part, or every part.
+    if (activeAsset.kind === 'video' && activeAsset.partStrong && getParts) {
+      setIsSaving(true);
+      let parts = [];
+      try {
+        parts = await getParts(activeAsset);
+      } catch (_) {
+        parts = [];
+      } finally {
+        setIsSaving(false);
+      }
+      if (parts.length > 1) {
+        Alert.alert(
+          'Simpan ke galeri',
+          `Video ini terdiri dari ${parts.length} part. Mengunduh semuanya bisa memakan banyak kuota dan ruang.`,
+          [
+            { text: 'Batal', style: 'cancel' },
+            { text: 'Part ini saja', onPress: () => saveList([self]) },
+            {
+              text: `Semua part (${parts.length})`,
+              onPress: () =>
+                saveList(parts.map((p) => ({ uri: p.uri, id: p.id, filename: p.filename }))),
+            },
+          ]
+        );
+        return;
+      }
+    }
+
+    saveList([self]);
   };
 
   const handleDelete = () => {
@@ -261,7 +363,7 @@ export default function FloatingPill({ activeAsset, onDeleteVideo, collectionNam
                   <TouchableOpacity
                     style={[styles.actionButton, styles.actionButtonNeutral]}
                     onPress={handleSaveToGallery}
-                    disabled={isSaving}
+                    disabled={isSaving && !progress}
                     activeOpacity={0.7}>
                     {isSaving ? (
                       <ActivityIndicator size="small" color="#fff" />
@@ -269,7 +371,11 @@ export default function FloatingPill({ activeAsset, onDeleteVideo, collectionNam
                       <Ionicons name="download-outline" size={20} color="#fff" />
                     )}
                     <Text style={[styles.actionButtonText, { color: '#fff' }]}>
-                      {isSaving ? 'Mengunduh...' : 'Simpan ke Galeri'}
+                      {progress
+                        ? `Mengunduh ${progress.done + 1}/${progress.total} · ketuk untuk batal`
+                        : isSaving
+                          ? 'Mengunduh...'
+                          : 'Simpan ke Galeri'}
                     </Text>
                   </TouchableOpacity>
                   {isDiscord && (

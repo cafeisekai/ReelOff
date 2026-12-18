@@ -35,12 +35,8 @@ import { useVideos } from '../hooks/useVideos';
 import { galleryItemFromRecord } from '../utils/collections';
 import { catalogStore } from '../utils/catalogStore';
 import { seriesInfo } from '../utils/catalogIndex';
-import {
-  recFromEntry,
-  resolveEntries,
-  resolveSavedDiscord,
-  sourceOfRecord,
-} from '../utils/discord';
+import { playItemsOf, stubsToResolve } from '../utils/catalogSearch';
+import { resolveEntries, resolveSavedDiscord, sourceOfRecord } from '../utils/discord';
 import { groupImageRuns } from '../utils/playlist';
 import { BackupError } from '../utils/backup';
 import { exportToFolder, exportViaShare, importFromPicker } from '../utils/backupIO';
@@ -145,29 +141,66 @@ export default function HomeScreen({ onRestored }) {
     discord.selectThread(thread.parentId, thread.id);
   };
 
-  const openSearchResult = async (group) => {
-    const source = discord.catalogSources.find((s) => s.id === group.src);
-    if (!source) return;
+  // Turns stubs (search results with no link yet) into real items: the messages around them
+  // are read once and everything wanted is picked from there. Returns a Map of stub id ->
+  // item; a stub that cannot be found is simply missing from it.
+  const resolveStubs = useCallback(
+    async (stubs) => {
+      const found = new Map();
+      const bySource = new Map();
+      for (const stub of stubs) {
+        if (!bySource.has(stub.src)) bySource.set(stub.src, []);
+        bySource.get(stub.src).push(stub);
+      }
+      for (const [srcId, list] of bySource) {
+        const source = discord.catalogSources.find((s) => s.id === srcId);
+        if (!source) continue;
+        const items = await resolveEntries(
+          discord.token,
+          source,
+          list.flatMap((s) => s.entries)
+        );
+        const byId = new Map(items.map((it) => [it.id, it]));
+        for (const stub of list) {
+          if (stub.album) {
+            const pictures = stub.entries.map((e) => byId.get(e.i)).filter(Boolean);
+            const grouped = groupImageRuns(pictures);
+            const album = grouped.find((g) => g.images) || grouped[0];
+            if (album) found.set(stub.id, album);
+          } else {
+            const item = byId.get(stub.entries[0].i);
+            if (item) found.set(stub.id, item);
+          }
+        }
+      }
+      return found;
+    },
+    [discord.token, discord.catalogSources]
+  );
+
+  // Plays the search results as one feed, in the order they are listed, starting at the one
+  // tapped: scrolling up and down moves through the list. Only what is near the start is
+  // looked up now; the rest follows as it comes close.
+  const playSearchResults = async (groups, startGroupId, query) => {
+    const stubs = playItemsOf(groups);
+    const at = Math.max(
+      0,
+      stubs.findIndex((s) => s.groupId === startGroupId)
+    );
     setSearchBusy(true);
     try {
-      if (group.type === 'playlist' || group.type === 'video') {
-        // One part is enough: the playlist screen looks up the others.
-        const asset = await resolveSavedDiscord(
-          discord.token,
-          recFromEntry(group.entries[0], source)
-        );
-        if (!asset) throw new Error('Pesan atau filenya sudah dihapus.');
-        setSearchOpen(false);
-        setViewer({ asset });
-      } else {
-        const items = groupImageRuns(await resolveEntries(discord.token, source, group.entries));
-        if (!items.length) throw new Error('Pesan atau filenya sudah dihapus.');
-        setSearchOpen(false);
-        setViewer({
-          items,
-          title: group.type === 'album' ? `Album · ${group.count} gambar` : 'Gambar',
-        });
-      }
+      const first = await resolveStubs(
+        stubsToResolve(stubs, at, new Set(), { before: 1, after: 4 })
+      );
+      const start = first.get(stubs[at].id);
+      if (!start) throw new Error('Pesan atau filenya sudah dihapus.');
+      setSearchOpen(false);
+      setViewer({
+        items: stubs.map((s) => first.get(s.id) || s),
+        startId: start.id,
+        title: `Hasil “${query}” · ${stubs.length}`,
+        resolve: resolveStubs,
+      });
     } catch (e) {
       Alert.alert('Tidak bisa dibuka', e?.message || 'Coba lagi sebentar lagi.');
     } finally {
@@ -844,13 +877,15 @@ export default function HomeScreen({ onRestored }) {
         token={discord.token}
         busy={searchBusy}
         onOpenThread={openSearchThread}
-        onOpenResult={openSearchResult}
+        onPlayResults={playSearchResults}
       />
       <PlaylistModal
         visible={!!viewer}
         asset={viewer?.asset}
         items={viewer?.items}
         title={viewer?.title}
+        startId={viewer?.startId}
+        resolveStubs={viewer?.resolve}
         fetchParts={discord.fetchParts}
         autoNext={discord.config.autoNextPart !== false}
         onClose={() => setViewer(null)}

@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import VideoFeed from './VideoFeed';
+import { stubsToResolve } from '../utils/catalogSearch';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
 
 /**
@@ -12,13 +13,17 @@ import { useFullscreenAction } from '../utils/fullscreenBridge';
  * followed by the next one when "play next part" is on) and stops at the last part. Close
  * it to return to the main feed where you left it.
  * With `items` (a ready-made list, e.g. a search result) it shows that list instead of
- * looking up the parts of `asset`; `title` then names it.
+ * looking up the parts of `asset`; `title` then names it and `startId` is where it opens.
+ * Items of such a list may be stubs (no link yet): `resolveStubs(stubs)` gives a Map of
+ * id -> real item, asked for the ones close to the screen as the list is scrolled.
  */
 export default function PlaylistModal({
   visible,
   asset,
   items,
   title,
+  startId: startIdProp,
+  resolveStubs,
   fetchParts,
   autoNext,
   onClose,
@@ -29,7 +34,37 @@ export default function PlaylistModal({
   const [focusMode, setFocusMode] = useState(false);
   const fullscreenAction = useFullscreenAction();
 
-  const startId = asset?.id ?? items?.[0]?.id;
+  const startId = startIdProp ?? asset?.id ?? items?.[0]?.id;
+  const partsRef = useRef(null);
+  partsRef.current = parts;
+  const asking = useRef(new Set());
+
+  // Stubs around the item on screen get their links; a stub whose message is gone is marked.
+  const ensureNear = useCallback(
+    (item) => {
+      const list = partsRef.current;
+      if (!resolveStubs || !list || !item) return;
+      const at = list.findIndex((p) => p.id === item.id);
+      if (at < 0) return;
+      const need = stubsToResolve(list, at, asking.current);
+      if (!need.length) return;
+      need.forEach((s) => asking.current.add(s.id));
+      resolveStubs(need)
+        .then((found) => {
+          const asked = new Set(need.map((s) => s.id));
+          setParts((prev) =>
+            prev
+              ? prev.map((p) => found.get(p.id) || (asked.has(p.id) ? { ...p, failed: true } : p))
+              : prev
+          );
+        })
+        .catch(() => {
+          /* offline or rate limited: the stubs stay, and are asked for again when scrolled */
+        })
+        .finally(() => need.forEach((s) => asking.current.delete(s.id)));
+    },
+    [resolveStubs]
+  );
 
   useEffect(() => {
     if (!visible || (!asset && !items)) {
@@ -37,6 +72,7 @@ export default function PlaylistModal({
       return undefined;
     }
     if (items) {
+      asking.current = new Set();
       setParts(items);
       setFocusMode(false);
       return undefined;
@@ -55,9 +91,10 @@ export default function PlaylistModal({
 
   // Inside the playlist every part is already in the list, so "the parts of this video"
   // is simply that list.
+  // (A list of search results has no "parts of this video", so it gets no playlist behaviour.)
   const playlist = useMemo(
-    () => ({ autoNext, fetchParts: async () => parts || [] }),
-    [autoNext, parts]
+    () => (items ? undefined : { autoNext, fetchParts: async () => parts || [] }),
+    [autoNext, parts, items]
   );
 
   return (
@@ -71,6 +108,7 @@ export default function PlaylistModal({
             initialVideoId={startId}
             playbackSpeed={playbackSpeed}
             playlist={playlist}
+            onActiveItemChange={ensureNear}
             onFocusModeChange={setFocusMode}
           />
         ) : (

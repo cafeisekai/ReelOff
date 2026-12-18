@@ -21,6 +21,7 @@ import {
 
 import ChannelPicker from './ChannelPicker';
 import ImageCarousel from './ImageCarousel';
+import ZoomableView from './ZoomableView';
 import { MAIN_ONLY } from '../utils/discord';
 import { clearFullscreenAction, setFullscreenAction } from '../utils/fullscreenBridge';
 import { partLabel } from '../utils/playlist';
@@ -767,7 +768,16 @@ function ActiveVideoItem({
 }
 
 // Still image from a Discord channel: double-tap to like, long-press to hide UI.
-function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus, isActive, playlist }) {
+function ImageItem({
+  asset,
+  defaultFit,
+  onDoubleTapLike,
+  onToggleFocus,
+  isActive,
+  playlist,
+  onSlideChange,
+  onZoomLock,
+}) {
   const [contentFit, setContentFit] = useState(defaultFit);
   // The pictures of a carousel; completed from the catalog when it comes on screen.
   const [images, setImages] = useState(asset.images);
@@ -834,9 +844,11 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus, isActive
           contentFit={contentFit}
           onPress={handleTap}
           onLongPress={handleLongPress}
+          onIndexChange={onSlideChange}
+          onLockChange={onZoomLock}
         />
       ) : (
-        <>
+        <ZoomableView resetKey={isActive} onLockChange={onZoomLock}>
           <Image
             source={{ uri: asset.uri }}
             style={styles.video}
@@ -861,7 +873,7 @@ function ImageItem({ asset, defaultFit, onDoubleTapLike, onToggleFocus, isActive
             delayLongPress={400}
             onLongPress={handleLongPress}
           />
-        </>
+        </ZoomableView>
       )}
       <Animated.View
         pointerEvents="none"
@@ -1111,7 +1123,7 @@ function VideoThumbnail({ asset, contentFit, opacity = 1, pointerEvents = 'auto'
   );
 }
 
-export default function VideoItem({
+function VideoItemBody({
   asset,
   isActive,
   isVisible,
@@ -1126,6 +1138,8 @@ export default function VideoItem({
   hideOverlay,
   channelPicker,
   playlist,
+  onSlideChange,
+  onZoomLock,
 }) {
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const isImage = asset.kind === 'image';
@@ -1157,6 +1171,8 @@ export default function VideoItem({
             onToggleFocus={onToggleFocus}
             isActive={isActive}
             playlist={playlist}
+            onSlideChange={onSlideChange}
+            onZoomLock={onZoomLock}
           />
         ) : (
           <View style={styles.placeholder}>
@@ -1212,7 +1228,44 @@ export default function VideoItem({
   );
 }
 
+/**
+ * A search result that has no link yet (links expire, so they are fetched when the item gets
+ * close to the screen). Shows the name and a spinner until it is replaced by the real item.
+ */
+function StubItem({ asset, feedHeight }) {
+  return (
+    <View style={[styles.container, { height: feedHeight }]}>
+      <View style={styles.centerOverlay}>
+        {asset.failed ? (
+          <Ionicons name="alert-circle-outline" size={42} color="rgba(255,255,255,0.6)" />
+        ) : (
+          <ActivityIndicator size="large" color="rgba(255,255,255,0.85)" />
+        )}
+        <Text style={styles.stubName} numberOfLines={3}>
+          {asset.filename}
+        </Text>
+        {asset.failed && (
+          <Text style={styles.errorText}>Tidak tersedia (pesannya sudah dihapus?)</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export default function VideoItem(props) {
+  // A separate component for each kind, so their hooks never mix.
+  return props.asset.stub ? <StubItem {...props} /> : <VideoItemBody {...props} />;
+}
+
 const styles = StyleSheet.create({
+  stubName: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
+    paddingHorizontal: 36,
+    marginTop: 14,
+  },
   container: {
     width: '100%',
     backgroundColor: '#000',
