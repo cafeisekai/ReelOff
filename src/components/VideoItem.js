@@ -848,7 +848,10 @@ function ImageItem({
           onLockChange={onZoomLock}
         />
       ) : (
-        <ZoomableView resetKey={isActive} onLockChange={onZoomLock}>
+        <ZoomableView
+          resetKey={isActive}
+          onLockChange={onZoomLock}
+          natural={{ w: asset.width, h: asset.height }}>
           <Image
             source={{ uri: asset.uri }}
             style={styles.video}

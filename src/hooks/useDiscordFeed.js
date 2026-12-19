@@ -486,6 +486,7 @@ export function useDiscordFeed(enabled) {
             thumbUri: im.thumbUri,
             width: im.width,
             height: im.height,
+            size: im.size,
             filename: im.filename,
             messageId: im.messageId,
             partNo: im.partNo,

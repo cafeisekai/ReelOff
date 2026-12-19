@@ -21,6 +21,11 @@ import {
 import CollectionSaveSheet from './CollectionSaveSheet';
 import { useCollections } from '../hooks/useCollections';
 
+const formatSize = (bytes) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(2).replace('.', ',')} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
 export default function FloatingPill({
   activeAsset,
   onDeleteVideo,
@@ -139,6 +144,22 @@ export default function FloatingPill({
         ToastAndroid.SHORT
       );
     }
+  };
+
+  // The size of the file as Discord holds it, to compare with the original on the phone or
+  // computer: the same pixels and file size mean nothing was compressed on the way.
+  const handleInfo = () => {
+    if (!activeAsset || activeAsset.stub) return;
+    const images = activeAsset.images;
+    const at =
+      images?.length > 1 ? Math.min(Math.max(getSlideIndex?.() ?? 0, 0), images.length - 1) : 0;
+    const m = images?.length > 1 ? images[at] : activeAsset;
+    const pixels = m.width && m.height ? `${m.width} × ${m.height} px` : 'tidak diketahui';
+    const bytes = m.size ? formatSize(m.size) : 'tidak diketahui';
+    Alert.alert(
+      activeAsset.kind === 'video' ? 'Info video' : 'Info gambar',
+      `${m.filename || ''}\n\nUkuran piksel: ${pixels}\nUkuran file: ${bytes}\n\nIni file yang tersimpan di Discord, dan itulah yang dibuka aplikasi (bukan versi yang dikecilkan). Bandingkan dengan file asli kamu: kalau piksel dan ukuran filenya sama, Discord tidak mengompresnya.`
+    );
   };
 
   const handleSaveToGallery = async () => {
@@ -377,6 +398,13 @@ export default function FloatingPill({
                           ? 'Mengunduh...'
                           : 'Simpan ke Galeri'}
                     </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.actionButtonNeutral]}
+                    onPress={handleInfo}
+                    activeOpacity={0.7}>
+                    <Ionicons name="information-circle-outline" size={20} color="#fff" />
+                    <Text style={[styles.actionButtonText, { color: '#fff' }]}>Info file</Text>
                   </TouchableOpacity>
                   {isDiscord && (
                     <TouchableOpacity

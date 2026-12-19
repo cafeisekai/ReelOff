@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import { Animated, PanResponder, PixelRatio, StyleSheet, View } from 'react-native';
 
-const MAX_SCALE = 4;
+import { zoomLimit } from '../utils/zoomMath';
+
 const MIN_SCALE = 0.75; // a little rubber band below 1; it springs back on release
 const ZOOMED = 1.05; // above this the picture counts as zoomed in
 
@@ -11,7 +12,8 @@ const middle = (t) => ({ x: (t[0].pageX + t[1].pageX) / 2, y: (t[0].pageY + t[1]
 
 /**
  * Pinch to zoom and drag to move around, for one picture. The zoom follows the fingers (the
- * point under them stays under them), is limited to the picture's edges, and a pinch that
+ * point under them stays under them), is limited to the picture's edges, can go in as far
+ * as the picture's own pixels (see zoomLimit; `natural` is its size in pixels), and a pinch that
  * ends out of range springs back. No native gesture library is needed.
  *
  * While a pinch is going on or the picture is zoomed in, `onLockChange(true)` tells the
@@ -21,7 +23,7 @@ const middle = (t) => ({ x: (t[0].pageX + t[1].pageX) / 2, y: (t[0].pageY + t[1]
  * Taps still reach the children: only two-finger gestures, and one-finger drags while
  * zoomed, are taken over.
  */
-export default function ZoomableView({ children, onLockChange, resetKey, style }) {
+export default function ZoomableView({ children, onLockChange, resetKey, style, natural }) {
   const scale = useRef(new Animated.Value(1)).current;
   const tx = useRef(new Animated.Value(0)).current;
   const ty = useRef(new Animated.Value(0)).current;
@@ -41,6 +43,8 @@ export default function ZoomableView({ children, onLockChange, resetKey, style }
   }).current;
   const lockCb = useRef(onLockChange);
   lockCb.current = onLockChange;
+  const naturalRef = useRef(natural);
+  naturalRef.current = natural;
 
   const lock = (value) => {
     if (st.locked === value) return;
@@ -124,7 +128,15 @@ export default function ZoomableView({ children, onLockChange, resetKey, style }
         const b = st.base;
         if (mode === 2) {
           if (!st.measured || b.d < 1) return;
-          const s = clampTo((b.s * distance(t)) / b.d, MIN_SCALE, MAX_SCALE);
+          // How far to zoom depends on the picture: far enough to reach its real pixels.
+          const max = zoomLimit(
+            naturalRef.current?.w,
+            naturalRef.current?.h,
+            st.w,
+            st.h,
+            PixelRatio.get()
+          );
+          const s = clampTo((b.s * distance(t)) / b.d, MIN_SCALE, max);
           // The point of the picture that was under the fingers stays under them.
           const fx = (b.c.x - st.ox - b.x) / b.s;
           const fy = (b.c.y - st.oy - b.y) / b.s;

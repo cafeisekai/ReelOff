@@ -230,6 +230,7 @@ function mediaFromParts(parts, msg, channel, out, seen) {
       filename: att.filename || `discord-${att.id}`,
       width: att.width,
       height: att.height,
+      size: att.size,
       // Part N of a split video / picture N of a numbered set (see utils/playlist.js).
       ...partFields(att.filename),
     });

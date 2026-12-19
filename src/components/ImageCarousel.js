@@ -140,7 +140,10 @@ function Page({ image, width, height, contentFit, onPress, onLongPress, onLockCh
   const [failed, setFailed] = useState(false);
   return (
     <View style={{ width, height }}>
-      <ZoomableView resetKey={selected} onLockChange={onLockChange}>
+      <ZoomableView
+        resetKey={selected}
+        onLockChange={onLockChange}
+        natural={{ w: image.width, h: image.height }}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onPress}

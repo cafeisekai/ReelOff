@@ -43,7 +43,9 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
   Kalau satu album terpotong di batas muatan feed, album dilengkapi dari katalog saat muncul di
   layar. Menyukai album menyimpan semua gambarnya ke koleksi, dan membukanya kembali dari koleksi
   memuat seluruh album.
-- **Zoom cubit pada gambar**: cubit dengan dua jari untuk memperbesar (sampai 4x) dan perkecil;
+- **Zoom cubit pada gambar**: cubit dengan dua jari untuk memperbesar sampai piksel aslinya dan
+  dua kali lebih jauh (batasnya mengikuti resolusi gambar: minimal 4x, foto 6000 px bisa lebih
+  dari 10x, maksimal 16x) dan perkecil;
   titik di antara jari tetap berada di bawah jari. Saat diperbesar, seret satu jari untuk
   menggeser gambar; feed dan carousel tidak ikut bergulir sampai gambar kembali ke ukuran normal.
   Cubit yang berakhir di luar batas memantul kembali. Ketukan (suka dua kali, ganti tampilan,
@@ -57,6 +59,9 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
   part, pilihannya **Part ini saja** atau **Semua part**. Unduhan banyak file berjalan satu per
   satu dengan progres ("Mengunduh 7/100"), dan ketuk tombol itu lagi untuk membatalkan (yang sudah
   terunduh tetap tersimpan).
+- **Info file**: tombol di menu yang menampilkan nama, ukuran piksel, dan ukuran file seperti yang
+  tersimpan di Discord. Aplikasi membuka file asli itu (bukan versi proxy yang dikecilkan), jadi
+  membandingkannya dengan file aslimu menunjukkan apakah Discord atau konversi mengubah kualitas.
 - **Seek bar pintar**: saat video diputar hanya berupa garis tipis. Saat dijeda, bar membesar,
   menampilkan waktu, dan pindah ke atas panel tombol sehingga mudah disentuh.
 - **Geser kiri/kanan untuk maju-mundur**: usap horizontal di layar, dan tampil pratinjau `+12s`/`−8s`.
