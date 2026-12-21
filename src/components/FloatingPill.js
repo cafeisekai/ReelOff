@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { cacheDirectory, deleteAsync, downloadAsync } from 'expo-file-system/legacy';
 import * as Haptics from 'expo-haptics';
+
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -20,6 +20,7 @@ import {
 
 import CollectionSaveSheet from './CollectionSaveSheet';
 import { useCollections } from '../hooks/useCollections';
+import { enqueue } from '../utils/downloadManager';
 
 const formatSize = (bytes) =>
   bytes >= 1024 * 1024
@@ -37,8 +38,6 @@ export default function FloatingPill({
   const [modalVisible, setModalVisible] = useState(false);
   const [saveVisible, setSaveVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [progress, setProgress] = useState(null); // { done, total } while several files download
-  const cancelRef = useRef(false);
   const isDiscord = activeAsset?.source === 'discord';
   const isPikpak = activeAsset?.source === 'pikpak';
   const isRemote = isDiscord || isPikpak;
@@ -91,59 +90,39 @@ export default function FloatingPill({
     }
   };
 
-  // Downloads one file to the cache, puts it in the gallery, and removes the temporary copy.
-  const saveOne = async ({ uri, id, filename }) => {
-    let localUri = null;
-    try {
-      const safeName = (filename || 'discord-media').replace(/[^\w.-]+/g, '_');
-      const target = `${cacheDirectory}${id}-${safeName}`;
-      const result = await downloadAsync(uri, target);
-      if (result.status !== 200) throw new Error(`Download gagal (HTTP ${result.status})`);
-      localUri = result.uri;
-      await MediaLibrary.saveToLibraryAsync(localUri);
-    } finally {
-      if (localUri) deleteAsync(localUri, { idempotent: true }).catch(() => {});
-    }
-  };
+  // What the download manager needs to know about a file, including where it came from so a
+  // new link can be fetched when the old one has expired.
+  const fileOf = (m, asset) => ({
+    uri: m.uri,
+    id: m.id,
+    filename: m.filename,
+    kind: asset.kind === 'video' ? 'video' : 'image',
+    size: m.size,
+    ref:
+      asset.channelId && asset.messageUrl
+        ? {
+            channelId: asset.channelId,
+            messageId: m.messageId || asset.messageId,
+            messageUrl: asset.messageUrl,
+            threadName: asset.threadName,
+            parentId: asset.parentId,
+            channelName: asset.channelName,
+            guildName: asset.guildName,
+          }
+        : null,
+  });
 
-  // Saves a list of files one after the other, with progress; tapping the button while it
-  // runs cancels (what is already saved stays).
-  const saveList = async (files) => {
-    const perm = await MediaLibrary.requestPermissionsAsync();
-    if (perm.status !== 'granted') {
-      Alert.alert('Izin dibutuhkan', 'Izinkan akses galeri untuk menyimpan media.');
-      return;
-    }
-    cancelRef.current = false;
-    setIsSaving(true);
-    let saved = 0;
-    let lastError = null;
-    try {
-      for (let i = 0; i < files.length; i++) {
-        if (cancelRef.current) break;
-        setProgress(files.length > 1 ? { done: i, total: files.length } : null);
-        try {
-          await saveOne(files[i]);
-          saved += 1;
-        } catch (err) {
-          lastError = err;
-        }
-      }
-    } finally {
-      setProgress(null);
-      setIsSaving(false);
-    }
-    if (saved === 0 && lastError) Alert.alert('Gagal menyimpan', lastError.message);
-    else if (cancelRef.current) {
-      ToastAndroid.show(`Dibatalkan, ${saved} tersimpan di galeri`, ToastAndroid.SHORT);
-    } else if (saved < files.length) {
-      ToastAndroid.show(`${saved} dari ${files.length} tersimpan di galeri`, ToastAndroid.LONG);
-    } else {
-      ToastAndroid.show(
-        saved > 1 ? `${saved} file tersimpan di galeri` : 'Tersimpan di galeri',
-        ToastAndroid.SHORT
-      );
-    }
+  // Hands the files to the download manager and closes this pop-up at once; the progress
+  // shows on the main screen and in the notification.
+  const startDownload = (files, title) => {
+    setSaveVisible(false);
+    enqueue({ title, files }).catch((err) =>
+      Alert.alert('Gagal memulai unduhan', err?.message || String(err))
+    );
+    ToastAndroid.show(
+      files.length > 1 ? `${files.length} file masuk antrean unduhan` : 'Unduhan dimulai',
+      ToastAndroid.SHORT
+    );
   };
 
   // The size of the file as Discord holds it, to compare with the original on the phone or
@@ -163,32 +142,32 @@ export default function FloatingPill({
   };
 
   const handleSaveToGallery = async () => {
-    if (!activeAsset) return;
-    if (isSaving) {
-      // A running multi-file download: tapping again cancels it.
-      if (progress) cancelRef.current = true;
-      return;
-    }
+    if (!activeAsset || isSaving) return;
     if (activeAsset.stub || (!activeAsset.uri && !activeAsset.images?.length)) {
       ToastAndroid.show('Belum siap, coba sebentar lagi', ToastAndroid.SHORT);
       return;
     }
-    const self = { uri: activeAsset.uri, id: activeAsset.id, filename: activeAsset.filename };
+    const self = fileOf(activeAsset, activeAsset);
+    const name = activeAsset.filename || 'Unduhan';
 
     // An album of pictures: this slide, or all of them.
     const images = activeAsset.images;
     if (images?.length > 1) {
       const at = Math.min(Math.max(getSlideIndex?.() ?? 0, 0), images.length - 1);
-      const toFile = (im) => ({ uri: im.uri, id: im.id, filename: im.filename });
-      Alert.alert('Simpan ke galeri', `Slide ${at + 1} dari ${images.length}`, [
+      Alert.alert('Unduh', `Slide ${at + 1} dari ${images.length}`, [
         { text: 'Batal', style: 'cancel' },
         {
           text: `Slide ini (${at + 1}/${images.length})`,
-          onPress: () => saveList([toFile(images[at])]),
+          onPress: () =>
+            startDownload([fileOf(images[at], activeAsset)], images[at].filename || name),
         },
         {
           text: `Seluruh album (${images.length} gambar)`,
-          onPress: () => saveList(images.map(toFile)),
+          onPress: () =>
+            startDownload(
+              images.map((im) => fileOf(im, activeAsset)),
+              `Album · ${images.length} gambar`
+            ),
         },
       ]);
       return;
@@ -207,15 +186,18 @@ export default function FloatingPill({
       }
       if (parts.length > 1) {
         Alert.alert(
-          'Simpan ke galeri',
+          'Unduh',
           `Video ini terdiri dari ${parts.length} part. Mengunduh semuanya bisa memakan banyak kuota dan ruang.`,
           [
             { text: 'Batal', style: 'cancel' },
-            { text: 'Part ini saja', onPress: () => saveList([self]) },
+            { text: 'Part ini saja', onPress: () => startDownload([self], name) },
             {
               text: `Semua part (${parts.length})`,
               onPress: () =>
-                saveList(parts.map((p) => ({ uri: p.uri, id: p.id, filename: p.filename }))),
+                startDownload(
+                  parts.map((p) => fileOf(p, p)),
+                  `Video · ${parts.length} part`
+                ),
             },
           ]
         );
@@ -223,7 +205,7 @@ export default function FloatingPill({
       }
     }
 
-    saveList([self]);
+    startDownload([self], name);
   };
 
   const handleDelete = () => {
@@ -384,7 +366,7 @@ export default function FloatingPill({
                   <TouchableOpacity
                     style={[styles.actionButton, styles.actionButtonNeutral]}
                     onPress={handleSaveToGallery}
-                    disabled={isSaving && !progress}
+                    disabled={isSaving}
                     activeOpacity={0.7}>
                     {isSaving ? (
                       <ActivityIndicator size="small" color="#fff" />
@@ -392,11 +374,7 @@ export default function FloatingPill({
                       <Ionicons name="download-outline" size={20} color="#fff" />
                     )}
                     <Text style={[styles.actionButtonText, { color: '#fff' }]}>
-                      {progress
-                        ? `Mengunduh ${progress.done + 1}/${progress.total} · ketuk untuk batal`
-                        : isSaving
-                          ? 'Mengunduh...'
-                          : 'Simpan ke Galeri'}
+                      {isSaving ? 'Menyiapkan...' : 'Unduh'}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity

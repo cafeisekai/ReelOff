@@ -12,6 +12,7 @@ import {
   FlatList,
   Image,
   Linking,
+  AppState,
   ToastAndroid,
   Alert,
   ScrollView,
@@ -24,6 +25,7 @@ import CollectionFeedModal from '../components/CollectionFeedModal';
 import CollectionsModal from '../components/CollectionsModal';
 import DiscordSettings from '../components/DiscordSettings';
 import PlaylistModal from '../components/PlaylistModal';
+import DownloadSheet from '../components/DownloadSheet';
 import SearchModal from '../components/SearchModal';
 import SyncSheet from '../components/SyncSheet';
 import PikpakSettings from '../components/PikpakSettings';
@@ -34,6 +36,17 @@ import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
 import { galleryItemFromRecord } from '../utils/collections';
 import { catalogStore } from '../utils/catalogStore';
+import { initDownloads, setUrlRefresher, useDownloads } from '../utils/downloadManager';
+import {
+  DEFAULT_ROOT,
+  folderAccess,
+  loadRoot,
+  notificationsAllowed,
+  openAllFilesSettings,
+  pickRoot,
+  requestNotifications,
+  saveRoot,
+} from '../utils/downloadSettings';
 import { seriesInfo } from '../utils/catalogIndex';
 import { playItemsOf, stubsToResolve } from '../utils/catalogSearch';
 import { resolveEntries, resolveSavedDiscord, sourceOfRecord } from '../utils/discord';
@@ -306,6 +319,39 @@ export default function HomeScreen({ onRestored }) {
 
   const [isSettingsVisible, setIsSettingsVisible] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
+  // Downloads: the queue lives in utils/downloadManager; this is what the settings show.
+  const downloads = useDownloads();
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
+  const [dlRoot, setDlRoot] = useState(DEFAULT_ROOT);
+  const [dlAccess, setDlAccess] = useState(null); // null while checking
+  const [dlNotify, setDlNotify] = useState(null);
+  const refreshDownloadSettings = useCallback(async () => {
+    const root = await loadRoot();
+    setDlRoot(root);
+    setDlAccess(await folderAccess(root));
+    setDlNotify(await notificationsAllowed());
+  }, []);
+  useEffect(() => {
+    initDownloads();
+  }, []);
+  // A download whose link has expired (Discord links last a day) gets a fresh one from the
+  // message it came from.
+  useEffect(() => {
+    setUrlRefresher(async (file) => {
+      if (!file.ref || !discord.token) return null;
+      const item = await resolveSavedDiscord(discord.token, { ...file.ref, key: file.id });
+      return item?.uri || null;
+    });
+  }, [discord.token]);
+  // The settings are read when the screen opens and again when the app comes back from the
+  // system screen where access was granted.
+  useEffect(() => {
+    if (isSettingsVisible || downloadsOpen) refreshDownloadSettings();
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active' && (isSettingsVisible || downloadsOpen)) refreshDownloadSettings();
+    });
+    return () => sub.remove();
+  }, [isSettingsVisible, downloadsOpen, refreshDownloadSettings]);
   const [isPickerVisible, setIsPickerVisible] = useState(false);
   const [isFetchingPool, setIsFetchingPool] = useState(false);
   const [galleryPool, setGalleryPool] = useState([]);
@@ -836,6 +882,8 @@ export default function HomeScreen({ onRestored }) {
             sync={catalog}
             onSyncPress={() => setSyncSheetVisible(true)}
             onSearch={isDiscord ? openSearch : undefined}
+            downloads={downloads}
+            onDownloadsPress={() => setDownloadsOpen(true)}
           />
           <SyncSheet
             visible={syncSheetVisible}
@@ -847,7 +895,11 @@ export default function HomeScreen({ onRestored }) {
             <View
               style={{
                 position: 'absolute',
-                top: 96 + (fullscreenAction ? 44 : 0) + (catalog.visible ? 44 : 0),
+                top:
+                  96 +
+                  (fullscreenAction ? 44 : 0) +
+                  (catalog.visible ? 44 : 0) +
+                  (downloads.active ? 44 : 0),
                 zIndex: 10,
                 width: '100%',
               }}>
@@ -878,6 +930,15 @@ export default function HomeScreen({ onRestored }) {
         busy={searchBusy}
         onOpenThread={openSearchThread}
         onPlayResults={playSearchResults}
+      />
+      <DownloadSheet
+        visible={downloadsOpen}
+        onClose={() => setDownloadsOpen(false)}
+        destination={
+          dlAccess
+            ? dlRoot
+            : 'Galeri (aktifkan Akses semua file di Pengaturan untuk memakai folder sendiri)'
+        }
       />
       <PlaylistModal
         visible={!!viewer}
@@ -1143,6 +1204,104 @@ export default function HomeScreen({ onRestored }) {
                       <Text style={styles.actionSub}>Fixes "Blank Screen" if decoder hangs</Text>
                     </View>
                   </View>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.modalSection}>
+                <Text style={styles.sectionLabel}>UNDUHAN</Text>
+                <TouchableOpacity
+                  style={[styles.actionRow, { marginBottom: 10 }]}
+                  onPress={async () => {
+                    try {
+                      await pickRoot();
+                      refreshDownloadSettings();
+                    } catch (e) {
+                      if (!/cancel/i.test(e?.message || '')) Alert.alert('Folder', e?.message);
+                    }
+                  }}
+                  onLongPress={async () => {
+                    await saveRoot(null);
+                    refreshDownloadSettings();
+                  }}>
+                  <View style={styles.actionRowLeft}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
+                      <Ionicons name="folder-open-outline" size={18} color="#fff" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionTitle}>Folder unduhan</Text>
+                      <Text style={styles.actionSub} numberOfLines={2}>
+                        {dlRoot}
+                        {'\n'}Video dan gambar masuk ke subfolder Video dan Gambar. Tahan untuk
+                        mengembalikan ke bawaan.
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#555" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionRow, { marginBottom: 10 }]}
+                  onPress={() => openAllFilesSettings()}>
+                  <View style={styles.actionRowLeft}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
+                      <Ionicons
+                        name={dlAccess ? 'shield-checkmark-outline' : 'shield-outline'}
+                        size={18}
+                        color={dlAccess ? '#7ee787' : '#fff'}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionTitle}>Akses semua file</Text>
+                      <Text style={styles.actionSub}>
+                        {dlAccess
+                          ? 'Aktif: unduhan masuk ke folder di atas.'
+                          : 'Belum aktif: unduhan masuk ke galeri. Ketuk, cari ReelOFF, lalu aktifkan.'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#555" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionRow, { marginBottom: 10 }]}
+                  onPress={async () => {
+                    const ok = await requestNotifications();
+                    if (!ok) Linking.openSettings();
+                    refreshDownloadSettings();
+                  }}>
+                  <View style={styles.actionRowLeft}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
+                      <Ionicons
+                        name={dlNotify ? 'notifications' : 'notifications-off-outline'}
+                        size={18}
+                        color={dlNotify ? '#7ee787' : '#fff'}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.actionTitle}>Notifikasi progres</Text>
+                      <Text style={styles.actionSub}>
+                        {dlNotify
+                          ? 'Aktif: progres unduhan tampil di notifikasi.'
+                          : 'Belum diizinkan. Ketuk untuk mengizinkan.'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#555" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.actionRow}
+                  onPress={() => {
+                    setIsSettingsVisible(false);
+                    setDownloadsOpen(true);
+                  }}>
+                  <View style={styles.actionRowLeft}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
+                      <Ionicons name="download-outline" size={18} color="#fff" />
+                    </View>
+                    <View>
+                      <Text style={styles.actionTitle}>Daftar unduhan</Text>
+                      <Text style={styles.actionSub}>Progres, jeda, lanjut, dan batalkan</Text>
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#555" />
                 </TouchableOpacity>
               </View>
 

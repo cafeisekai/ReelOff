@@ -20,6 +20,8 @@ export default function TopBar({
   sync,
   onSyncPress,
   onSearch,
+  downloads,
+  onDownloadsPress,
 }) {
   return (
     <SafeAreaView style={styles.wrap} edges={['top']} pointerEvents="box-none">
@@ -63,7 +65,7 @@ export default function TopBar({
         </View>
       </View>
 
-      {(sync?.visible || onFullscreen) && (
+      {(sync?.visible || downloads?.active || onFullscreen) && (
         <View style={styles.belowRow} pointerEvents="box-none">
           {sync?.visible && (
             <TouchableOpacity style={styles.syncButton} onPress={onSyncPress} hitSlop={8}>
@@ -72,6 +74,21 @@ export default function TopBar({
               </Text>
               <View style={styles.syncTrack}>
                 <View style={[styles.syncFill, { width: `${Math.floor(sync.fraction * 100)}%` }]} />
+              </View>
+            </TouchableOpacity>
+          )}
+          {downloads?.active && (
+            <TouchableOpacity style={styles.syncButton} onPress={onDownloadsPress} hitSlop={8}>
+              <View style={styles.dlRow}>
+                <Ionicons name="arrow-down" size={11} color="#fff" style={styles.shadow} />
+                <Text style={[styles.syncText, styles.shadow]}>
+                  {Math.floor(downloads.fraction * 100)}%
+                </Text>
+              </View>
+              <View style={styles.syncTrack}>
+                <View
+                  style={[styles.syncFill, { width: `${Math.floor(downloads.fraction * 100)}%` }]}
+                />
               </View>
             </TouchableOpacity>
           )}
@@ -108,6 +125,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.3)',
     overflow: 'hidden',
   },
+  dlRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   syncFill: { height: '100%', backgroundColor: '#fff' },
   belowRow: { paddingHorizontal: 12, alignItems: 'flex-start' },
   side: { width: 88, alignItems: 'flex-start' },

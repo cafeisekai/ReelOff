@@ -59,6 +59,22 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
   part, pilihannya **Part ini saja** atau **Semua part**. Unduhan banyak file berjalan satu per
   satu dengan progres ("Mengunduh 7/100"), dan ketuk tombol itu lagi untuk membatalkan (yang sudah
   terunduh tetap tersimpan).
+- **Manajer unduhan**: setelah menekan **Unduh**, pop-up langsung menutup dan unduhan berjalan di
+  antrean. Progresnya tampil sebagai persen dengan panah bawah di kolom kiri atas (di bawah indikator
+  sinkronisasi dan di atas Fullscreen, tidak saling menumpuk) dan di notifikasi; ketuk indikator
+  untuk membuka daftar unduhan dengan kecepatan, sisa waktu, jeda, lanjut, dan batalkan. Unduhan
+  dipercepat dengan cara seperti IDM: file besar dipotong menjadi blok 2 sampai 8 MB dan beberapa
+  koneksi paralel masing-masing mengambil blok berikutnya yang kosong lewat permintaan `Range` (koneksi
+  yang cepat otomatis mengambil lebih banyak blok), tiap blok dicoba ulang kalau gagal, tautan yang
+  kedaluwarsa diperbarui otomatis dari pesan Discord-nya, dan blok yang sudah selesai tidak diunduh
+  lagi saat dilanjutkan setelah jeda atau app ditutup. File kecil atau server tanpa dukungan
+  `Range` diunduh utuh. Hingga 3 file berjalan bersamaan.
+- **Folder unduhan**: di Pengaturan → UNDUHAN kamu memilih folder (bawaan `Download/ReelOFF`), dan
+  video serta gambar otomatis masuk ke subfolder **Video** dan **Gambar**. Menulis ke folder
+  sendiri butuh izin **Akses semua file** (Android tidak mengizinkan app menulis file besar ke
+  folder pilihan lewat pemilih folder biasa); tanpa izin itu unduhan masuk ke galeri seperti
+  sebelumnya. Notifikasi progres juga diminta izinnya (sekali saat unduhan pertama, atau lewat
+  pengaturan).
 - **Info file**: tombol di menu yang menampilkan nama, ukuran piksel, dan ukuran file seperti yang
   tersimpan di Discord. Aplikasi membuka file asli itu (bukan versi proxy yang dikecilkan), jadi
   membandingkannya dengan file aslimu menunjukkan apakah Discord atau konversi mengubah kualitas.
@@ -412,34 +428,36 @@ pnpm format      # rapikan kode (Prettier)
 
 Struktur kode utama:
 
-| Berkas                                    | Fungsi                                                           |
-| :---------------------------------------- | :--------------------------------------------------------------- |
-| `src/screens/HomeScreen.js`               | Layar utama, pengaturan, dan pemilihan sumber                    |
-| `src/components/VideoFeed.js`             | Daftar vertikal dan perpindahan halaman                          |
-| `src/components/VideoItem.js`             | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen     |
-| `src/utils/playlist.js`                   | Mengenali part dari nama file dan memilih part berikutnya        |
-| `src/utils/catalog.js`, `catalogStore.js` | Mesin sinkronisasi katalog (bisa dilanjutkan) dan penyimpanannya |
-| `src/hooks/useCatalog.js`                 | Menjalankan sinkronisasi di latar dan mengabarkan progresnya     |
-| `src/utils/catalogIndex.js`               | Indeks jumlah part tiap video (untuk feed dan chip Playlist)     |
-| `src/utils/catalogSearch.js`              | Mesin pencarian di katalog dan penggabungan hasil                |
-| `src/utils/thumbCache.js`, `thumbPlan.js` | Cache thumbnail pencarian dan aturan penghapusannya              |
-| `src/components/SearchModal.js`           | Layar pencarian                                                  |
-| `src/components/PlaylistModal.js`         | Layar playlist (part video atau hasil pencarian)                 |
-| `src/utils/backup.js`, `backupIO.js`      | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor         |
-| `src/components/FloatingPill.js`          | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)          |
-| `src/components/TopBar.js`                | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan   |
-| `src/utils/fullscreenBridge.js`           | Penghubung video aktif ke ikon Fullscreen di bilah atas          |
-| `src/components/ChannelPicker.js`         | Daftar kecil pemilih channel di keterangan video                 |
-| `src/utils/discord.js`                    | Klien REST Discord dan penerjemah pesan menjadi item feed        |
-| `src/hooks/useDiscordFeed.js`             | Status dan pemuatan feed Discord                                 |
-| `src/utils/pikpak.js`                     | Klien PikPak: login, refresh token, daftar file, pemindai folder |
-| `src/hooks/usePikpakFeed.js`              | Status dan pemuatan feed PikPak                                  |
-| `src/hooks/useVideos.js`                  | Galeri HP dan penyimpanan mode                                   |
-| `src/hooks/useCollections.js`             | Penyimpanan suka dan koleksi (disimpan di HP)                    |
-| `src/utils/collections.js`                | Logika koleksi (fungsi murni, mudah dites)                       |
-| `src/components/CollectionsModal.js`      | Halaman Koleksi: daftar, isi, kelola                             |
-| `src/components/CollectionFeedModal.js`   | Pemutar koleksi sebagai feed                                     |
-| `src/components/CollectionSaveSheet.js`   | Lembar "Simpan ke koleksi"                                       |
+| Berkas                                                                                        | Fungsi                                                                                         |
+| :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
+| `src/screens/HomeScreen.js`                                                                   | Layar utama, pengaturan, dan pemilihan sumber                                                  |
+| `src/components/VideoFeed.js`                                                                 | Daftar vertikal dan perpindahan halaman                                                        |
+| `src/components/VideoItem.js`                                                                 | Pemutar: gestur, seek bar, geser-seek, ikon play, Fullscreen                                   |
+| `src/utils/playlist.js`                                                                       | Mengenali part dari nama file dan memilih part berikutnya                                      |
+| `src/utils/catalog.js`, `catalogStore.js`                                                     | Mesin sinkronisasi katalog (bisa dilanjutkan) dan penyimpanannya                               |
+| `src/hooks/useCatalog.js`                                                                     | Menjalankan sinkronisasi di latar dan mengabarkan progresnya                                   |
+| `src/utils/catalogIndex.js`                                                                   | Indeks jumlah part tiap video (untuk feed dan chip Playlist)                                   |
+| `src/utils/catalogSearch.js`                                                                  | Mesin pencarian di katalog dan penggabungan hasil                                              |
+| `src/utils/thumbCache.js`, `thumbPlan.js`                                                     | Cache thumbnail pencarian dan aturan penghapusannya                                            |
+| `src/utils/downloadPlan.js`, `downloadEngine.js`, `downloadManager.js`, `downloadSettings.js` | Manajer unduhan: pemotongan blok, mesin multi-koneksi, antrean dan notifikasi, folder dan izin |
+| `src/components/DownloadSheet.js`, `ZoomableView.js`                                          | Daftar unduhan, dan zoom cubit                                                                 |
+| `src/components/SearchModal.js`                                                               | Layar pencarian                                                                                |
+| `src/components/PlaylistModal.js`                                                             | Layar playlist (part video atau hasil pencarian)                                               |
+| `src/utils/backup.js`, `backupIO.js`                                                          | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor                                       |
+| `src/components/FloatingPill.js`                                                              | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)                                        |
+| `src/components/TopBar.js`                                                                    | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan                                 |
+| `src/utils/fullscreenBridge.js`                                                               | Penghubung video aktif ke ikon Fullscreen di bilah atas                                        |
+| `src/components/ChannelPicker.js`                                                             | Daftar kecil pemilih channel di keterangan video                                               |
+| `src/utils/discord.js`                                                                        | Klien REST Discord dan penerjemah pesan menjadi item feed                                      |
+| `src/hooks/useDiscordFeed.js`                                                                 | Status dan pemuatan feed Discord                                                               |
+| `src/utils/pikpak.js`                                                                         | Klien PikPak: login, refresh token, daftar file, pemindai folder                               |
+| `src/hooks/usePikpakFeed.js`                                                                  | Status dan pemuatan feed PikPak                                                                |
+| `src/hooks/useVideos.js`                                                                      | Galeri HP dan penyimpanan mode                                                                 |
+| `src/hooks/useCollections.js`                                                                 | Penyimpanan suka dan koleksi (disimpan di HP)                                                  |
+| `src/utils/collections.js`                                                                    | Logika koleksi (fungsi murni, mudah dites)                                                     |
+| `src/components/CollectionsModal.js`                                                          | Halaman Koleksi: daftar, isi, kelola                                                           |
+| `src/components/CollectionFeedModal.js`                                                       | Pemutar koleksi sebagai feed                                                                   |
+| `src/components/CollectionSaveSheet.js`                                                       | Lembar "Simpan ke koleksi"                                                                     |
 
 Konvensi commit: satu fitur satu commit, dengan awalan seperti `feat(player):`, `fix(player):`,
 `feat(pikpak):`, `ci:`.
