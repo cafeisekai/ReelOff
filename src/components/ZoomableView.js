@@ -23,7 +23,14 @@ const middle = (t) => ({ x: (t[0].pageX + t[1].pageX) / 2, y: (t[0].pageY + t[1]
  * Taps still reach the children: only two-finger gestures, and one-finger drags while
  * zoomed, are taken over.
  */
-export default function ZoomableView({ children, onLockChange, resetKey, style, natural }) {
+export default function ZoomableView({
+  children,
+  onLockChange,
+  onScale,
+  resetKey,
+  style,
+  natural,
+}) {
   const scale = useRef(new Animated.Value(1)).current;
   const tx = useRef(new Animated.Value(0)).current;
   const ty = useRef(new Animated.Value(0)).current;
@@ -45,6 +52,8 @@ export default function ZoomableView({ children, onLockChange, resetKey, style, 
   lockCb.current = onLockChange;
   const naturalRef = useRef(natural);
   naturalRef.current = natural;
+  const scaleCb = useRef(onScale);
+  scaleCb.current = onScale;
 
   const lock = (value) => {
     if (st.locked === value) return;
@@ -82,6 +91,7 @@ export default function ZoomableView({ children, onLockChange, resetKey, style, 
   };
 
   const settle = () => {
+    scaleCb.current?.(st.s);
     if (st.s <= ZOOMED) {
       st.s = 1;
       st.x = 0;
@@ -104,7 +114,11 @@ export default function ZoomableView({ children, onLockChange, resetKey, style, 
       onMoveShouldSetPanResponder: (e, g) =>
         e.nativeEvent.touches.length >= 2 ||
         (st.s > ZOOMED && (Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3)),
-      onMoveShouldSetPanResponderCapture: (e) => e.nativeEvent.touches.length >= 2,
+      // Once zoomed in, dragging moves the picture even where a child (the video's swipe to
+      // seek, for one) would claim it: so the capture phase takes it, not only the bubble.
+      onMoveShouldSetPanResponderCapture: (e, g) =>
+        e.nativeEvent.touches.length >= 2 ||
+        (st.s > ZOOMED && (Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3)),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         scale.stopAnimation();

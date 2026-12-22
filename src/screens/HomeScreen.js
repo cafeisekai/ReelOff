@@ -54,6 +54,7 @@ import { groupImageRuns } from '../utils/playlist';
 import { BackupError } from '../utils/backup';
 import { exportToFolder, exportViaShare, importFromPicker } from '../utils/backupIO';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
+import { useOriginalAction } from '../utils/originalBridge';
 import { ensureMediaPermission, getNativePermission } from '../utils/mediaPermissions';
 
 export default function HomeScreen({ onRestored }) {
@@ -361,6 +362,8 @@ export default function HomeScreen({ onRestored }) {
   const [isFocusMode, setIsFocusMode] = useState(false);
   // Set while the active video is landscape: the top bar then shows the Fullscreen icon.
   const fullscreenAction = useFullscreenAction();
+  // "HD" for the picture on screen: where a landscape video has its Fullscreen button.
+  const originalAction = useOriginalAction();
 
   // Album filtering state hoisted to Home
   const [selectedAlbumId, setSelectedAlbumId] = useState(null);
@@ -882,6 +885,7 @@ export default function HomeScreen({ onRestored }) {
             sync={catalog}
             onSyncPress={() => setSyncSheetVisible(true)}
             onSearch={isDiscord ? openSearch : undefined}
+            original={originalAction}
             downloads={downloads}
             onDownloadsPress={() => setDownloadsOpen(true)}
           />
@@ -897,7 +901,7 @@ export default function HomeScreen({ onRestored }) {
                 position: 'absolute',
                 top:
                   96 +
-                  (fullscreenAction ? 44 : 0) +
+                  (fullscreenAction || originalAction?.available ? 44 : 0) +
                   (catalog.visible ? 44 : 0) +
                   (downloads.active ? 44 : 0),
                 zIndex: 10,

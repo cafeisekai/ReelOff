@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+import OriginalButton from './OriginalButton';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 /**
@@ -22,6 +24,7 @@ export default function TopBar({
   onSearch,
   downloads,
   onDownloadsPress,
+  original,
 }) {
   return (
     <SafeAreaView style={styles.wrap} edges={['top']} pointerEvents="box-none">
@@ -65,7 +68,7 @@ export default function TopBar({
         </View>
       </View>
 
-      {(sync?.visible || downloads?.active || onFullscreen) && (
+      {(sync?.visible || downloads?.active || onFullscreen || original?.available) && (
         <View style={styles.belowRow} pointerEvents="box-none">
           {sync?.visible && (
             <TouchableOpacity style={styles.syncButton} onPress={onSyncPress} hitSlop={8}>
@@ -92,6 +95,8 @@ export default function TopBar({
               </View>
             </TouchableOpacity>
           )}
+          {/* A picture offers HD (the original) where a landscape video offers Fullscreen. */}
+          <OriginalButton action={original} />
           {onFullscreen && (
             <TouchableOpacity
               style={styles.iconButton}

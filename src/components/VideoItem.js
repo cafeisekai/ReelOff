@@ -16,12 +16,12 @@ import {
   StatusBar,
   useWindowDimensions,
   ActivityIndicator,
-  Image,
 } from 'react-native';
 
 import ChannelPicker from './ChannelPicker';
 import ImageCarousel from './ImageCarousel';
 import ZoomableView from './ZoomableView';
+import ZoomPicture from './ZoomPicture';
 import { MAIN_ONLY } from '../utils/discord';
 import { clearFullscreenAction, setFullscreenAction } from '../utils/fullscreenBridge';
 import { partLabel } from '../utils/playlist';
@@ -66,6 +66,7 @@ function ActiveVideoItem({
   onToggleFocus,
   onMediaError,
   playlist,
+  onZoomLock,
 }) {
   const isRemote = asset.source === 'discord' || asset.source === 'pikpak';
   const [contentFit, setContentFit] = useState(defaultFit);
@@ -543,17 +544,60 @@ function ActiveVideoItem({
 
   const body = (
     <View style={[styles.videoContainer, isFullscreen && styles.fullscreenContainer]}>
-      <Animated.View style={[styles.video, { opacity: videoOpacity }]}>
-        <VideoView
-          style={styles.video}
-          player={player}
-          showsControls={false}
-          nativeControls={false}
-          // Fullscreen always shows the whole picture (no cropping).
-          contentFit={isFullscreen ? 'contain' : contentFit}
-          fullscreenOptions={{ enable: false }}
-        />
-      </Animated.View>
+      {/* Pinch to zoom the picture (the buttons, caption and seek bar stay where they are). */}
+      <ZoomableView
+        style={StyleSheet.absoluteFill}
+        resetKey={isActive}
+        onLockChange={onZoomLock}
+        natural={{ w: asset.width, h: asset.height }}>
+        <Animated.View style={[styles.video, { opacity: videoOpacity }]}>
+          <VideoView
+            style={styles.video}
+            player={player}
+            showsControls={false}
+            nativeControls={false}
+            // Fullscreen always shows the whole picture (no cropping).
+            contentFit={isFullscreen ? 'contain' : contentFit}
+            fullscreenOptions={{ enable: false }}
+          />
+        </Animated.View>
+
+        {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like,
+          hold = focus mode (hide/show buttons). They all keep working in focus mode. */}
+        <View
+          style={StyleSheet.absoluteFill}
+          onTouchStart={isFullscreen ? showControls : undefined}
+          {...swipeResponder.panHandlers}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={handleTap}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}>
+            {isFastForwarding && (
+              <View style={styles.fastForwardIndicator} pointerEvents="none">
+                <Text style={styles.fastForwardText}>{playbackSpeed}x &gt;&gt;</Text>
+              </View>
+            )}
+            {isPausedByUser && isActive && !focusMode && (
+              <View style={styles.pauseOverlay}>
+                <PlayBadge />
+                {!isFullscreen && (
+                  <TouchableOpacity
+                    style={[styles.fitToggle, isLandscapeVideo && styles.fitToggleRaised]}
+                    onPress={toggleFit}
+                    activeOpacity={0.7}>
+                    <Ionicons
+                      name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
+                      size={18}
+                      color="#fff"
+                    />
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </Pressable>
+        </View>
+      </ZoomableView>
 
       {/* Seek bar: thin line while playing, large scrubber while paused */}
       {isSeeking && !isFullscreen && (
@@ -583,42 +627,6 @@ function ActiveVideoItem({
           </View>
         </View>
       )}
-
-      {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like,
-          hold = focus mode (hide/show buttons). They all keep working in focus mode. */}
-      <View
-        style={StyleSheet.absoluteFill}
-        onTouchStart={isFullscreen ? showControls : undefined}
-        {...swipeResponder.panHandlers}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={handleTap}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}>
-          {isFastForwarding && (
-            <View style={styles.fastForwardIndicator} pointerEvents="none">
-              <Text style={styles.fastForwardText}>{playbackSpeed}x &gt;&gt;</Text>
-            </View>
-          )}
-          {isPausedByUser && isActive && !focusMode && (
-            <View style={styles.pauseOverlay}>
-              <PlayBadge />
-              {!isFullscreen && (
-                <TouchableOpacity
-                  style={[styles.fitToggle, isLandscapeVideo && styles.fitToggleRaised]}
-                  onPress={toggleFit}
-                  activeOpacity={0.7}>
-                  <Ionicons
-                    name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
-                    size={18}
-                    color="#fff"
-                  />
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-        </Pressable>
-      </View>
 
       {isFullscreen && (
         <>
@@ -790,8 +798,6 @@ function ImageItem({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, asset.id]);
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
   const heartScale = useRef(new Animated.Value(0)).current;
   const heartOpacity = useRef(new Animated.Value(0)).current;
   const [heartPos, setHeartPos] = useState({ x: 0, y: 0 });
@@ -846,37 +852,17 @@ function ImageItem({
           onLongPress={handleLongPress}
           onIndexChange={onSlideChange}
           onLockChange={onZoomLock}
+          active={isActive}
         />
       ) : (
-        <ZoomableView
-          resetKey={isActive}
+        <ZoomPicture
+          image={asset}
+          contentFit={contentFit}
+          active={isActive}
+          onPress={handleTap}
+          onLongPress={handleLongPress}
           onLockChange={onZoomLock}
-          natural={{ w: asset.width, h: asset.height }}>
-          <Image
-            source={{ uri: asset.uri }}
-            style={styles.video}
-            resizeMode={contentFit === 'cover' ? 'cover' : 'contain'}
-            onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
-          />
-          {!loaded && !failed && (
-            <View style={styles.centerOverlay} pointerEvents="none">
-              <ActivityIndicator size="large" color="rgba(255,255,255,0.85)" />
-            </View>
-          )}
-          {failed && (
-            <View style={styles.centerOverlay} pointerEvents="none">
-              <Ionicons name="image-outline" size={42} color="rgba(255,255,255,0.6)" />
-              <Text style={styles.errorText}>Gambar gagal dimuat.</Text>
-            </View>
-          )}
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={handleTap}
-            delayLongPress={400}
-            onLongPress={handleLongPress}
-          />
-        </ZoomableView>
+        />
       )}
       <Animated.View
         pointerEvents="none"
@@ -1216,6 +1202,7 @@ function VideoItemBody({
             onToggleFocus={onToggleFocus}
             onMediaError={onMediaError}
             playlist={playlist}
+            onZoomLock={onZoomLock}
           />
         </View>
       ) : isVisible ? (

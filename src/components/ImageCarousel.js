@@ -1,17 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Image as ExpoImage } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  PanResponder,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, Image, PanResponder, StyleSheet, Text, View } from 'react-native';
 
-import ZoomableView from './ZoomableView';
+import ZoomPicture from './ZoomPicture';
+import { previewFor } from '../utils/imageTiers';
 
 const MAX_DOTS = 7;
 // Albums with more pictures than this get a scrubber instead of dots (dots stop being useful).
@@ -135,40 +127,28 @@ function AlbumScrubber({ images, index, onSeek }) {
   );
 }
 
-function Page({ image, width, height, contentFit, onPress, onLongPress, onLockChange, selected }) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
+function Page({
+  image,
+  width,
+  height,
+  contentFit,
+  onPress,
+  onLongPress,
+  onLockChange,
+  selected,
+  active,
+}) {
   return (
     <View style={{ width, height }}>
-      <ZoomableView
-        resetKey={selected}
+      <ZoomPicture
+        image={image}
+        contentFit={contentFit}
+        selected={selected}
+        active={active}
+        onPress={onPress}
+        onLongPress={onLongPress}
         onLockChange={onLockChange}
-        natural={{ w: image.width, h: image.height }}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onPress}
-          onLongPress={onLongPress}
-          delayLongPress={400}>
-          <Image
-            source={{ uri: image.uri }}
-            style={StyleSheet.absoluteFill}
-            resizeMode={contentFit === 'cover' ? 'cover' : 'contain'}
-            onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
-          />
-          {!loaded && !failed && (
-            <View style={styles.center} pointerEvents="none">
-              <ActivityIndicator size="large" color="rgba(255,255,255,0.85)" />
-            </View>
-          )}
-          {failed && (
-            <View style={styles.center} pointerEvents="none">
-              <Ionicons name="image-outline" size={42} color="rgba(255,255,255,0.6)" />
-              <Text style={styles.errorText}>Gambar gagal dimuat.</Text>
-            </View>
-          )}
-        </Pressable>
-      </ZoomableView>
+      />
     </View>
   );
 }
@@ -184,6 +164,7 @@ export default function ImageCarousel({
   onLongPress,
   onIndexChange,
   onLockChange,
+  active = true,
 }) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [index, setIndex] = useState(0);
@@ -203,7 +184,7 @@ export default function ImageCarousel({
   // Warm up the next picture so the swipe does not land on a spinner.
   useEffect(() => {
     const next = images[index + 1];
-    if (next) Image.prefetch(next.uri).catch(() => {});
+    if (next) ExpoImage.prefetch(previewFor(next).uri).catch(() => {});
   }, [images, index]);
 
   return (
@@ -241,6 +222,7 @@ export default function ImageCarousel({
               onLongPress={onLongPress}
               onLockChange={handleLock}
               selected={at === index}
+              active={active}
             />
           )}
         />

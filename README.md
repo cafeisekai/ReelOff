@@ -43,13 +43,21 @@ gestur, mode Vault) berasal dari proyek itu. Semua yang ada di bagian
   Kalau satu album terpotong di batas muatan feed, album dilengkapi dari katalog saat muncul di
   layar. Menyukai album menyimpan semua gambarnya ke koleksi, dan membukanya kembali dari koleksi
   memuat seluruh album.
-- **Zoom cubit pada gambar**: cubit dengan dua jari untuk memperbesar sampai piksel aslinya dan
-  dua kali lebih jauh (batasnya mengikuti resolusi gambar: minimal 4x, foto 6000 px bisa lebih
-  dari 10x, maksimal 16x) dan perkecil;
+- **Zoom cubit pada gambar dan video**: cubit dengan dua jari untuk memperbesar dan memperkecil;
   titik di antara jari tetap berada di bawah jari. Saat diperbesar, seret satu jari untuk
-  menggeser gambar; feed dan carousel tidak ikut bergulir sampai gambar kembali ke ukuran normal.
-  Cubit yang berakhir di luar batas memantul kembali. Ketukan (suka dua kali, ganti tampilan,
-  tahan untuk mode fokus) tetap bekerja.
+  menggeser, dan feed serta carousel tidak ikut bergulir sampai kembali ke ukuran normal. Cubit
+  yang berakhir di luar batas memantul kembali. Ketukan (suka dua kali, ganti tampilan, tahan untuk
+  mode fokus) tetap bekerja. Pada video yang diperbesar, tombol dan keterangan tetap di tempatnya.
+  Batas zoom mengikuti resolusi (minimal 4x, maksimal 16x).
+- **Dua tingkat kualitas gambar (HD)**: feed menampilkan salinan ringan (maksimal 1600 px, dibuat
+  proxy media Discord) supaya cepat dan hemat data serta memori. Tombol **HD** di tempat tombol
+  Fullscreen (bar atas, atau kolom tombol di layar playlist dan koleksi) memuat gambar **asli**,
+  dan itu juga terjadi otomatis begitu gambar diperbesar lebih dari 1,5x; versi asli muncul
+  menimpa salinan ringan tanpa kedip. Gambar asli dimuat dengan resolusi penuh (memakai
+  `expo-image`; pustaka bawaan React Native mengecilkan gambar sebesar layar sehingga hasil
+  zoom terlihat lembut). Foto yang terlalu besar untuk didekode utuh (lebih dari 16 megapiksel atau
+  4096 px di sisi panjang) dimuat sebagai salinan terbesar yang aman, bukan diperkecil sebesar
+  layar. Unduhan selalu mengambil file asli. Tombol HD tidak muncul untuk gambar kecil atau GIF.
 - **Scrubber album panjang**: album dengan 9 gambar atau lebih memakai bilah geser tipis berkaca
   di bawah, bukan titik. Sentuh dan seret di sepanjang bilah untuk berpindah cepat (dari 1 ke 97
   sekali geser); gelembung menunjukkan pratinjau kecil dan "97 / 100", dan album melompat ke sana
@@ -440,7 +448,8 @@ Struktur kode utama:
 | `src/utils/catalogSearch.js`                                                                  | Mesin pencarian di katalog dan penggabungan hasil                                              |
 | `src/utils/thumbCache.js`, `thumbPlan.js`                                                     | Cache thumbnail pencarian dan aturan penghapusannya                                            |
 | `src/utils/downloadPlan.js`, `downloadEngine.js`, `downloadManager.js`, `downloadSettings.js` | Manajer unduhan: pemotongan blok, mesin multi-koneksi, antrean dan notifikasi, folder dan izin |
-| `src/components/DownloadSheet.js`, `ZoomableView.js`                                          | Daftar unduhan, dan zoom cubit                                                                 |
+| `src/components/DownloadSheet.js`, `ZoomableView.js`, `ZoomPicture.js`, `OriginalButton.js`   | Daftar unduhan, zoom cubit, gambar dua tingkat, tombol HD                                      |
+| `src/utils/imageTiers.js`, `originalBridge.js`                                                | Aturan salinan ringan dan asli, dan penghubung tombol HD                                       |
 | `src/components/SearchModal.js`                                                               | Layar pencarian                                                                                |
 | `src/components/PlaylistModal.js`                                                             | Layar playlist (part video atau hasil pencarian)                                               |
 | `src/utils/backup.js`, `backupIO.js`                                                          | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor                                       |

@@ -3,11 +3,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import OriginalButton from './OriginalButton';
 import VideoFeed from './VideoFeed';
 import { useCollectionFeed } from '../hooks/useCollectionFeed';
 import { useCollections } from '../hooks/useCollections';
 import { startingAt } from '../utils/collections';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
+import { useOriginalAction } from '../utils/originalBridge';
 
 /**
  * Plays one collection as a vertical feed on top of everything else. Inside it the menu
@@ -26,6 +28,7 @@ export default function CollectionFeedModal({
   const collection = collections.find((c) => c.id === collectionId) || null;
   const [focusMode, setFocusMode] = useState(false);
   const fullscreenAction = useFullscreenAction();
+  const originalAction = useOriginalAction();
 
   const active = visible && !!collection;
   const sourceKey = active ? `${collectionId}:${startKey || ''}` : null;
@@ -97,6 +100,7 @@ export default function CollectionFeedModal({
                   <Ionicons name="expand" size={19} color="#fff" />
                 </TouchableOpacity>
               )}
+              <OriginalButton action={originalAction} variant="glass" />
             </View>
             <View style={styles.titlePill} pointerEvents="none">
               <Ionicons name="bookmark" size={13} color="#ffcc00" />

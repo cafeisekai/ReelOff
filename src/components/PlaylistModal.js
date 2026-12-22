@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import OriginalButton from './OriginalButton';
 import VideoFeed from './VideoFeed';
 import { stubsToResolve } from '../utils/catalogSearch';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
+import { useOriginalAction } from '../utils/originalBridge';
 
 /**
  * The playlist of a split video (its parts), as its own vertical feed on top of the main
@@ -33,6 +35,7 @@ export default function PlaylistModal({
   const [parts, setParts] = useState(null); // null while loading
   const [focusMode, setFocusMode] = useState(false);
   const fullscreenAction = useFullscreenAction();
+  const originalAction = useOriginalAction();
 
   const startId = startIdProp ?? asset?.id ?? items?.[0]?.id;
   const partsRef = useRef(null);
@@ -133,6 +136,7 @@ export default function PlaylistModal({
                   <Ionicons name="expand" size={19} color="#fff" />
                 </TouchableOpacity>
               )}
+              <OriginalButton action={originalAction} variant="glass" />
             </View>
             <View style={styles.titlePill} pointerEvents="none">
               <Ionicons name="list" size={13} color="#8ea1ff" />
