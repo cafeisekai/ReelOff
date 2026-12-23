@@ -68,7 +68,7 @@ function ActiveVideoItem({
   playlist,
   onZoomLock,
 }) {
-  const isRemote = asset.source === 'discord' || asset.source === 'pikpak';
+  const isRemote = ['cloud', 'discord', 'pikpak'].includes(asset.source);
   const [contentFit, setContentFit] = useState(defaultFit);
   const [isBuffering, setIsBuffering] = useState(isRemote);
   const [playError, setPlayError] = useState(null);
@@ -892,7 +892,8 @@ function DiscordCaption({ asset, picker, playlist }) {
   // Playlist: other parts of this (split) video, read from the channel on first tap.
   const [openPart, setOpenPart] = useState(false);
   const [parts, setParts] = useState(null);
-  const isPikpak = asset.source === 'pikpak';
+  // Tampilan polos (tanpa channel dan thread) untuk PikPak dan cloud.
+  const isPikpak = asset.source === 'pikpak' || asset.source === 'cloud';
   const canPick = !isPikpak && picker?.channels?.length > 1;
 
   // Threads of this item's channel. The thread drop-down works like the channel one.
@@ -1081,8 +1082,9 @@ function DiscordCaption({ asset, picker, playlist }) {
 
 function VideoThumbnail({ asset, contentFit, opacity = 1, pointerEvents = 'auto' }) {
   // Never hand a remote video file to <Image>: it would download the whole clip.
-  const thumbUri =
-    asset.source === 'discord' || asset.source === 'pikpak' ? asset.posterUri : asset.uri;
+  const thumbUri = ['cloud', 'discord', 'pikpak'].includes(asset.source)
+    ? asset.posterUri
+    : asset.uri;
   if (!thumbUri) {
     return (
       <Animated.View
@@ -1132,7 +1134,7 @@ function VideoItemBody({
 }) {
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const isImage = asset.kind === 'image';
-  const showCaption = (asset.source === 'discord' || asset.source === 'pikpak') && !hideOverlay;
+  const showCaption = ['cloud', 'discord', 'pikpak'].includes(asset.source) && !hideOverlay;
   const posterOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {

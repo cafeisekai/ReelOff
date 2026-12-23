@@ -49,19 +49,28 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The default bot token comes from a repository secret and is written (concealed)
-      # into the bundle at build time, so it is never committed to this public repo.
-      - name: Embed default sources
-        env:
-          REELOFF_BOT_TOKEN: ${{ secrets.REELOFF_BOT_TOKEN }}
+      # Jalur lama masih ada di kode, tetapi APK baru tidak membawa token apa pun.
+      - name: Embed empty default sources
         run: node scripts/generate-seed.mjs
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
 
-      - name: Build release APK (arm64)
+      - name: Build release APK (arm64), signed with our own key
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+        env:
+          KEYSTORE_B64: ${{ secrets.REELOFF_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.REELOFF_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] || { echo "Secret kunci tanda tangan belum ada"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/reeloff.keystore"
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/reeloff.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias=reeloff \
+            -Pandroid.injected.signing.key.password="$KEYSTORE_PASSWORD"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
       - name: Rename APK
         id: apk

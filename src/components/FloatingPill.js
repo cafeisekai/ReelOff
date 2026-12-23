@@ -40,7 +40,8 @@ export default function FloatingPill({
   const [isSaving, setIsSaving] = useState(false);
   const isDiscord = activeAsset?.source === 'discord';
   const isPikpak = activeAsset?.source === 'pikpak';
-  const isRemote = isDiscord || isPikpak;
+  const isCloud = activeAsset?.source === 'cloud';
+  const isRemote = isDiscord || isPikpak || isCloud;
 
   const isFavorited = activeAsset ? likedKeys.has(activeAsset.id) : false;
   const isSaved = activeAsset ? savedKeys.has(activeAsset.id) : false;
@@ -66,7 +67,7 @@ export default function FloatingPill({
       // PikPak: only a temporary signed link exists, so share that with the name.
       const message = isDiscord
         ? activeAsset.messageUrl || activeAsset.uri
-        : `${activeAsset.filename}\n${activeAsset.uri}`;
+        : `${activeAsset.filename}\n${activeAsset.originalUri || activeAsset.uri}`;
       Share.share({ message }).catch(() => {});
       return;
     }
@@ -93,7 +94,7 @@ export default function FloatingPill({
   // What the download manager needs to know about a file, including where it came from so a
   // new link can be fetched when the old one has expired.
   const fileOf = (m, asset) => ({
-    uri: m.uri,
+    uri: m.originalUri || m.uri,
     id: m.id,
     filename: m.filename,
     kind: asset.kind === 'video' ? 'video' : 'image',
@@ -137,7 +138,9 @@ export default function FloatingPill({
     const bytes = m.size ? formatSize(m.size) : 'tidak diketahui';
     Alert.alert(
       activeAsset.kind === 'video' ? 'Info video' : 'Info gambar',
-      `${m.filename || ''}\n\nUkuran piksel: ${pixels}\nUkuran file: ${bytes}\n\nIni file yang tersimpan di Discord, dan itulah yang dibuka aplikasi (bukan versi yang dikecilkan). Bandingkan dengan file asli kamu: kalau piksel dan ukuran filenya sama, Discord tidak mengompresnya.`
+      isCloud
+        ? `${m.filename || ''}\n\nUkuran piksel: ${pixels}\nUkuran file: ${bytes}`
+        : `${m.filename || ''}\n\nUkuran piksel: ${pixels}\nUkuran file: ${bytes}\n\nIni file yang tersimpan di Discord, dan itulah yang dibuka aplikasi (bukan versi yang dikecilkan). Bandingkan dengan file asli kamu: kalau piksel dan ukuran filenya sama, Discord tidak mengompresnya.`
     );
   };
 
@@ -314,7 +317,15 @@ export default function FloatingPill({
             </View>
 
             {/* Metadata rows */}
-            {isPikpak ? (
+            {isCloud ? (
+              <View style={styles.metadataRow}>
+                <Ionicons name="cloud-outline" size={20} color="#e0457b" style={styles.metaIcon} />
+                <View style={styles.metaTextContainer}>
+                  <Text style={styles.metaLabel}>Dari ReelOFF</Text>
+                  <Text style={styles.metaValue}>{activeAsset.channelName}</Text>
+                </View>
+              </View>
+            ) : isPikpak ? (
               <View style={styles.metadataRow}>
                 <Ionicons name="cloud" size={20} color="#ff8a3d" style={styles.metaIcon} />
                 <View style={styles.metaTextContainer}>

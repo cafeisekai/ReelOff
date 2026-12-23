@@ -51,7 +51,7 @@ export const useVideos = () => {
           // Discord mode keeps no gallery cache, so it survives updates.
           await AsyncStorage.removeItem(VAULT_STORAGE_KEY);
           const savedRemote = await AsyncStorage.getItem(APP_MODE_KEY);
-          if (savedRemote !== 'discord' && savedRemote !== 'pikpak') {
+          if (!['cloud', 'discord', 'pikpak'].includes(savedRemote)) {
             await AsyncStorage.removeItem(APP_MODE_KEY);
           }
           console.log(

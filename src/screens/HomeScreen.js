@@ -31,6 +31,7 @@ import SyncSheet from '../components/SyncSheet';
 import PikpakSettings from '../components/PikpakSettings';
 import VideoFeed from '../components/VideoFeed';
 import { useCatalog } from '../hooks/useCatalog';
+import { useCloudFeed } from '../hooks/useCloudFeed';
 import { useDiscordFeed } from '../hooks/useDiscordFeed';
 import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
@@ -95,35 +96,54 @@ export default function HomeScreen({ onRestored }) {
   const isPikpak = appMode === 'pikpak';
   const pikpak = usePikpakFeed(isPikpak);
   const [isPikpakSettingsVisible, setIsPikpakSettingsVisible] = useState(false);
-  // Whichever remote source (Discord / PikPak) currently feeds the player.
-  const isRemote = isDiscord || isPikpak;
-  const remote = isPikpak ? pikpak : discord;
-  const remoteMeta = isPikpak
-    ? {
-        color: '#ff8a3d',
-        soft: 'rgba(255,138,61,0.6)',
-        icon: 'cloud',
-        loading: 'MEMUAT VIDEO PIKPAK...',
-        setupTitle: 'Sambungkan PikPak',
-        setupText: 'Masuk dengan akunmu lalu pilih folder yang mau diputar.',
-        errorTitle: 'Gagal Memuat PikPak',
-        emptyText: 'Tidak ada video di folder ini (atau semuanya sudah disembunyikan).',
-        settings: 'Pengaturan PikPak',
-        openSettings: () => setIsPikpakSettingsVisible(true),
-      }
-    : {
-        color: '#5865F2',
-        soft: 'rgba(88,101,242,0.6)',
-        icon: 'logo-discord',
-        loading: 'MEMUAT CHANNEL DISCORD...',
-        setupTitle: 'Sambungkan Discord',
-        setupText: 'Isi token bot dan channel yang mau diputar.',
-        errorTitle: 'Gagal Memuat Channel',
-        emptyText:
-          'Tidak ada video atau gambar di channel ini (atau semuanya sudah disembunyikan).',
-        settings: 'Pengaturan Discord',
-        openSettings: () => setIsDiscordSettingsVisible(true),
-      };
+  const isCloud = appMode === 'cloud';
+  const cloud = useCloudFeed(isCloud);
+  // Jalur cloud adalah bawaan: dipakai bila belum ada mode yang dipilih.
+  useEffect(() => {
+    if (!loading && appMode === null) enableMode('cloud');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, appMode]);
+  // Whichever remote source currently feeds the player.
+  const isRemote = isDiscord || isPikpak || isCloud;
+  const remote = isCloud ? cloud : isPikpak ? pikpak : discord;
+  const cloudMeta = {
+    color: '#e0457b',
+    soft: 'rgba(224,69,123,0.6)',
+    icon: 'cloud-outline',
+    loading: 'MEMUAT DAFTAR...',
+    errorTitle: 'Gagal Memuat Daftar',
+    emptyText: 'Belum ada media.',
+    settings: 'Coba Lagi',
+    openSettings: () => cloud.refresh(),
+  };
+  const remoteMeta = isCloud
+    ? cloudMeta
+    : isPikpak
+      ? {
+          color: '#ff8a3d',
+          soft: 'rgba(255,138,61,0.6)',
+          icon: 'cloud',
+          loading: 'MEMUAT VIDEO PIKPAK...',
+          setupTitle: 'Sambungkan PikPak',
+          setupText: 'Masuk dengan akunmu lalu pilih folder yang mau diputar.',
+          errorTitle: 'Gagal Memuat PikPak',
+          emptyText: 'Tidak ada video di folder ini (atau semuanya sudah disembunyikan).',
+          settings: 'Pengaturan PikPak',
+          openSettings: () => setIsPikpakSettingsVisible(true),
+        }
+      : {
+          color: '#5865F2',
+          soft: 'rgba(88,101,242,0.6)',
+          icon: 'logo-discord',
+          loading: 'MEMUAT CHANNEL DISCORD...',
+          setupTitle: 'Sambungkan Discord',
+          setupText: 'Isi token bot dan channel yang mau diputar.',
+          errorTitle: 'Gagal Memuat Channel',
+          emptyText:
+            'Tidak ada video atau gambar di channel ini (atau semuanya sudah disembunyikan).',
+          settings: 'Pengaturan Discord',
+          openSettings: () => setIsDiscordSettingsVisible(true),
+        };
 
   // ---- Collections ("Koleksi") -------------------------------------------------
   const [collectionsVisible, setCollectionsVisible] = useState(false);
@@ -279,17 +299,6 @@ export default function HomeScreen({ onRestored }) {
     setIsDiscordSettingsVisible(true);
   };
 
-  // Fresh install with the built-in sources: open on Discord straight away. A mode that was
-  // chosen before (an update over an older install) is left alone.
-  useEffect(() => {
-    if (!discord.justSeeded) return;
-    (async () => {
-      const saved = await AsyncStorage.getItem('@offreel_app_mode');
-      if (!saved) await enableMode('discord');
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [discord.justSeeded]);
-
   const handleSaveDiscord = async (settings) => {
     await discord.saveSettings(settings);
     if (!isDiscord) await enableMode('discord');
@@ -408,8 +417,9 @@ export default function HomeScreen({ onRestored }) {
 
   useEffect(() => {
     const checkAndPromptPermission = async () => {
-      if (appMode === 'discord') return; // Discord feed needs no gallery access
-      if (appMode === null || videos.length === 0) {
+      // Remote feeds need no gallery access.
+      if (appMode === null || appMode === 'discord' || appMode === 'cloud') return;
+      if (videos.length === 0) {
         const current = await getNativePermission();
         if (current === 'granted') {
           setGalleryPermissionStatus('granted');
@@ -845,16 +855,23 @@ export default function HomeScreen({ onRestored }) {
         onEndReached={isRemote ? remote.loadMore : undefined}
         onMediaError={isRemote ? remote.onMediaError : undefined}
         playlist={
-          isDiscord
+          isCloud
             ? {
-                // In the main feed a part plays like any video; the Part chip opens the playlist.
                 autoNext: false,
-                fetchParts: discord.fetchParts,
+                fetchParts: cloud.fetchParts,
                 onOpen: (asset) => setViewer({ asset }),
-                completeAlbum: discord.completeAlbum,
-                partCount: (asset) => seriesInfo(asset.channelId, asset.partBase)?.count ?? null,
+                partCount: cloud.partCount,
               }
-            : undefined
+            : isDiscord
+              ? {
+                  // In the main feed a part plays like any video; the Part chip opens the playlist.
+                  autoNext: false,
+                  fetchParts: discord.fetchParts,
+                  onOpen: (asset) => setViewer({ asset }),
+                  completeAlbum: discord.completeAlbum,
+                  partCount: (asset) => seriesInfo(asset.channelId, asset.partBase)?.count ?? null,
+                }
+              : undefined
         }
         suspended={collectionsVisible || !!playing || !!viewer}
         channelPicker={
@@ -875,7 +892,9 @@ export default function HomeScreen({ onRestored }) {
       {!isFocusMode && (
         <>
           <TopBar
-            feedLabel={isDiscord ? 'Discord' : isPikpak ? 'PikPak' : 'Untuk Anda'}
+            feedLabel={
+              isDiscord ? 'Discord' : isPikpak ? 'PikPak' : isCloud ? 'ReelOFF' : 'Untuk Anda'
+            }
             onOpenCollections={() => setCollectionsVisible(true)}
             onOpenSettings={() => setIsSettingsVisible(true)}
             leftIcon={appMode === 'manual' ? 'add' : isRemote ? 'refresh' : null}
@@ -951,8 +970,8 @@ export default function HomeScreen({ onRestored }) {
         title={viewer?.title}
         startId={viewer?.startId}
         resolveStubs={viewer?.resolve}
-        fetchParts={discord.fetchParts}
-        autoNext={discord.config.autoNextPart !== false}
+        fetchParts={isCloud ? cloud.fetchParts : discord.fetchParts}
+        autoNext={isCloud || discord.config.autoNextPart !== false}
         onClose={() => setViewer(null)}
         defaultFit={defaultFit}
         playbackSpeed={playbackSpeed}

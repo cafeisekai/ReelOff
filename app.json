@@ -2,8 +2,8 @@
   "expo": {
     "name": "ReelOFF",
     "slug": "offreel",
-    "scheme": "offreeldiscord",
-    "version": "1.0.0",
+    "scheme": "reeloff",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -34,8 +34,8 @@
         "android.permission.MANAGE_EXTERNAL_STORAGE",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "package": "com.elvisthebuilder.offreel.discord",
-      "versionCode": 100
+      "package": "stream.cafeisekai.reeloff",
+      "versionCode": 200
     },
     "web": {
       "favicon": "./assets/favicon.png"

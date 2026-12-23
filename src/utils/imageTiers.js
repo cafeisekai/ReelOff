@@ -35,6 +35,8 @@ const canResize = (img) => PROXY.test(img.posterUri || '') && !isAnimated(img.fi
 /** What the feed loads: a resized copy when the picture is much bigger than a screen. */
 export function previewFor(img) {
   const whole = { uri: img.uri, w: img.width, h: img.height, resized: false };
+  // Cloud: `uri` sudah pratinjau buatan VPS, file aslinya ada di `originalUri`.
+  if (img.originalUri) return { ...whole, resized: true };
   if (!canResize(img)) return whole;
   const fit = fitWithin(img.width, img.height, PREVIEW_LONG);
   if (!fit || !fit.scaled) return whole;
@@ -48,6 +50,10 @@ export function previewFor(img) {
  */
 export function originalFor(img) {
   const fit = fitWithin(img.width, img.height, ORIGINAL_LONG, ORIGINAL_PIXELS);
+  if (img.originalUri) {
+    const fullDecode = !fit || !fit.scaled;
+    return { uri: img.originalUri, w: img.width, h: img.height, resized: false, fullDecode };
+  }
   if (!fit) return { uri: img.uri, w: img.width, h: img.height, resized: false, fullDecode: true };
   if (!fit.scaled)
     return { uri: img.uri, w: img.width, h: img.height, resized: false, fullDecode: true };
