@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {
   emptyDb,
   feedIds,
+  labelFacets,
+  playList,
+  searchMedia,
   mergeOrder,
   seriesOf,
   syncDb,
@@ -92,3 +95,34 @@ assert.deepEqual(Object.keys(r.db.media), ['n']);
 
 assert.deepEqual(mergeOrder(['b', 'a', 'x'], ['a', 'b', 'c']), ['b', 'a', 'c']);
 console.log('LULUS');
+
+// Cari + saringan.
+const lib = emptyDb();
+lib.labels = {
+  1: { id: 1, type: 'country', name: 'Jepang' },
+  2: { id: 2, type: 'tag', name: 'warna' },
+};
+lib.media = Object.fromEntries(
+  [
+    media('a', { name: 'foto2.jpg', kind: 'image', labels: [1] }),
+    media('b', { name: 'foto10.jpg', kind: 'image', dim: 'Real', labels: [] }),
+    media('p2', { name: 'Uji.Part-02.mp4', series_id: 's', part_no: 2, labels: [1, 2] }),
+    media('p1', { name: 'Uji.Part-01.mp4', series_id: 's', part_no: 1, labels: [] }),
+  ].map((m) => [m.id, m])
+);
+const libSeries = seriesOf(lib);
+const find = (f) => searchMedia(lib, libSeries, new Set(), f).map((m) => m.id);
+assert.deepEqual(find(), ['a', 'b', 'p1']);
+assert.deepEqual(find({ query: 'FOTO jepang' }), ['a']);
+assert.deepEqual(find({ dim: 'Real' }), ['b']);
+assert.deepEqual(find({ country: 1, tag: 2 }), ['p1']);
+assert.deepEqual(find({ query: 'tidak ada' }), []);
+assert.deepEqual(
+  labelFacets(lib).country.map((l) => l.name),
+  ['Jepang']
+);
+assert.deepEqual(
+  playList(lib, libSeries, searchMedia(lib, libSeries, new Set(), { tag: 2 })).map((i) => i.id),
+  ['p1', 'p2']
+);
+console.log('LULUS cari');

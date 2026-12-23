@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MediaLibrary from 'expo-media-library';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -20,23 +19,29 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AlbumChips from '../components/AlbumChips';
-import TopBar from '../components/TopBar';
+import CloudSearchModal from '../components/CloudSearchModal';
 import CollectionFeedModal from '../components/CollectionFeedModal';
 import CollectionsModal from '../components/CollectionsModal';
 import DiscordSettings from '../components/DiscordSettings';
-import PlaylistModal from '../components/PlaylistModal';
 import DownloadSheet from '../components/DownloadSheet';
+import PikpakSettings from '../components/PikpakSettings';
+import PlaylistModal from '../components/PlaylistModal';
 import SearchModal from '../components/SearchModal';
 import SyncSheet from '../components/SyncSheet';
-import PikpakSettings from '../components/PikpakSettings';
+import TopBar from '../components/TopBar';
 import VideoFeed from '../components/VideoFeed';
 import { useCatalog } from '../hooks/useCatalog';
 import { useCloudFeed } from '../hooks/useCloudFeed';
 import { useDiscordFeed } from '../hooks/useDiscordFeed';
 import { usePikpakFeed } from '../hooks/usePikpakFeed';
 import { useVideos } from '../hooks/useVideos';
-import { galleryItemFromRecord } from '../utils/collections';
+import { BackupError } from '../utils/backup';
+import { exportToFolder, exportViaShare, importFromPicker } from '../utils/backupIO';
+import { seriesInfo } from '../utils/catalogIndex';
+import { playItemsOf, stubsToResolve } from '../utils/catalogSearch';
 import { catalogStore } from '../utils/catalogStore';
+import { galleryItemFromRecord } from '../utils/collections';
+import { resolveEntries, resolveSavedDiscord, sourceOfRecord } from '../utils/discord';
 import { initDownloads, setUrlRefresher, useDownloads } from '../utils/downloadManager';
 import {
   DEFAULT_ROOT,
@@ -48,15 +53,10 @@ import {
   requestNotifications,
   saveRoot,
 } from '../utils/downloadSettings';
-import { seriesInfo } from '../utils/catalogIndex';
-import { playItemsOf, stubsToResolve } from '../utils/catalogSearch';
-import { resolveEntries, resolveSavedDiscord, sourceOfRecord } from '../utils/discord';
-import { groupImageRuns } from '../utils/playlist';
-import { BackupError } from '../utils/backup';
-import { exportToFolder, exportViaShare, importFromPicker } from '../utils/backupIO';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
-import { useOriginalAction } from '../utils/originalBridge';
 import { ensureMediaPermission, getNativePermission } from '../utils/mediaPermissions';
+import { useOriginalAction } from '../utils/originalBridge';
+import { groupImageRuns } from '../utils/playlist';
 
 export default function HomeScreen({ onRestored }) {
   const {
@@ -903,7 +903,7 @@ export default function HomeScreen({ onRestored }) {
             onFullscreen={fullscreenAction ? fullscreenAction.enter : undefined}
             sync={catalog}
             onSyncPress={() => setSyncSheetVisible(true)}
-            onSearch={isDiscord ? openSearch : undefined}
+            onSearch={isDiscord ? openSearch : isCloud ? () => setSearchOpen(true) : undefined}
             original={originalAction}
             downloads={downloads}
             onDownloadsPress={() => setDownloadsOpen(true)}
@@ -943,8 +943,19 @@ export default function HomeScreen({ onRestored }) {
         onClose={() => setCollectionsVisible(false)}
         onPlay={(id, startKey) => setPlaying({ id, startKey })}
       />
+      <CloudSearchModal
+        visible={isCloud && searchOpen}
+        onClose={() => setSearchOpen(false)}
+        db={cloud.db}
+        series={cloud.series}
+        hidden={cloud.hidden}
+        onPlay={(list) => {
+          setSearchOpen(false);
+          setViewer(list);
+        }}
+      />
       <SearchModal
-        visible={searchOpen}
+        visible={!isCloud && searchOpen}
         onClose={() => setSearchOpen(false)}
         sources={discord.catalogSources}
         channelId={searchChannel}

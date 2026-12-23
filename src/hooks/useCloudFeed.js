@@ -138,5 +138,8 @@ export function useCloudFeed(enabled) {
     hideItem,
     fetchParts,
     partCount,
+    db,
+    series,
+    hidden,
   };
 }

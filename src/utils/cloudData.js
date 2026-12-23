@@ -120,3 +120,59 @@ export function mergeOrder(previous, ids, rand = Math.random) {
   }
   return [...kept, ...added];
 }
+
+export const LABEL_TYPES = ['country', 'actor', 'character', 'tag'];
+export const DIMS = ['2D', '3D', 'Real'];
+
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+
+/** Label yang dipakai media yang tampil, per jenis, berurutan nama. */
+export function labelFacets(db, hidden = new Set()) {
+  const used = new Set();
+  for (const m of Object.values(db.media)) {
+    if (!hidden.has(m.id)) for (const id of m.labels || []) used.add(id);
+  }
+  const out = Object.fromEntries(LABEL_TYPES.map((t) => [t, []]));
+  for (const id of used) {
+    const label = db.labels[id];
+    if (label) out[label.type]?.push(label);
+  }
+  for (const list of Object.values(out)) list.sort(byName);
+  return out;
+}
+
+/**
+ * Cari + saringan, seluruhnya di HP. Semua kata harus ada di nama, folder, atau label;
+ * `dim` dan tiap jenis label yang dipilih harus cocok. Playlist jadi satu hasil (cocok bila
+ * salah satu part cocok). Kembalikan baris pertama tiap hasil, berurutan nama.
+ */
+export function searchMedia(db, series, hidden, { query = '', dim, ...chosen } = {}) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const wanted = LABEL_TYPES.map((t) => chosen[t]).filter((id) => id != null);
+  const matches = (m) => {
+    if (dim && m.dim !== dim) return false;
+    if (!wanted.every((id) => m.labels?.includes(id))) return false;
+    const text = [
+      m.name,
+      db.folders[m.folder_id]?.name,
+      ...(m.labels || []).map((id) => db.labels[id]?.name),
+    ]
+      .join(' ')
+      .toLowerCase();
+    return words.every((w) => text.includes(w));
+  };
+  const out = new Map();
+  for (const m of Object.values(db.media)) {
+    if (hidden.has(m.id) || !matches(m)) continue;
+    const first = (m.part_no != null && series.get(m.series_id)?.[0]) || m;
+    out.set(first.id, first);
+  }
+  return [...out.values()].sort(byName);
+}
+
+/** Daftar putar dari hasil pencarian: playlist dibentangkan menjadi semua part-nya. */
+export function playList(db, series, results) {
+  return results
+    .flatMap((m) => (m.part_no != null && series.get(m.series_id)) || [m])
+    .map((m) => toFeedItem(db, m, series));
+}
