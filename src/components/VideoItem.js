@@ -114,7 +114,10 @@ function ActiveVideoItem({
   const isPart = !!playlist?.autoNext && asset.partNo != null;
   const endedRef = useRef(null);
 
-  const player = useVideoPlayer(asset.uri, (p) => {
+  // Video ReelOFF alamatnya tetap, jadi bagian yang sudah termuat disimpan di HP.
+  const videoSource = asset.source === 'cloud' ? { uri: asset.uri, useCaching: true } : asset.uri;
+
+  const player = useVideoPlayer(videoSource, (p) => {
     p.loop = !isPart;
     p.play();
 
