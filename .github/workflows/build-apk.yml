@@ -49,10 +49,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Jalur lama masih ada di kode, tetapi APK baru tidak membawa token apa pun.
-      - name: Embed empty default sources
-        run: node scripts/generate-seed.mjs
-
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean --no-install
 

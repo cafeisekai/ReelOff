@@ -39,7 +39,6 @@ const ASKED_KEY = '@reeloff_notifications_asked';
 
 let jobs = []; // newest first
 let loaded = false;
-let urlRefresher = null;
 let notifyOn = false;
 let channelReady = false;
 const listeners = new Set();
@@ -127,11 +126,6 @@ export async function initDownloads() {
   }
   notifyOn = await notificationsAllowed();
   emit(true);
-}
-
-/** Gives the manager a way to get a new link for a file whose link has expired. */
-export function setUrlRefresher(fn) {
-  urlRefresher = fn;
 }
 
 // ------------------------------------------------------------------------- notifications
@@ -366,11 +360,7 @@ async function runFile(job, file) {
         request({ url, headers: {}, path: target.tmp, onBytes, onStart }),
       assemble: (parts) => assemble(file, parts),
       partPath: (i) => `${partDir(file)}/p${i}`,
-      refreshUrl: async () => {
-        const next = urlRefresher ? await urlRefresher(file).catch(() => null) : null;
-        if (next) file.uri = next;
-        return next;
-      },
+      refreshUrl: async () => null, // tautan Internet Archive tidak kedaluwarsa
       saveState: (state) => {
         file.state = state;
         persist();
@@ -449,8 +439,7 @@ function pump() {
 
 // ------------------------------------------------------------------------- public API
 /**
- * Queues files. `files` are { uri, id, filename, kind: 'video' | 'image', size?, ref? }; `ref`
- * says where the file came from, so a new link can be fetched when the old one expires.
+ * Queues files. `files` are { uri, id, filename, kind: 'video' | 'image', size? }.
  */
 export async function enqueue({ title, files }) {
   await initDownloads();
@@ -469,7 +458,6 @@ export async function enqueue({ title, files }) {
       size: f.size || 0,
       total: f.size || 0,
       bytes: 0,
-      ref: f.ref || null,
       status: 'queued',
     })),
   };

@@ -77,7 +77,7 @@ export default function CollectionFeedModal({
                 <Ionicons name="bookmarks-outline" size={44} color="#555" />
                 <Text style={styles.centerText}>
                   {feed.skipped > 0
-                    ? `${feed.skipped} item tidak bisa dimuat (pesan/file sudah dihapus, atau login Discord/PikPak belum tersambung).`
+                    ? `${feed.skipped} item tidak bisa dimuat karena sudah dihapus.`
                     : 'Koleksi ini masih kosong.'}
                 </Text>
               </>

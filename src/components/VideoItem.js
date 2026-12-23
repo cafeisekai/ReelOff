@@ -18,11 +18,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 
-import ChannelPicker from './ChannelPicker';
+import DropdownPicker from './DropdownPicker';
 import ImageCarousel from './ImageCarousel';
-import ZoomableView from './ZoomableView';
 import ZoomPicture from './ZoomPicture';
-import { MAIN_ONLY } from '../utils/discord';
+import ZoomableView from './ZoomableView';
 import { clearFullscreenAction, setFullscreenAction } from '../utils/fullscreenBridge';
 import { partLabel } from '../utils/playlist';
 
@@ -68,7 +67,7 @@ function ActiveVideoItem({
   playlist,
   onZoomLock,
 }) {
-  const isRemote = ['cloud', 'discord', 'pikpak'].includes(asset.source);
+  const isRemote = asset.source === 'cloud';
   const [contentFit, setContentFit] = useState(defaultFit);
   const [isBuffering, setIsBuffering] = useState(isRemote);
   const [playError, setPlayError] = useState(null);
@@ -121,8 +120,8 @@ function ActiveVideoItem({
     p.loop = !isPart;
     p.play();
 
-    // Turbo Buffer: Minimize start-up latency for raw files. Streams from
-    // Discord need a deeper buffer so playback doesn't stutter on mobile data.
+    // Turbo Buffer: Minimize start-up latency for raw files. Remote streams
+    // need a deeper buffer so playback doesn't stutter on mobile data.
     p.bufferOptions = isRemote
       ? {
           preferredForwardBufferDuration: 8,
@@ -778,7 +777,7 @@ function ActiveVideoItem({
   return body;
 }
 
-// Still image from a Discord channel: double-tap to like, long-press to hide UI.
+// Still image: double-tap to like, long-press to hide UI.
 function ImageItem({
   asset,
   defaultFit,
@@ -790,17 +789,8 @@ function ImageItem({
   onZoomLock,
 }) {
   const [contentFit, setContentFit] = useState(defaultFit);
-  // The pictures of a carousel; completed from the catalog when it comes on screen.
-  const [images, setImages] = useState(asset.images);
-  useEffect(() => {
-    if (!isActive || !(asset.images?.length > 1) || !playlist?.completeAlbum) return undefined;
-    let alive = true;
-    playlist.completeAlbum(asset).then((full) => alive && full && setImages(full));
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, asset.id]);
+  // The pictures of a carousel; of one post.
+  const images = asset.images;
   const heartScale = useRef(new Animated.Value(0)).current;
   const heartOpacity = useRef(new Animated.Value(0)).current;
   const [heartPos, setHeartPos] = useState({ x: 0, y: 0 });
@@ -884,64 +874,28 @@ function ImageItem({
   );
 }
 
-// TikTok-style caption: author, channel and message text from Discord.
-function DiscordCaption({ asset, picker, playlist }) {
+// Caption: nama file, folder, dan chip playlist.
+function Caption({ asset, playlist }) {
   const [open, setOpen] = useState(false);
-  const [openThread, setOpenThread] = useState(false);
   const [anchor, setAnchor] = useState(null);
   const chipRef = useRef(null);
-  const threadChipRef = useRef(null);
-  const partChipRef = useRef(null);
-  // Playlist: other parts of this (split) video, read from the channel on first tap.
-  const [openPart, setOpenPart] = useState(false);
+  // Di layar playlist, part lain dipilih dari daftar turun; diambil saat pertama diketuk.
   const [parts, setParts] = useState(null);
-  // Tampilan polos (tanpa channel dan thread) untuk PikPak dan cloud.
-  const isPikpak = asset.source === 'pikpak' || asset.source === 'cloud';
-  const canPick = !isPikpak && picker?.channels?.length > 1;
 
-  // Threads of this item's channel. The thread drop-down works like the channel one.
-  const threadList = (!isPikpak && picker?.threads?.[asset.parentId]) || [];
-  const canPickThread = threadList.length > 0;
-  const parentChannel = picker?.channels?.find((c) => c.id === asset.parentId);
-  const isForum = parentChannel?.type === 15 || parentChannel?.type === 16;
-  const threadRows = [
-    {
-      id: null,
-      label: picker?.includeThreads || isForum ? 'Semua thread' : 'Channel utama',
-    },
-    ...(picker?.includeThreads && !isForum
-      ? [{ id: MAIN_ONLY, label: 'Hanya channel utama' }]
-      : []),
-    ...threadList.map((t) => ({ id: t.id, label: t.name })),
-  ];
-  const activeThreadId =
-    picker?.activeChannelId === asset.parentId ? picker?.activeThreadId || null : null;
-  const channelRows = [
-    { id: null, label: 'Semua channel' },
-    ...(picker?.channels || []).map((c) => ({ id: c.id, label: `#${c.name}` })),
-  ];
-
-  const openPicker = () => {
-    chipRef.current?.measureInWindow((x, y) => {
-      setAnchor({ x, y });
-      setOpen(true);
-    });
-  };
   const partCount = playlist?.partCount?.(asset) ?? null;
   const canPickPart =
     !!playlist &&
     asset.partNo != null &&
     !!asset.partStrong &&
     !(partCount === 1 && !(asset.partTotal > 1));
-  const partRows = (parts || []).map((p) => ({ id: p.id, label: partLabel(p) }));
-  const openPartPicker = () => {
+  const openParts = () => {
     if (playlist.onOpen) {
       playlist.onOpen(asset);
       return;
     }
-    partChipRef.current?.measureInWindow((x, y) => {
+    chipRef.current?.measureInWindow((x, y) => {
       setAnchor({ x, y });
-      setOpenPart(true);
+      setOpen(true);
     });
     if (!parts) {
       playlist
@@ -950,24 +904,6 @@ function DiscordCaption({ asset, picker, playlist }) {
         .catch(() => setParts([]));
     }
   };
-  const openThreadPicker = () => {
-    threadChipRef.current?.measureInWindow((x, y) => {
-      setAnchor({ x, y });
-      setOpenThread(true);
-    });
-  };
-
-  // "@Server #channel" on top, who posted it (and the thread) below, then the text.
-  const server = isPikpak ? asset.filename : asset.guildName || asset.author;
-  const channelLabel = `#${asset.channelName}`;
-  const byLine = isPikpak
-    ? null
-    : [
-        asset.guildName ? asset.author : null,
-        asset.threadName && !canPickThread ? `thread: ${asset.threadName}` : null,
-      ]
-        .filter(Boolean)
-        .join('  ·  ');
 
   return (
     <>
@@ -979,31 +915,16 @@ function DiscordCaption({ asset, picker, playlist }) {
       <View style={styles.captionBox} pointerEvents="box-none">
         <View style={styles.captionTitleRow} pointerEvents="box-none">
           <Text style={styles.captionAuthor} numberOfLines={1} pointerEvents="none">
-            {isPikpak ? server : `@${server}`}
+            {asset.filename}
           </Text>
-          {isPikpak ? (
-            <Text style={styles.captionChannel} numberOfLines={1} pointerEvents="none">
-              {`  ·  ${asset.channelName}`}
-            </Text>
-          ) : (
+          <Text style={styles.captionChannel} numberOfLines={1} pointerEvents="none">
+            {`  ·  ${asset.channelName}`}
+          </Text>
+          {canPickPart && (
             <Pressable
               ref={chipRef}
               collapsable={false}
-              disabled={!canPick}
-              onPress={openPicker}
-              hitSlop={8}
-              style={styles.channelChip}>
-              <Text style={styles.channelChipText} numberOfLines={1}>
-                {channelLabel}
-              </Text>
-              {canPick && <Ionicons name="chevron-down" size={13} color="#fff" />}
-            </Pressable>
-          )}
-          {canPickPart && (
-            <Pressable
-              ref={partChipRef}
-              collapsable={false}
-              onPress={openPartPicker}
+              onPress={openParts}
               hitSlop={8}
               style={styles.channelChip}>
               <Ionicons name="list" size={12} color="#fff" />
@@ -1019,64 +940,20 @@ function DiscordCaption({ asset, picker, playlist }) {
               />
             </Pressable>
           )}
-          {canPickThread && (
-            <Pressable
-              ref={threadChipRef}
-              collapsable={false}
-              onPress={openThreadPicker}
-              hitSlop={8}
-              style={styles.channelChip}>
-              <Ionicons name="chatbubbles-outline" size={12} color="#fff" />
-              <Text style={styles.channelChipText} numberOfLines={1}>
-                {asset.threadName || 'thread'}
-              </Text>
-              <Ionicons name="chevron-down" size={13} color="#fff" />
-            </Pressable>
-          )}
         </View>
-        {!!byLine && (
-          <Text style={styles.captionBy} numberOfLines={1} pointerEvents="none">
-            {byLine}
-          </Text>
-        )}
-        {!!asset.caption && !isPikpak && (
-          <Text style={styles.captionText} numberOfLines={3} pointerEvents="none">
-            {asset.caption}
-          </Text>
-        )}
       </View>
-      {canPick && (
-        <ChannelPicker
+      {canPickPart && (
+        <DropdownPicker
           visible={open}
           anchor={anchor}
-          rows={channelRows}
-          activeId={picker.activeChannelId}
-          onSelect={picker.onSelect}
-          onClose={() => setOpen(false)}
-        />
-      )}
-      {canPickPart && (
-        <ChannelPicker
-          visible={openPart}
-          anchor={anchor}
-          rows={partRows}
+          rows={(parts || []).map((p) => ({ id: p.id, label: partLabel(p) }))}
           loading={!parts}
           activeId={asset.id}
           onSelect={(id) => {
             const part = parts?.find((p) => p.id === id);
             if (part) playlist.playPart(asset, part);
           }}
-          onClose={() => setOpenPart(false)}
-        />
-      )}
-      {canPickThread && (
-        <ChannelPicker
-          visible={openThread}
-          anchor={anchor}
-          rows={threadRows}
-          activeId={activeThreadId}
-          onSelect={(id) => picker.onSelectThread(asset.parentId, id)}
-          onClose={() => setOpenThread(false)}
+          onClose={() => setOpen(false)}
         />
       )}
     </>
@@ -1085,9 +962,7 @@ function DiscordCaption({ asset, picker, playlist }) {
 
 function VideoThumbnail({ asset, contentFit, opacity = 1, pointerEvents = 'auto' }) {
   // Never hand a remote video file to <Image>: it would download the whole clip.
-  const thumbUri = ['cloud', 'discord', 'pikpak'].includes(asset.source)
-    ? asset.posterUri
-    : asset.uri;
+  const thumbUri = asset.source === 'cloud' ? asset.posterUri : asset.uri;
   if (!thumbUri) {
     return (
       <Animated.View
@@ -1130,14 +1005,13 @@ function VideoItemBody({
   onToggleFocus,
   onMediaError,
   hideOverlay,
-  channelPicker,
   playlist,
   onSlideChange,
   onZoomLock,
 }) {
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const isImage = asset.kind === 'image';
-  const showCaption = ['cloud', 'discord', 'pikpak'].includes(asset.source) && !hideOverlay;
+  const showCaption = asset.source === 'cloud' && !hideOverlay;
   const posterOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -1173,7 +1047,7 @@ function VideoItemBody({
             <View style={styles.skelCard} />
           </View>
         )}
-        {showCaption && <DiscordCaption asset={asset} picker={channelPicker} playlist={playlist} />}
+        {showCaption && <Caption asset={asset} playlist={playlist} />}
       </View>
     );
   }
@@ -1218,7 +1092,7 @@ function VideoItemBody({
           <View style={styles.skelCard} />
         </View>
       )}
-      {showCaption && <DiscordCaption asset={asset} picker={channelPicker} playlist={playlist} />}
+      {showCaption && <Caption asset={asset} playlist={playlist} />}
     </View>
   );
 }

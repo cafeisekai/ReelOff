@@ -1,5 +1,5 @@
 // Encrypted configuration backup ("cadangan"): everything that makes up the user's
-// setup (Discord/PikPak sources and tokens, collections, display settings) in one
+// setup (collections, hidden media, display settings) in one
 // .reeloff file.
 //
 // File layout:  "RLOFF1" | salt (16) | iv (12) | AES-256-GCM(ciphertext + tag)
@@ -24,27 +24,15 @@ const APP_SECRET = 'ReelOFF/backup/v1/7f3a9c1e-5b2d-4e8a-9a60-d1c4b87e2f35';
 export const BACKUP_EXTENSION = 'reeloff';
 
 // Storage keys that belong in a backup. These mirror the constants in the hooks
-// (useDiscordFeed, usePikpakFeed, useVideos, collections); restoring only ever writes
+// (useCloudFeed, usePrefs, collections); restoring only ever writes
 // keys from these lists, whatever the file contains.
 export const ASYNC_KEYS = [
-  '@offreel_discord_config',
-  '@offreel_discord_hidden',
-  '@offreel_pikpak_config',
-  '@offreel_pikpak_hidden',
   '@reeloff_cloud_hidden',
   '@reeloff_collections_v1',
-  '@offreel_app_mode',
   '@offreel_default_fit',
   '@offreel_playback_speed',
 ];
-export const SECURE_KEYS = [
-  'offreel_discord_bot_token',
-  'offreel_pikpak_cred',
-  'offreel_pikpak_device',
-  'offreel_pikpak_access',
-  'offreel_pikpak_refresh',
-  'offreel_pikpak_uid',
-];
+export const SECURE_KEYS = [];
 
 export class BackupError extends Error {
   constructor(code, message) {

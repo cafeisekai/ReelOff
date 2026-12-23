@@ -2,9 +2,8 @@
 // "Disukai" (likes) is the built-in collection every double-tap / heart goes into.
 //
 // Everything here is plain data + pure functions so it can be tested without React.
-// A saved video is stored as a small *record* that knows how to find the video again,
-// never as a playable URL: Discord and PikPak links expire after hours, so they are
-// looked up again when a collection is played (see HomeScreen.resolveRecord).
+// A saved video is stored as a small *record* (its id), never as a full item: the item is
+// built again from the synced list when a collection is played.
 
 export const LIKED_ID = 'liked';
 export const STORAGE_KEY = '@reeloff_collections_v1';
@@ -46,31 +45,13 @@ export function cleanName(name) {
 
 /** The part of a feed item that is worth keeping. */
 export function snapshot(item, now = Date.now()) {
-  const remote = ['cloud', 'discord', 'pikpak'].includes(item.source);
   return {
     key: item.id,
-    source: item.source || 'gallery',
+    source: item.source || 'cloud',
     kind: item.kind || 'video',
     filename: item.filename || '',
-    caption: (item.caption || '').slice(0, 140),
-    author: item.author,
-    channelId: item.channelId,
     channelName: item.channelName,
-    parentId: item.parentId,
-    threadName: item.threadName,
-    guildName: item.guildName,
-    messageId: item.messageId,
-    messageUrl: item.messageUrl,
-    // A carousel of numbered pictures saves every picture (message + file id), so it comes
-    // back as the whole album and not just its first picture.
-    album:
-      item.images?.length > 1 && item.images.every((im) => im.messageId)
-        ? item.images.map((im) => ({ i: im.id, m: im.messageId }))
-        : undefined,
-    pikpakId: item.pikpakId,
-    // Only gallery files have a stable address; remote links are looked up again.
-    uri: remote ? undefined : item.uri,
-    thumb: item.posterUri || (remote ? undefined : item.uri),
+    thumb: item.posterUri,
     width: item.width,
     height: item.height,
     savedAt: now,
@@ -179,16 +160,4 @@ export function likedKeySet(state) {
 export function startingAt(records, startKey) {
   const i = records.findIndex((r) => r.key === startKey);
   return i <= 0 ? records : [...records.slice(i), ...records.slice(0, i)];
-}
-
-/** Turns a record of a local gallery video back into a feed item. */
-export function galleryItemFromRecord(rec) {
-  return {
-    id: rec.key,
-    kind: rec.kind,
-    uri: rec.uri,
-    filename: rec.filename,
-    width: rec.width,
-    height: rec.height,
-  };
 }

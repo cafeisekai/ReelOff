@@ -22,7 +22,7 @@ const MAX_HEIGHT = 264;
  * `rows` is [{ id, label }] and `activeId` marks the current row. With `loading` and no
  * rows yet it shows a spinner line instead.
  */
-export default function ChannelPicker({
+export default function DropdownPicker({
   visible,
   anchor,
   rows,

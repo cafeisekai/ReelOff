@@ -3,7 +3,7 @@
 //   - the file is cut into blocks and several connections each take the next free block
 //     (a fast connection simply takes more blocks, so nobody waits for the slowest one);
 //   - every block is a Range request, retried with a pause, with the link refreshed once if it
-//     has expired (Discord links last a day);
+//     has expired;
 //   - finished blocks are remembered (`state.done`), so a pause, a crash or a lost connection
 //     only costs the blocks that were in flight;
 //   - the parts are put together in order at the end;

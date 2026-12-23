@@ -2,11 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { FlatList, StyleSheet, Dimensions, View } from 'react-native';
 
-import { useCollections } from '../hooks/useCollections';
-import { nextPart } from '../utils/playlist';
 import FloatingPill from './FloatingPill';
 import VaultSkeleton from './VaultSkeleton';
 import VideoItem from './VideoItem';
+import { useCollections } from '../hooks/useCollections';
+import { nextPart } from '../utils/playlist';
 
 const { height } = Dimensions.get('window');
 const LAST_VIDEO_ID_KEY = '@offreel_last_video_id';
@@ -22,9 +22,7 @@ export default function VideoFeed({
   onMediaError,
   suspended = false,
   collectionName = null,
-  channelPicker = undefined,
   playlist = undefined,
-  onActiveItemChange,
 }) {
   const flatListRef = useRef(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
@@ -39,10 +37,6 @@ export default function VideoFeed({
     slideRef.current = 0;
     setZoomLock(false);
   }, [activeVideoIndex]);
-  // Lets the screen know which item is showing (the search starts in that item's channel).
-  useEffect(() => {
-    onActiveItemChange?.(videos[activeVideoIndex] || null);
-  }, [videos, activeVideoIndex, onActiveItemChange]);
   const [feedHeight, setFeedHeight] = useState(height);
   const { likedKeys, like } = useCollections();
   // Focus mode: hold on the video to hide every button/caption, hold again to bring
@@ -118,9 +112,8 @@ export default function VideoFeed({
             fetchParts: playlist.fetchParts,
             // Set in the main feed: the Part chip then opens the playlist screen.
             onOpen: playlist.onOpen,
-            // How many parts the video of `asset` has, when the catalog knows.
+            // How many parts the video of `asset` has, when known.
             partCount: playlist.partCount,
-            completeAlbum: playlist.completeAlbum,
             playPart,
             // The part after `asset`, or null (last part, or the parts could not be read).
             findNext: async (asset) => {
@@ -169,7 +162,6 @@ export default function VideoFeed({
           playbackSpeed={playbackSpeed}
           onMediaError={onMediaError}
           hideOverlay={focusMode}
-          channelPicker={channelPicker}
           playlist={playlistProps}
           focusMode={focusMode}
           onToggleFocus={toggleFocus}
@@ -189,7 +181,6 @@ export default function VideoFeed({
       onMediaError,
       focusMode,
       toggleFocus,
-      channelPicker,
       playlistProps,
       onSlideChange,
     ]

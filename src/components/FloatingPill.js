@@ -1,7 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import * as MediaLibrary from 'expo-media-library';
-import * as Sharing from 'expo-sharing';
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -12,7 +10,6 @@ import {
   Text,
   Pressable,
   Share,
-  Linking,
   ActivityIndicator,
   ToastAndroid,
 } from 'react-native';
@@ -39,10 +36,6 @@ export default function FloatingPill({
   const [saveVisible, setSaveVisible] = useState(false);
   const [choice, setChoice] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
-  const isDiscord = activeAsset?.source === 'discord';
-  const isPikpak = activeAsset?.source === 'pikpak';
-  const isCloud = activeAsset?.source === 'cloud';
-  const isRemote = isDiscord || isPikpak || isCloud;
 
   const isFavorited = activeAsset ? likedKeys.has(activeAsset.id) : false;
   const isSaved = activeAsset ? savedKeys.has(activeAsset.id) : false;
@@ -63,55 +56,17 @@ export default function FloatingPill({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (!activeAsset || !activeAsset.uri) return;
 
-    if (isRemote) {
-      // Discord: share the message link instead of a signed CDN URL that expires in ~24h.
-      // PikPak: only a temporary signed link exists, so share that with the name.
-      const message = isDiscord
-        ? activeAsset.messageUrl || activeAsset.uri
-        : `${activeAsset.filename}\n${activeAsset.originalUri || activeAsset.uri}`;
-      Share.share({ message }).catch(() => {});
-      return;
-    }
-
-    try {
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        let fileUri = activeAsset.uri;
-        if (!fileUri.startsWith('file://')) {
-          const assetInfo = await MediaLibrary.getAssetInfoAsync(activeAsset.id);
-          fileUri = assetInfo.localUri || assetInfo.uri;
-        }
-        await Sharing.shareAsync(fileUri, {
-          dialogTitle: 'Share from ReelOFF',
-        });
-      } else {
-        Alert.alert('Sharing not available', 'Your device does not support native sharing.');
-      }
-    } catch (err) {
-      Alert.alert('Share Error', err.message);
-    }
+    const message = `${activeAsset.filename}\n${activeAsset.originalUri || activeAsset.uri}`;
+    Share.share({ message }).catch(() => {});
   };
 
-  // What the download manager needs to know about a file, including where it came from so a
-  // new link can be fetched when the old one has expired.
+  // What the download manager needs to know about a file.
   const fileOf = (m, asset) => ({
     uri: m.originalUri || m.uri,
     id: m.id,
     filename: m.filename,
     kind: asset.kind === 'video' ? 'video' : 'image',
     size: m.size,
-    ref:
-      asset.channelId && asset.messageUrl
-        ? {
-            channelId: asset.channelId,
-            messageId: m.messageId || asset.messageId,
-            messageUrl: asset.messageUrl,
-            threadName: asset.threadName,
-            parentId: asset.parentId,
-            channelName: asset.channelName,
-            guildName: asset.guildName,
-          }
-        : null,
   });
 
   // Hands the files to the download manager and closes this pop-up at once; the progress
@@ -128,8 +83,6 @@ export default function FloatingPill({
     );
   };
 
-  // The size of the file as Discord holds it, to compare with the original on the phone or
-  // computer: the same pixels and file size mean nothing was compressed on the way.
   const handleInfo = () => {
     if (!activeAsset || activeAsset.stub) return;
     const images = activeAsset.images;
@@ -140,9 +93,7 @@ export default function FloatingPill({
     const bytes = m.size ? formatSize(m.size) : 'tidak diketahui';
     Alert.alert(
       activeAsset.kind === 'video' ? 'Info video' : 'Info gambar',
-      isCloud
-        ? `${m.filename || ''}\n\nUkuran piksel: ${pixels}\nUkuran file: ${bytes}`
-        : `${m.filename || ''}\n\nUkuran piksel: ${pixels}\nUkuran file: ${bytes}\n\nIni file yang tersimpan di Discord, dan itulah yang dibuka aplikasi (bukan versi yang dikecilkan). Bandingkan dengan file asli kamu: kalau piksel dan ukuran filenya sama, Discord tidak mengompresnya.`
+      `${m.filename || ''}\n\nUkuran piksel: ${pixels}\nUkuran file: ${bytes}`
     );
   };
 
@@ -221,39 +172,13 @@ export default function FloatingPill({
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (!activeAsset) return;
 
-    if (collectionName) {
-      // Inside a collection this only takes the video out of the collection; the
-      // original (gallery file, Discord message, PikPak file) is never touched.
-      setModalVisible(false);
-      onDeleteVideo?.(activeAsset.id);
-      ToastAndroid.show(`Dikeluarkan dari “${collectionName}”`, ToastAndroid.SHORT);
-      return;
-    }
-
-    if (isRemote) {
-      // Remote media can't be deleted from here — just hide it from this feed.
-      setModalVisible(false);
-      onDeleteVideo?.(activeAsset.id);
-      ToastAndroid.show('Disembunyikan dari feed', ToastAndroid.SHORT);
-      return;
-    }
-
-    Alert.alert('Delete Video?', `Are you sure you want to delete "${activeAsset.filename}"?`, [
-      { text: 'Cancel', onPress: () => {} },
-      {
-        text: 'Delete',
-        onPress: async () => {
-          try {
-            setModalVisible(false);
-            await MediaLibrary.deleteAssetsAsync([activeAsset.id]);
-            onDeleteVideo?.(activeAsset.id);
-          } catch (err) {
-            Alert.alert('Delete Error', err.message);
-          }
-        },
-        style: 'destructive',
-      },
-    ]);
+    setModalVisible(false);
+    onDeleteVideo?.(activeAsset.id);
+    // Di dalam koleksi hanya dikeluarkan; di feed hanya disembunyikan. Media tidak dihapus.
+    ToastAndroid.show(
+      collectionName ? `Dikeluarkan dari “${collectionName}”` : 'Disembunyikan dari feed',
+      ToastAndroid.SHORT
+    );
   };
 
   const handleOptions = () => {
@@ -310,7 +235,7 @@ export default function FloatingPill({
         <Pressable style={styles.modalOverlay} onPress={() => setModalVisible(false)}>
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{isRemote ? 'Detail Media' : 'Video Details'}</Text>
+              <Text style={styles.modalTitle}>Detail Media</Text>
               <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeButton}>
                 <Ionicons name="close" size={24} color="#aaa" />
               </TouchableOpacity>
@@ -324,120 +249,48 @@ export default function FloatingPill({
             </View>
 
             {/* Metadata rows */}
-            {isCloud ? (
-              <View style={styles.metadataRow}>
-                <Ionicons name="cloud-outline" size={20} color="#e0457b" style={styles.metaIcon} />
-                <View style={styles.metaTextContainer}>
-                  <Text style={styles.metaLabel}>Dari ReelOFF</Text>
-                  <Text style={styles.metaValue}>{activeAsset.channelName}</Text>
-                </View>
+            <View style={styles.metadataRow}>
+              <Ionicons name="cloud-outline" size={20} color="#e0457b" style={styles.metaIcon} />
+              <View style={styles.metaTextContainer}>
+                <Text style={styles.metaLabel}>Dari ReelOFF</Text>
+                <Text style={styles.metaValue}>{activeAsset?.channelName}</Text>
               </View>
-            ) : isPikpak ? (
-              <View style={styles.metadataRow}>
-                <Ionicons name="cloud" size={20} color="#ff8a3d" style={styles.metaIcon} />
-                <View style={styles.metaTextContainer}>
-                  <Text style={styles.metaLabel}>Dari PikPak</Text>
-                  <Text style={styles.metaValue} numberOfLines={2}>
-                    {activeAsset.filename}
-                  </Text>
-                  <Text style={[styles.metaValue, { color: '#888', fontSize: 13 }]}>
-                    Folder: {activeAsset.channelName}
-                  </Text>
-                </View>
-              </View>
-            ) : isDiscord ? (
-              <View style={styles.metadataRow}>
-                <Ionicons name="logo-discord" size={20} color="#5865F2" style={styles.metaIcon} />
-                <View style={styles.metaTextContainer}>
-                  <Text style={styles.metaLabel}>Dari Discord</Text>
-                  <Text style={styles.metaValue}>
-                    @{activeAsset.author} · #{activeAsset.channelName}
-                  </Text>
-                  {!!activeAsset.timestamp && (
-                    <Text style={[styles.metaValue, { color: '#888', fontSize: 13 }]}>
-                      {new Date(activeAsset.timestamp).toLocaleString('id-ID')}
-                    </Text>
-                  )}
-                </View>
-              </View>
-            ) : (
-              <View style={styles.metadataRow}>
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={20}
-                  color="#4caf50"
-                  style={styles.metaIcon}
-                />
-                <View style={styles.metaTextContainer}>
-                  <Text style={styles.metaLabel}>Status</Text>
-                  <Text style={[styles.metaValue, { color: '#4caf50' }]}>
-                    Safely stored offline
-                  </Text>
-                </View>
-              </View>
-            )}
+            </View>
 
             {/* Action buttons */}
             <View style={styles.actionsSection}>
-              {isRemote && (
-                <>
-                  <TouchableOpacity
-                    style={[styles.actionButton, styles.actionButtonNeutral]}
-                    onPress={handleSaveToGallery}
-                    disabled={isSaving}
-                    activeOpacity={0.7}>
-                    {isSaving ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Ionicons name="download-outline" size={20} color="#fff" />
-                    )}
-                    <Text style={[styles.actionButtonText, { color: '#fff' }]}>
-                      {isSaving ? 'Menyiapkan...' : 'Unduh'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.actionButton, styles.actionButtonNeutral]}
-                    onPress={handleInfo}
-                    activeOpacity={0.7}>
-                    <Ionicons name="information-circle-outline" size={20} color="#fff" />
-                    <Text style={[styles.actionButtonText, { color: '#fff' }]}>Info file</Text>
-                  </TouchableOpacity>
-                  {isDiscord && (
-                    <TouchableOpacity
-                      style={[styles.actionButton, styles.actionButtonNeutral]}
-                      onPress={() =>
-                        activeAsset.messageUrl && Linking.openURL(activeAsset.messageUrl)
-                      }
-                      activeOpacity={0.7}>
-                      <Ionicons name="open-outline" size={20} color="#fff" />
-                      <Text style={[styles.actionButtonText, { color: '#fff' }]}>
-                        Buka di Discord
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </>
-              )}
+              <TouchableOpacity
+                style={[styles.actionButton, styles.actionButtonNeutral]}
+                onPress={handleSaveToGallery}
+                disabled={isSaving}
+                activeOpacity={0.7}>
+                {isSaving ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Ionicons name="download-outline" size={20} color="#fff" />
+                )}
+                <Text style={[styles.actionButtonText, { color: '#fff' }]}>
+                  {isSaving ? 'Menyiapkan...' : 'Unduh'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.actionButtonNeutral]}
+                onPress={handleInfo}
+                activeOpacity={0.7}>
+                <Ionicons name="information-circle-outline" size={20} color="#fff" />
+                <Text style={[styles.actionButtonText, { color: '#fff' }]}>Info file</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.actionButton, styles.actionButtonDelete]}
                 onPress={handleDelete}
                 activeOpacity={0.7}>
                 <Ionicons
-                  name={
-                    collectionName
-                      ? 'bookmark-outline'
-                      : isRemote
-                        ? 'eye-off-outline'
-                        : 'trash-outline'
-                  }
+                  name={collectionName ? 'bookmark-outline' : 'eye-off-outline'}
                   size={20}
                   color="#ff3b30"
                 />
                 <Text style={styles.actionButtonText}>
-                  {collectionName
-                    ? 'Keluarkan dari koleksi'
-                    : isRemote
-                      ? 'Sembunyikan dari Feed'
-                      : 'Delete Video'}
+                  {collectionName ? 'Keluarkan dari koleksi' : 'Sembunyikan dari Feed'}
                 </Text>
               </TouchableOpacity>
             </View>

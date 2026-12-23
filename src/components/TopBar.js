@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import OriginalButton from './OriginalButton';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 /**
  * TikTok-style top bar: a small action on the left, two tabs in the middle
@@ -19,8 +19,6 @@ export default function TopBar({
   leftLoading,
   onLeftPress,
   onFullscreen,
-  sync,
-  onSyncPress,
   onSearch,
   downloads,
   onDownloadsPress,
@@ -68,18 +66,8 @@ export default function TopBar({
         </View>
       </View>
 
-      {(sync?.visible || downloads?.active || onFullscreen || original?.available) && (
+      {(downloads?.active || onFullscreen || original?.available) && (
         <View style={styles.belowRow} pointerEvents="box-none">
-          {sync?.visible && (
-            <TouchableOpacity style={styles.syncButton} onPress={onSyncPress} hitSlop={8}>
-              <Text style={[styles.syncText, styles.shadow]}>
-                {Math.floor(sync.fraction * 100)}%
-              </Text>
-              <View style={styles.syncTrack}>
-                <View style={[styles.syncFill, { width: `${Math.floor(sync.fraction * 100)}%` }]} />
-              </View>
-            </TouchableOpacity>
-          )}
           {downloads?.active && (
             <TouchableOpacity style={styles.syncButton} onPress={onDownloadsPress} hitSlop={8}>
               <View style={styles.dlRow}>

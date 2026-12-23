@@ -1,4 +1,4 @@
-// Playlists for split uploads. Discord caps an upload at 500 MB, so a long video is cut
+// Playlists for split uploads. A long video may be cut
 // into parts ("movie_part1.mp4", "movie_part2.mp4", ...). The parts are recognised by
 // their file names, so nothing has to be set up: play one and the next part follows.
 //

@@ -1,11 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import OriginalButton from './OriginalButton';
 import VideoFeed from './VideoFeed';
-import { stubsToResolve } from '../utils/catalogSearch';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
 import { useOriginalAction } from '../utils/originalBridge';
 
@@ -16,8 +15,6 @@ import { useOriginalAction } from '../utils/originalBridge';
  * it to return to the main feed where you left it.
  * With `items` (a ready-made list, e.g. a search result) it shows that list instead of
  * looking up the parts of `asset`; `title` then names it and `startId` is where it opens.
- * Items of such a list may be stubs (no link yet): `resolveStubs(stubs)` gives a Map of
- * id -> real item, asked for the ones close to the screen as the list is scrolled.
  */
 export default function PlaylistModal({
   visible,
@@ -25,7 +22,6 @@ export default function PlaylistModal({
   items,
   title,
   startId: startIdProp,
-  resolveStubs,
   fetchParts,
   autoNext,
   onClose,
@@ -38,44 +34,12 @@ export default function PlaylistModal({
   const originalAction = useOriginalAction();
 
   const startId = startIdProp ?? asset?.id ?? items?.[0]?.id;
-  const partsRef = useRef(null);
-  partsRef.current = parts;
-  const asking = useRef(new Set());
-
-  // Stubs around the item on screen get their links; a stub whose message is gone is marked.
-  const ensureNear = useCallback(
-    (item) => {
-      const list = partsRef.current;
-      if (!resolveStubs || !list || !item) return;
-      const at = list.findIndex((p) => p.id === item.id);
-      if (at < 0) return;
-      const need = stubsToResolve(list, at, asking.current);
-      if (!need.length) return;
-      need.forEach((s) => asking.current.add(s.id));
-      resolveStubs(need)
-        .then((found) => {
-          const asked = new Set(need.map((s) => s.id));
-          setParts((prev) =>
-            prev
-              ? prev.map((p) => found.get(p.id) || (asked.has(p.id) ? { ...p, failed: true } : p))
-              : prev
-          );
-        })
-        .catch(() => {
-          /* offline or rate limited: the stubs stay, and are asked for again when scrolled */
-        })
-        .finally(() => need.forEach((s) => asking.current.delete(s.id)));
-    },
-    [resolveStubs]
-  );
-
   useEffect(() => {
     if (!visible || (!asset && !items)) {
       setParts(null);
       return undefined;
     }
     if (items) {
-      asking.current = new Set();
       setParts(items);
       setFocusMode(false);
       return undefined;
@@ -111,7 +75,6 @@ export default function PlaylistModal({
             initialVideoId={startId}
             playbackSpeed={playbackSpeed}
             playlist={playlist}
-            onActiveItemChange={ensureNear}
             onFocusModeChange={setFocusMode}
           />
         ) : (
