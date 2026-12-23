@@ -12,6 +12,7 @@ import {
   syncDb,
   toFeedItem,
 } from '../src/utils/cloudData.js';
+import { snapshot } from '../src/utils/collections.js';
 
 const media = (id, extra = {}) => ({
   t: 'media',
@@ -126,3 +127,11 @@ assert.deepEqual(
   ['p1', 'p2']
 );
 console.log('LULUS cari');
+
+// Koleksi: hanya id yang dipakai untuk mencari lagi, tautan tidak disimpan.
+const rec = snapshot(toFeedItem(db, db.media['006'], series), 1);
+assert.equal(rec.source, 'cloud');
+assert.equal(rec.key, '006');
+assert.equal(rec.uri, undefined);
+assert.ok(rec.thumb.endsWith('/006_p.webp'));
+console.log('LULUS koleksi');

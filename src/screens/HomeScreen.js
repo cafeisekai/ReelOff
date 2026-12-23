@@ -160,6 +160,7 @@ export default function HomeScreen({ onRestored }) {
   }, []);
   const discordToken = discord.token;
   const resolvePikpakFile = pikpak.resolveFile;
+  const cloudItem = cloud.itemById;
 
   // Saved records hold no playable link (Discord/PikPak links expire), so each one is
   // looked up again from where it came from.
@@ -260,9 +261,10 @@ export default function HomeScreen({ onRestored }) {
         return resolveSavedDiscord(discordToken, rec);
       }
       if (rec.source === 'pikpak') return resolvePikpakFile(rec);
+      if (rec.source === 'cloud') return cloudItem(rec.key);
       return rec.uri ? galleryItemFromRecord(rec) : null;
     },
-    [discordToken, resolvePikpakFile]
+    [discordToken, resolvePikpakFile, cloudItem]
   );
 
   // Surface "load more" failures without kicking the user out of the feed.

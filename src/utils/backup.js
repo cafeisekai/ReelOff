@@ -31,6 +31,7 @@ export const ASYNC_KEYS = [
   '@offreel_discord_hidden',
   '@offreel_pikpak_config',
   '@offreel_pikpak_hidden',
+  '@reeloff_cloud_hidden',
   '@reeloff_collections_v1',
   '@offreel_app_mode',
   '@offreel_default_fit',

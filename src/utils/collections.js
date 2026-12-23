@@ -46,7 +46,7 @@ export function cleanName(name) {
 
 /** The part of a feed item that is worth keeping. */
 export function snapshot(item, now = Date.now()) {
-  const remote = item.source === 'discord' || item.source === 'pikpak';
+  const remote = ['cloud', 'discord', 'pikpak'].includes(item.source);
   return {
     key: item.id,
     source: item.source || 'gallery',

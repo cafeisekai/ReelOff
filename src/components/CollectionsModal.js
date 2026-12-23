@@ -20,7 +20,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCollections } from '../hooks/useCollections';
 import { MAX_NAME } from '../utils/collections';
 
-const SOURCE_ICON = { discord: 'logo-discord', pikpak: 'cloud', gallery: 'phone-portrait-outline' };
+const SOURCE_ICON = {
+  discord: 'logo-discord',
+  pikpak: 'cloud',
+  cloud: 'cloud-outline',
+  gallery: 'phone-portrait-outline',
+};
 
 /** Small picture of a saved video; falls back to an icon when the link has expired. */
 function Thumb({ record, style, iconSize = 22 }) {

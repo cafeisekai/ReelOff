@@ -113,6 +113,12 @@ export function useCloudFeed(enabled) {
     [db, series]
   );
 
+  // Untuk koleksi: rekaman hanya menyimpan id, itemnya disusun ulang dari daftar.
+  const itemById = useCallback(
+    (id) => (db?.media[id] ? toFeedItem(db, db.media[id], series) : null),
+    [db, series]
+  );
+
   const partCount = useCallback((asset) => series.get(asset.partBase)?.length ?? null, [series]);
 
   const hideItem = useCallback(async (id) => {
@@ -138,6 +144,7 @@ export function useCloudFeed(enabled) {
     hideItem,
     fetchParts,
     partCount,
+    itemById,
     db,
     series,
     hidden,
