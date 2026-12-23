@@ -253,7 +253,10 @@ async function resolveTarget(file) {
   } else {
     const base = `${cacheDir()}/${file.key.replace(/[^\w-]/g, '_')}`;
     const ext = (file.filename.match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0];
-    file.target = { mode: 'gallery', name: safeName(file.filename), tmp: `${base}.dl${ext}` };
+    // Galeri memakai nama file sementara apa adanya, jadi beri nama aslinya.
+    const name = safeName(file.filename);
+    const full = name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
+    file.target = { mode: 'gallery', name, tmp: `${base}/${encodeURIComponent(full)}` };
   }
   return file.target;
 }
