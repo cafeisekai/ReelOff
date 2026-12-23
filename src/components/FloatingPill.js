@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import React, { useState } from 'react';
@@ -18,6 +17,7 @@ import {
   ToastAndroid,
 } from 'react-native';
 
+import ChoiceDialog from './ChoiceDialog';
 import CollectionSaveSheet from './CollectionSaveSheet';
 import { useCollections } from '../hooks/useCollections';
 import { enqueue } from '../utils/downloadManager';
@@ -37,6 +37,7 @@ export default function FloatingPill({
   const { likedKeys, savedKeys, toggleLike } = useCollections();
   const [modalVisible, setModalVisible] = useState(false);
   const [saveVisible, setSaveVisible] = useState(false);
+  const [choice, setChoice] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const isDiscord = activeAsset?.source === 'discord';
   const isPikpak = activeAsset?.source === 'pikpak';
@@ -117,6 +118,7 @@ export default function FloatingPill({
   // shows on the main screen and in the notification.
   const startDownload = (files, title) => {
     setSaveVisible(false);
+    setModalVisible(false);
     enqueue({ title, files }).catch((err) =>
       Alert.alert('Gagal memulai unduhan', err?.message || String(err))
     );
@@ -157,22 +159,26 @@ export default function FloatingPill({
     const images = activeAsset.images;
     if (images?.length > 1) {
       const at = Math.min(Math.max(getSlideIndex?.() ?? 0, 0), images.length - 1);
-      Alert.alert('Unduh', `Slide ${at + 1} dari ${images.length}`, [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: `Slide ini (${at + 1}/${images.length})`,
-          onPress: () =>
-            startDownload([fileOf(images[at], activeAsset)], images[at].filename || name),
-        },
-        {
-          text: `Seluruh album (${images.length} gambar)`,
-          onPress: () =>
-            startDownload(
-              images.map((im) => fileOf(im, activeAsset)),
-              `Album · ${images.length} gambar`
-            ),
-        },
-      ]);
+      setModalVisible(false);
+      setChoice({
+        title: 'Unduh',
+        message: `Slide ${at + 1} dari ${images.length}`,
+        options: [
+          {
+            text: `Slide ini (${at + 1}/${images.length})`,
+            onPress: () =>
+              startDownload([fileOf(images[at], activeAsset)], images[at].filename || name),
+          },
+          {
+            text: `Seluruh album (${images.length} gambar)`,
+            onPress: () =>
+              startDownload(
+                images.map((im) => fileOf(im, activeAsset)),
+                `Album · ${images.length} gambar`
+              ),
+          },
+        ],
+      });
       return;
     }
 
@@ -188,12 +194,11 @@ export default function FloatingPill({
         setIsSaving(false);
       }
       if (parts.length > 1) {
-        Alert.alert(
-          'Unduh',
-          `Video ini terdiri dari ${parts.length} part. Mengunduh semuanya bisa memakan banyak kuota dan ruang.`,
-          [
-            { text: 'Batal', style: 'cancel' },
-            { text: 'Part ini saja', onPress: () => startDownload([self], name) },
+        setModalVisible(false);
+        setChoice({
+          title: 'Unduh',
+          message: `Video ini terdiri dari ${parts.length} part. Mengunduh semuanya bisa memakan banyak kuota dan ruang.`,
+          options: [
             {
               text: `Semua part (${parts.length})`,
               onPress: () =>
@@ -202,8 +207,9 @@ export default function FloatingPill({
                   `Video · ${parts.length} part`
                 ),
             },
-          ]
-        );
+            { text: 'Part ini saja', onPress: () => startDownload([self], name) },
+          ],
+        });
         return;
       }
     }
@@ -288,6 +294,7 @@ export default function FloatingPill({
         </View>
       </View>
 
+      <ChoiceDialog choice={choice} onClose={() => setChoice(null)} />
       <CollectionSaveSheet
         visible={saveVisible}
         item={activeAsset}
