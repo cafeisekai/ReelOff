@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   emptyDb,
   feedIds,
+  labelCounts,
   labelFacets,
   playList,
   searchMedia,
@@ -126,6 +127,12 @@ assert.deepEqual(
   playList(lib, libSeries, searchMedia(lib, libSeries, new Set(), { tag: 2 })).map((i) => i.id),
   ['p1', 'p2']
 );
+assert.deepEqual(find({ type: 'image' }), ['a', 'b']);
+assert.deepEqual(find({ type: 'video' }), ['p1']);
+assert.deepEqual(find({ type: 'gif' }), []);
+lib.media.b.animated = 1;
+assert.deepEqual(find({ type: 'gif' }), ['b']);
+assert.equal(labelCounts(lib).get(1), 2);
 console.log('LULUS cari');
 
 // Koleksi: hanya id yang dipakai untuk mencari lagi, tautan tidak disimpan.

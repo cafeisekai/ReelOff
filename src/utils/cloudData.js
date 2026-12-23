@@ -121,7 +121,13 @@ export function mergeOrder(previous, ids, rand = Math.random) {
   return [...kept, ...added];
 }
 
-export const LABEL_TYPES = ['country', 'actor', 'character', 'tag'];
+// Di layar: character = "Pemeran", actor = "Kreator".
+export const LABEL_TYPES = ['country', 'character', 'actor', 'tag'];
+export const MEDIA_TYPES = ['video', 'gif', 'image'];
+
+/** 'gif' mencakup GIF dan WebP bergerak. */
+export const mediaType = (m) =>
+  m.animated || /\.gif$/i.test(m.file) ? 'gif' : m.kind === 'video' ? 'video' : 'image';
 export const DIMS = ['2D', '3D', 'Real'];
 
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -141,16 +147,27 @@ export function labelFacets(db, hidden = new Set()) {
   return out;
 }
 
+/** Jumlah media yang tampil per id label (untuk daftar pilihan saringan). */
+export function labelCounts(db, hidden = new Set()) {
+  const out = new Map();
+  for (const m of Object.values(db.media)) {
+    if (hidden.has(m.id)) continue;
+    for (const id of m.labels || []) out.set(id, (out.get(id) || 0) + 1);
+  }
+  return out;
+}
+
 /**
  * Cari + saringan, seluruhnya di HP. Semua kata harus ada di nama, folder, atau label;
  * `dim` dan tiap jenis label yang dipilih harus cocok. Playlist jadi satu hasil (cocok bila
  * salah satu part cocok). Kembalikan baris pertama tiap hasil, berurutan nama.
  */
-export function searchMedia(db, series, hidden, { query = '', dim, ...chosen } = {}) {
+export function searchMedia(db, series, hidden, { query = '', dim, type, ...chosen } = {}) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = LABEL_TYPES.map((t) => chosen[t]).filter((id) => id != null);
   const matches = (m) => {
     if (dim && m.dim !== dim) return false;
+    if (type && mediaType(m) !== type) return false;
     if (!wanted.every((id) => m.labels?.includes(id))) return false;
     const text = [
       m.name,

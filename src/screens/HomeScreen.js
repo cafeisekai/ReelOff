@@ -20,6 +20,7 @@ import CollectionFeedModal from '../components/CollectionFeedModal';
 import CollectionsModal from '../components/CollectionsModal';
 import DownloadSheet from '../components/DownloadSheet';
 import PlaylistModal from '../components/PlaylistModal';
+import { Segmented, SettingRow } from '../components/SettingRow';
 import TopBar from '../components/TopBar';
 import VideoFeed from '../components/VideoFeed';
 import { useCloudFeed } from '../hooks/useCloudFeed';
@@ -39,8 +40,9 @@ import {
 } from '../utils/downloadSettings';
 import { useFullscreenAction } from '../utils/fullscreenBridge';
 import { useOriginalAction } from '../utils/originalBridge';
+import { C } from '../utils/theme';
 
-const ACCENT = '#e0457b';
+const ACCENT = '#5865f2';
 
 export default function HomeScreen({ onRestored }) {
   const { defaultFit, playbackSpeed, changeDefaultFit, changePlaybackSpeed } = usePrefs();
@@ -74,7 +76,7 @@ export default function HomeScreen({ onRestored }) {
   const refreshDownloadSettings = useCallback(async () => {
     const root = await loadRoot();
     setDlRoot(root);
-    setDlAccess(await folderAccess(root));
+    setDlAccess(await folderAccess());
     setDlNotify(await notificationsAllowed());
   }, []);
   useEffect(() => {
@@ -167,7 +169,7 @@ export default function HomeScreen({ onRestored }) {
         ) : (
           <>
             <View style={styles.emptyStateIcon}>
-              <Ionicons name="cloud-outline" size={64} color="rgba(224,69,123,0.6)" />
+              <Ionicons name="cloud-outline" size={64} color="rgba(88,101,242,0.8)" />
             </View>
             <Text style={styles.text}>
               {cloud.error ? 'Gagal Memuat Daftar' : 'Belum Ada Media'}
@@ -205,7 +207,7 @@ export default function HomeScreen({ onRestored }) {
 
       {!isFocusMode && (
         <TopBar
-          feedLabel="ReelOFF"
+          feedLabel="Feed"
           onOpenCollections={() => setCollectionsVisible(true)}
           onOpenSettings={() => setIsSettingsVisible(true)}
           leftIcon="refresh"
@@ -276,96 +278,52 @@ export default function HomeScreen({ onRestored }) {
               <TouchableOpacity
                 style={styles.closeButton}
                 onPress={() => setIsSettingsVisible(false)}>
-                <Ionicons name="close" size={24} color="#888" />
+                <Ionicons name="close" size={24} color={C.muted} />
               </TouchableOpacity>
             </View>
 
             <ScrollView
               style={{ flex: 1 }}
-              contentContainerStyle={{ padding: 24, paddingTop: 0 }}
+              contentContainerStyle={styles.settingsBody}
               showsVerticalScrollIndicator={false}>
-              <View style={styles.modalSection}>
-                <Text style={styles.sectionLabel}>DISPLAY RATIO</Text>
-                <View style={styles.toggleContainer}>
-                  <TouchableOpacity
-                    style={[
-                      styles.toggleButton,
-                      defaultFit === 'contain' && styles.toggleButtonActive,
+              <Text style={styles.sectionLabel}>TAMPILAN</Text>
+              <View style={styles.group}>
+                <SettingRow icon="scan-outline" title="Rasio">
+                  <Segmented
+                    value={defaultFit}
+                    onChange={changeDefaultFit}
+                    options={[
+                      ['contain', 'Asli'],
+                      ['cover', 'Penuh'],
                     ]}
-                    onPress={() => changeDefaultFit('contain')}>
-                    <Ionicons
-                      name="contract"
-                      size={16}
-                      color={defaultFit === 'contain' ? '#000' : '#888'}
-                    />
-                    <Text
-                      style={[
-                        styles.toggleLabel,
-                        defaultFit === 'contain' && styles.toggleLabelActive,
-                      ]}>
-                      Original View
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.toggleButton,
-                      defaultFit === 'cover' && styles.toggleButtonActive,
+                  />
+                </SettingRow>
+                <SettingRow icon="speedometer-outline" title="Tahan untuk cepat" last>
+                  <Segmented
+                    value={playbackSpeed}
+                    onChange={changePlaybackSpeed}
+                    options={[
+                      [1.5, '1.5x'],
+                      [2.0, '2x'],
                     ]}
-                    onPress={() => changeDefaultFit('cover')}>
-                    <Ionicons
-                      name="expand"
-                      size={16}
-                      color={defaultFit === 'cover' ? '#000' : '#888'}
-                    />
-                    <Text
-                      style={[
-                        styles.toggleLabel,
-                        defaultFit === 'cover' && styles.toggleLabelActive,
-                      ]}>
-                      Fill Frame
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                  />
+                </SettingRow>
               </View>
 
-              <View style={styles.modalSection}>
-                <Text style={styles.sectionLabel}>PLAYBACK SPEED</Text>
-                <View style={styles.toggleContainer}>
-                  <TouchableOpacity
-                    style={[
-                      styles.toggleButton,
-                      playbackSpeed === 1.5 && styles.toggleButtonActive,
-                    ]}
-                    onPress={() => changePlaybackSpeed(1.5)}>
-                    <Text
-                      style={[
-                        styles.toggleLabel,
-                        playbackSpeed === 1.5 && styles.toggleLabelActive,
-                      ]}>
-                      1.5x
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.toggleButton,
-                      playbackSpeed === 2.0 && styles.toggleButtonActive,
-                    ]}
-                    onPress={() => changePlaybackSpeed(2.0)}>
-                    <Text
-                      style={[
-                        styles.toggleLabel,
-                        playbackSpeed === 2.0 && styles.toggleLabelActive,
-                      ]}>
-                      2.0x
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <View style={styles.modalSection}>
-                <Text style={styles.sectionLabel}>UNDUHAN</Text>
-                <TouchableOpacity
-                  style={[styles.actionRow, { marginBottom: 10 }]}
+              <Text style={styles.sectionLabel}>UNDUHAN</Text>
+              <View style={styles.group}>
+                <SettingRow
+                  icon={dlAccess ? 'shield-checkmark' : 'shield-outline'}
+                  active={dlAccess}
+                  title="Akses semua file"
+                  sub={dlAccess ? 'Aktif' : 'Belum aktif, unduhan masuk ke galeri'}
+                  onPress={openAllFilesSettings}
+                />
+                <SettingRow
+                  icon={dlAccess ? 'folder-open' : 'folder-open-outline'}
+                  active={dlAccess}
+                  title="Folder unduhan"
+                  sub={dlRoot.replace('/storage/emulated/0/', '')}
                   onPress={async () => {
                     try {
                       await pickRoot();
@@ -377,121 +335,47 @@ export default function HomeScreen({ onRestored }) {
                   onLongPress={async () => {
                     await saveRoot(null);
                     refreshDownloadSettings();
-                  }}>
-                  <View style={styles.actionRowLeft}>
-                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
-                      <Ionicons name="folder-open-outline" size={18} color="#fff" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.actionTitle}>Folder unduhan</Text>
-                      <Text style={styles.actionSub} numberOfLines={2}>
-                        {dlRoot}
-                        {'\n'}Video dan gambar masuk ke subfolder Video dan Gambar. Tahan untuk
-                        mengembalikan ke bawaan.
-                      </Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#555" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.actionRow, { marginBottom: 10 }]}
-                  onPress={() => openAllFilesSettings()}>
-                  <View style={styles.actionRowLeft}>
-                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
-                      <Ionicons
-                        name={dlAccess ? 'shield-checkmark-outline' : 'shield-outline'}
-                        size={18}
-                        color={dlAccess ? '#7ee787' : '#fff'}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.actionTitle}>Akses semua file</Text>
-                      <Text style={styles.actionSub}>
-                        {dlAccess
-                          ? 'Aktif: unduhan masuk ke folder di atas.'
-                          : 'Belum aktif: unduhan masuk ke galeri. Ketuk, cari ReelOFF, lalu aktifkan.'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#555" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.actionRow, { marginBottom: 10 }]}
+                    ToastAndroid.show('Folder kembali ke bawaan', ToastAndroid.SHORT);
+                  }}
+                />
+                <SettingRow
+                  icon={dlNotify ? 'notifications' : 'notifications-off-outline'}
+                  active={dlNotify}
+                  title="Notifikasi progres"
+                  sub={dlNotify ? 'Aktif' : 'Ketuk untuk mengizinkan'}
                   onPress={async () => {
                     const ok = await requestNotifications();
                     if (!ok) Linking.openSettings();
                     refreshDownloadSettings();
-                  }}>
-                  <View style={styles.actionRowLeft}>
-                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
-                      <Ionicons
-                        name={dlNotify ? 'notifications' : 'notifications-off-outline'}
-                        size={18}
-                        color={dlNotify ? '#7ee787' : '#fff'}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.actionTitle}>Notifikasi progres</Text>
-                      <Text style={styles.actionSub}>
-                        {dlNotify
-                          ? 'Aktif: progres unduhan tampil di notifikasi.'
-                          : 'Belum diizinkan. Ketuk untuk mengizinkan.'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#555" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.actionRow}
+                  }}
+                />
+                <SettingRow
+                  icon={downloads?.active ? 'download' : 'download-outline'}
+                  active={downloads?.active}
+                  title="Daftar unduhan"
                   onPress={() => {
                     setIsSettingsVisible(false);
                     setDownloadsOpen(true);
-                  }}>
-                  <View style={styles.actionRowLeft}>
-                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
-                      <Ionicons name="download-outline" size={18} color="#fff" />
-                    </View>
-                    <View>
-                      <Text style={styles.actionTitle}>Daftar unduhan</Text>
-                      <Text style={styles.actionSub}>Progres, jeda, lanjut, dan batalkan</Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#555" />
-                </TouchableOpacity>
+                  }}
+                  last
+                />
               </View>
 
-              <View style={styles.modalSection}>
-                <Text style={styles.sectionLabel}>CADANGAN</Text>
-                <TouchableOpacity
-                  style={[styles.actionRow, { marginBottom: 10 }]}
+              <Text style={styles.sectionLabel}>CADANGAN</Text>
+              <View style={styles.group}>
+                <SettingRow
+                  icon="cloud-upload-outline"
+                  title="Ekspor cadangan"
                   disabled={backupBusy}
-                  onPress={handleExportBackup}>
-                  <View style={styles.actionRowLeft}>
-                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
-                      <Ionicons name="cloud-upload-outline" size={18} color="#fff" />
-                    </View>
-                    <View>
-                      <Text style={styles.actionTitle}>Ekspor cadangan</Text>
-                      <Text style={styles.actionSub}>Ke penyimpanan lokal atau Google Drive</Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#555" />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.actionRow}
+                  onPress={handleExportBackup}
+                />
+                <SettingRow
+                  icon="cloud-download-outline"
+                  title="Impor cadangan"
                   disabled={backupBusy}
-                  onPress={handleImportBackup}>
-                  <View style={styles.actionRowLeft}>
-                    <View style={[styles.iconCircle, { backgroundColor: '#262626' }]}>
-                      <Ionicons name="cloud-download-outline" size={18} color="#fff" />
-                    </View>
-                    <View>
-                      <Text style={styles.actionTitle}>Impor cadangan</Text>
-                      <Text style={styles.actionSub}>Dari file .reeloff (lokal atau Drive)</Text>
-                    </View>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#555" />
-                </TouchableOpacity>
+                  onPress={handleImportBackup}
+                  last
+                />
               </View>
             </ScrollView>
           </SafeAreaView>
@@ -559,99 +443,25 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     opacity: 0.5,
   },
-  settingsScreen: {
-    flex: 1,
-    backgroundColor: '#050505',
-  },
+  settingsScreen: { flex: 1, backgroundColor: C.bg },
   settingsHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-  },
-  modalTitle: {
-    color: '#fff',
-    fontSize: 22,
-    fontWeight: '800',
-  },
-  closeButton: {
-    backgroundColor: '#222',
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalSection: {
-    marginBottom: 24,
-  },
-  sectionLabel: {
-    color: '#666',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-    marginBottom: 12,
-  },
-  toggleContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#1a1a1a',
-    borderRadius: 12,
-    padding: 4,
-  },
-  toggleButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 8,
-    gap: 6,
   },
-  toggleButtonActive: {
-    backgroundColor: '#fff',
+  modalTitle: { color: C.text, fontSize: 20, fontWeight: '800' },
+  closeButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  settingsBody: { paddingHorizontal: 12, paddingBottom: 24 },
+  sectionLabel: {
+    color: C.muted,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    marginTop: 14,
+    marginBottom: 6,
+    marginLeft: 4,
   },
-  toggleLabel: {
-    color: '#888',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  toggleLabelActive: {
-    color: '#000',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 16,
-    backgroundColor: '#1a1a1a',
-    borderWidth: 1,
-    borderColor: '#262626',
-  },
-  actionRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionTitle: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  actionSub: {
-    color: '#777',
-    fontSize: 12,
-    fontWeight: '500',
-  },
+  group: { backgroundColor: C.card, borderRadius: 10, overflow: 'hidden' },
 });

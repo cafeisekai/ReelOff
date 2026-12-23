@@ -1,5 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity } from 'react-native';
 
+import { C } from '../utils/theme';
+
 /**
  * Dialog pilihan bertema gelap, pengganti Alert bawaan Android.
  * `choice` = { title, message, options: [{ text, onPress }] } atau null. "Batal" selalu ada.
@@ -50,14 +52,14 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 10,
     borderRadius: 24,
-    backgroundColor: '#161616',
+    backgroundColor: C.card,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
   },
   title: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  message: { color: '#999', fontSize: 14, lineHeight: 20, marginBottom: 6 },
+  message: { color: C.muted, fontSize: 14, lineHeight: 20, marginBottom: 6 },
   button: { paddingVertical: 13, borderRadius: 14, alignItems: 'center', backgroundColor: '#fff' },
   buttonText: { color: '#000', fontSize: 14, fontWeight: '700' },
   cancel: { paddingVertical: 10, alignItems: 'center' },
-  cancelText: { color: '#888', fontSize: 14, fontWeight: '600' },
+  cancelText: { color: C.muted, fontSize: 14, fontWeight: '600' },
 });

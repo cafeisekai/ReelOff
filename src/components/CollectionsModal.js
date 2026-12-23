@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useCollections } from '../hooks/useCollections';
 import { MAX_NAME } from '../utils/collections';
+import { C } from '../utils/theme';
 
 const SOURCE_ICON = { cloud: 'cloud-outline' };
 
@@ -325,7 +326,7 @@ export default function CollectionsModal({ visible, onClose, onPlay }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b0b0d' },
+  root: { flex: 1, backgroundColor: C.card },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -351,13 +352,13 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 10,
     borderRadius: 16,
-    backgroundColor: '#161619',
+    backgroundColor: C.card,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.06)',
   },
   cover: { width: 58, height: 58, borderRadius: 12 },
   thumbFallback: {
-    backgroundColor: '#1d1d22',
+    backgroundColor: C.card,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
@@ -365,10 +366,10 @@ const styles = StyleSheet.create({
   cardText: { flex: 1 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cardName: { color: '#fff', fontSize: 17, fontWeight: '700', flexShrink: 1 },
-  cardCount: { color: '#888', fontSize: 13, marginTop: 3 },
+  cardCount: { color: C.muted, fontSize: 13, marginTop: 3 },
   moreButton: { padding: 6 },
   hint: {
-    color: '#666',
+    color: C.muted,
     fontSize: 12,
     lineHeight: 18,
     textAlign: 'center',
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
   },
   playAllText: { color: '#fff', fontSize: 15, fontWeight: '800' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40, gap: 14 },
-  emptyText: { color: '#777', fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  emptyText: { color: C.muted, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   badge: {
     position: 'absolute',
     left: 6,
@@ -407,7 +408,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  menu: { width: '100%', maxWidth: 360, backgroundColor: '#1c1c1e', borderRadius: 20, padding: 18 },
+  menu: { width: '100%', maxWidth: 360, backgroundColor: C.card, borderRadius: 20, padding: 18 },
   menuTitle: { color: '#fff', fontSize: 17, fontWeight: '700', marginBottom: 10 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
   menuLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },

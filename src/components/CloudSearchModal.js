@@ -3,9 +3,9 @@ import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
+  Keyboard,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,42 +14,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DIMS, labelFacets, playList, searchMedia, toFeedItem } from '../utils/cloudData';
+import FilterPanel from './FilterPanel';
+import {
+  DIMS,
+  labelCounts,
+  labelFacets,
+  MEDIA_TYPES,
+  mediaType,
+  playList,
+  searchMedia,
+  toFeedItem,
+} from '../utils/cloudData';
+import { C } from '../utils/theme';
 
-const TITLES = { country: 'Negara', actor: 'Aktor', character: 'Karakter', tag: 'Tag' };
+const TITLES = { country: 'Negara', character: 'Pemeran', actor: 'Kreator', tag: 'Tag' };
+const TYPE_NAMES = { video: 'Video', gif: 'GIF', image: 'Gambar' };
 const NONE = {};
-
-function Chip({ label, active, onPress }) {
-  return (
-    <Pressable style={[styles.chip, active && styles.chipActive]} onPress={onPress}>
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/** Satu baris saringan; ketuk chip yang aktif untuk melepasnya. */
-function FilterRow({ title, options, value, onChange }) {
-  if (!options.length) return null;
-  return (
-    <View style={styles.filterRow}>
-      <Text style={styles.filterTitle}>{title}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.chips}>
-        {options.map((o) => (
-          <Chip
-            key={o.id}
-            label={o.name}
-            active={value === o.id}
-            onPress={() => onChange(value === o.id ? undefined : o.id)}
-          />
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
 
 /**
  * Cari dan saring daftar ReelOFF yang sudah ada di HP (tanpa request ke server). Tanpa kata
@@ -58,24 +38,42 @@ function FilterRow({ title, options, value, onChange }) {
 export default function CloudSearchModal({ visible, onClose, db, series, hidden, onPlay }) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState(NONE);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   // Tiap kali dibuka, mulai bersih.
   useEffect(() => {
     if (!visible) return;
     setQuery('');
     setFilters(NONE);
+    setPanelOpen(false);
   }, [visible]);
 
-  const facets = useMemo(
-    () => (visible && db ? labelFacets(db, hidden) : null),
-    [visible, db, hidden]
-  );
+  const groups = useMemo(() => {
+    if (!visible || !db) return [];
+    const counts = labelCounts(db, hidden);
+    return [
+      {
+        key: 'type',
+        title: 'Tipe media',
+        options: MEDIA_TYPES.map((id) => ({ id, name: TYPE_NAMES[id] })),
+      },
+      { key: 'dim', title: 'Jenis', options: DIMS.map((id) => ({ id, name: id })) },
+      ...Object.entries(labelFacets(db, hidden))
+        .filter(([, list]) => list.length)
+        .map(([key, list]) => ({
+          key,
+          title: TITLES[key],
+          options: list.map((l) => ({ id: l.id, name: l.name, count: counts.get(l.id) })),
+        })),
+    ];
+  }, [visible, db, hidden]);
+  const active = Object.values(filters).filter((v) => v !== undefined).length;
   const results = useMemo(
     () => (visible && db ? searchMedia(db, series, hidden, { query, ...filters }) : []),
     [visible, db, series, hidden, query, filters]
   );
 
-  const set = (key) => (value) => setFilters((prev) => ({ ...prev, [key]: value }));
+  const set = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }));
 
   const play = (startId) =>
     onPlay({
@@ -86,7 +84,7 @@ export default function CloudSearchModal({ visible, onClose, db, series, hidden,
 
   const renderRow = ({ item: m }) => {
     const parts = m.part_no != null ? series.get(m.series_id)?.length : 0;
-    const kind = parts ? `Playlist · ${parts} part` : m.kind === 'video' ? 'Video' : 'Gambar';
+    const kind = parts ? `Playlist · ${parts} part` : TYPE_NAMES[mediaType(m)];
     return (
       <TouchableOpacity style={styles.row} onPress={() => play(m.id)} activeOpacity={0.7}>
         <Image
@@ -115,40 +113,46 @@ export default function CloudSearchModal({ visible, onClose, db, series, hidden,
               <Ionicons name="chevron-down" size={22} color="#fff" />
             </TouchableOpacity>
             <View style={styles.inputWrap}>
-              <Ionicons name="search" size={16} color="#888" />
+              <Ionicons name="search" size={16} color={C.muted} />
               <TextInput
                 style={styles.input}
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Cari nama, aktor, tag"
-                placeholderTextColor="#666"
+                placeholder="Cari nama, pemeran, tag"
+                placeholderTextColor={C.muted}
                 autoCorrect={false}
                 returnKeyType="search"
               />
               {!!query && (
                 <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={18} color="#888" />
+                  <Ionicons name="close-circle" size={18} color={C.muted} />
                 </Pressable>
               )}
             </View>
+            <TouchableOpacity
+              style={styles.back}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPanelOpen((v) => !v);
+              }}
+              hitSlop={8}>
+              <Ionicons
+                name={active || panelOpen ? 'filter-circle' : 'filter'}
+                size={24}
+                color={active || panelOpen ? C.accent : C.muted}
+              />
+              {active > 0 && <Text style={styles.badge}>{active}</Text>}
+            </TouchableOpacity>
           </View>
 
-          <FilterRow
-            title="Jenis"
-            options={DIMS.map((d) => ({ id: d, name: d }))}
-            value={filters.dim}
-            onChange={set('dim')}
-          />
-          {facets &&
-            Object.entries(facets).map(([type, options]) => (
-              <FilterRow
-                key={type}
-                title={TITLES[type]}
-                options={options}
-                value={filters[type]}
-                onChange={set(type)}
-              />
-            ))}
+          {panelOpen && (
+            <FilterPanel
+              groups={groups}
+              values={filters}
+              onChange={set}
+              onReset={() => setFilters(NONE)}
+            />
+          )}
 
           <View style={styles.countRow}>
             <Text style={styles.filterTitle}>Hasil ({results.length})</Text>
@@ -174,7 +178,7 @@ export default function CloudSearchModal({ visible, onClose, db, series, hidden,
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
+  root: { flex: 1, backgroundColor: C.bg },
   fill: { flex: 1 },
   bar: {
     flexDirection: 'row',
@@ -192,16 +196,16 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
     borderRadius: 20,
-    backgroundColor: '#1a1a1a',
+    backgroundColor: C.input,
   },
   input: { flex: 1, color: '#fff', fontSize: 15, paddingVertical: 0 },
   filterRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingTop: 8 },
-  filterTitle: { color: '#777', fontSize: 12, fontWeight: '700', width: 70 },
+  filterTitle: { color: C.muted, fontSize: 12, fontWeight: '700', width: 70 },
   chips: { gap: 8, paddingRight: 14 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: '#1a1a1a' },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: C.input },
   chipActive: { backgroundColor: '#fff' },
   chipText: { color: '#aaa', fontSize: 13, fontWeight: '600' },
-  chipTextActive: { color: '#000' },
+  chipTextActive: { color: C.bg },
   countRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -221,9 +225,10 @@ const styles = StyleSheet.create({
   },
   playAllText: { color: '#000', fontSize: 13, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 14 },
-  thumb: { width: 56, height: 56, borderRadius: 8, backgroundColor: '#1a1a1a' },
+  thumb: { width: 56, height: 56, borderRadius: 8, backgroundColor: C.input },
   rowText: { flex: 1 },
   title: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  sub: { color: '#888', fontSize: 12, marginTop: 3 },
+  sub: { color: C.muted, fontSize: 12, marginTop: 3 },
   empty: { color: '#999', textAlign: 'center', padding: 36 },
+  badge: { position: 'absolute', top: 2, right: 2, color: '#fff', fontSize: 10, fontWeight: '800' },
 });
