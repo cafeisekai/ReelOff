@@ -6,7 +6,7 @@
 // How a file is fetched (blocks, several connections, retries) is in downloadEngine.js; this
 // file connects it to the phone: files, notifications, the list of downloads on screen.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as Legacy from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
 import * as Notifications from 'expo-notifications';
@@ -29,6 +29,7 @@ import {
   notificationsAllowed,
   requestNotifications,
 } from './downloadSettings';
+import Files from './files';
 
 const STORE_KEY = '@reeloff_downloads_v1';
 const CHANNEL = 'downloads';
@@ -213,15 +214,10 @@ async function ensureDirPath(path) {
 
 const takenNames = new Map(); // folder -> names given out this session
 
-function pickName(dir, filename) {
+async function pickName(dir, filename) {
   let taken = takenNames.get(dir);
   if (!taken) {
-    taken = new Set();
-    try {
-      for (const entry of new Directory(fileUri(dir)).list()) taken.add(entry.name);
-    } catch (_) {
-      /* the folder does not exist yet */
-    }
+    taken = new Set(await Files.list(dir).catch(() => []));
     takenNames.set(dir, taken);
   }
   const name = uniqueName(safeName(filename), taken);
@@ -229,29 +225,30 @@ function pickName(dir, filename) {
   return name;
 }
 
-/** Folder mode (with access) or gallery mode (without); decided per file when it starts. */
+/**
+ * Where a file goes, decided when it starts. It is always downloaded into the app's cache;
+ * with folder access it is then moved to the chosen folder, without it saved to the gallery.
+ */
 async function resolveTarget(file) {
   if (file.target) return file.target; // kept on resume: same name, same place
   const root = await loadRoot();
-  if (await folderAccess(root)) {
+  const base = `${cacheDir()}/${file.key.replace(/[^\w-]/g, '_')}`;
+  const ext = (file.filename.match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0];
+  let name = safeName(file.filename);
+  let final = null;
+  if (await folderAccess()) {
     const dir = `${root}/${subfolderFor(file.kind)}`;
-    await ensureDirPath(dir);
-    const name = pickName(dir, file.filename);
-    file.target = {
-      mode: 'folder',
-      dir,
-      name,
-      final: `${dir}/${name}`,
-      tmp: `${dir}/${name}.part`,
-    };
-  } else {
-    const base = `${cacheDir()}/${file.key.replace(/[^\w-]/g, '_')}`;
-    const ext = (file.filename.match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0];
-    // Galeri memakai nama file sementara apa adanya, jadi beri nama aslinya.
-    const name = safeName(file.filename);
-    const full = name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
-    file.target = { mode: 'gallery', name, tmp: `${base}/${encodeURIComponent(full)}` };
+    name = await pickName(dir, file.filename);
+    final = `${dir}/${name}`;
   }
+  // Galeri memakai nama file sementara apa adanya, jadi beri nama aslinya.
+  const full = name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
+  file.target = {
+    mode: final ? 'folder' : 'gallery',
+    name,
+    final,
+    tmp: `${base}/${encodeURIComponent(full)}`,
+  };
   return file.target;
 }
 
@@ -315,7 +312,7 @@ async function assemble(file, parts) {
 async function finishFile(file) {
   const t = file.target;
   if (t.mode === 'folder') {
-    new File(fileUri(t.tmp)).move(new File(fileUri(t.final)));
+    await Files.moveFile(fileUri(t.tmp), t.final);
   } else {
     await MediaLibrary.saveToLibraryAsync(fileUri(t.tmp));
     await Legacy.deleteAsync(fileUri(t.tmp), { idempotent: true }).catch(() => {});
@@ -468,8 +465,7 @@ export async function enqueue({ title, files }) {
     notifyOn = await requestNotifications();
   }
   // Folder mode needs no permission here; gallery mode does.
-  const root = await loadRoot();
-  if (!(await folderAccess(root))) {
+  if (!(await folderAccess())) {
     const perm = await MediaLibrary.requestPermissionsAsync().catch(() => null);
     if (!perm || perm.status !== 'granted') {
       job.status = 'error';

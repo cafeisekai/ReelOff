@@ -5,11 +5,12 @@
 // Without it, downloads go to the gallery as before. (Writing large files into a folder
 // picked with the system picker is not possible: that route cannot stream a file in.)
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File } from 'expo-file-system';
+import { Directory } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import { Linking } from 'react-native';
 
 import { treeUriToPath } from './downloadPlan';
+import Files from './files';
 
 const ROOT_KEY = '@reeloff_download_root';
 export const DEFAULT_ROOT = '/storage/emulated/0/Download/ReelOFF';
@@ -32,18 +33,9 @@ export async function pickRoot() {
   return path;
 }
 
-/** True when the app can create files in `root` (i.e. "All files access" is on). */
-export async function folderAccess(root) {
-  try {
-    const dir = new Directory(`file://${root}`);
-    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
-    const probe = new File(dir, '.reeloff-write-test');
-    probe.create({ overwrite: true });
-    probe.delete();
-    return true;
-  } catch (_) {
-    return false;
-  }
+/** True when the app can create files in shared folders ("All files access" is on). */
+export async function folderAccess() {
+  return !!Files?.hasAllFilesAccess();
 }
 
 /** Opens the system screen where "All files access" is switched on for the app. */

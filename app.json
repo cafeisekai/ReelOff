@@ -62,7 +62,13 @@
           }
         }
       ],
-      "expo-notifications"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#5865F2"
+        }
+      ]
     ],
     "extra": {
       "eas": {
