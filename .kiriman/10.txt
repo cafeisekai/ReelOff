@@ -1,0 +1,1571 @@
++    await shot(page, `pengaturan-yangbaru-${theme}`);
++    await back();
++
++    await row('Lisensi dan kredit').click();
++    await page.getByText('OffReel', { exact: true }).waitFor();
++    await shot(page, `pengaturan-lisensi-${theme}`);
++    await back();
++
++    await row('Ekspor').click();
++    await shot(page, `pengaturan-ekspor-${theme}`);
++    await close();
++
++    await page.route('https://github.com/**', (r) =>
++      r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: latest })
++    );
++    await row('Versi').click();
++    await page.getByText('ReelOFF 3.1.0').waitFor();
++    await shot(page, `pengaturan-pembaruan-${theme}`);
++    await page.getByText('Nanti', { exact: true }).click();
++    await page.waitForTimeout(300);
++    const later = await page.evaluate(() => localStorage.getItem('@reeloff_update_later'));
++    assert.equal(JSON.parse(later).versionCode, 30100);
++    await page.context().close();
++  }
++
++  // Data seluler + hemat data: bertanya dulu sebelum mengunduh pembaruan.
++  const hemat = await open({
++    files,
++    network: 'CELLULAR',
++    storage: { '@reeloff_data_saver': '1' },
++  });
++  await hemat.route('https://github.com/**', (r) =>
++    r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: latest })
++  );
++  await hemat.getByRole('tab', { name: 'Pengaturan', exact: true }).click();
++  await hemat.getByRole('button', { name: 'Versi', exact: true }).click();
++  await hemat.getByText('Perbarui', { exact: true }).click();
++  await hemat.getByText('Kamu memakai data seluler.', { exact: false }).waitFor();
++  await shot(hemat, 'pengaturan-pembaruan-seluler');
++  await hemat.context().close();
++
++  // Versi baru pertama kali terbuka: "Yang baru" tampil sekali.
++  const naik = await open({ files, storage: { '@reeloff_seen_version': '29000' } });
++  await naik.getByText('Pembaruan dalam aplikasi').waitFor();
++  await naik.context().close();
++};
+diff --git a/tools/ui-test/adegan/pustaka.mjs b/tools/ui-test/adegan/pustaka.mjs
+new file mode 100644
+index 0000000..aba4541
+--- /dev/null
++++ b/tools/ui-test/adegan/pustaka.mjs
+@@ -0,0 +1,193 @@
++// Disukai, Koleksi, isi koleksi, halaman kreator, riwayat, dan lembar simpan.
++// Layar yang pintunya dibuat paket lain dibuka lewat konteks navigasi (dicari di pohon React),
++// jadi adegan ini tidak butuh perubahan kode aplikasi.
++import assert from 'node:assert/strict';
++
++const KEY = '@reeloff_collections_v1';
++const thumb = (id) => `https://archive.org/download/tiruan/${id}_p.webp`;
++const record = (key, extra = {}) => ({
++  key,
++  source: key.startsWith('local-') ? 'local' : 'cloud',
++  kind: 'video',
++  filename: `Media ${key}.mp4`,
++  channelName: 'Contoh',
++  thumb: thumb(key),
++  width: 1920,
++  height: 1080,
++  savedAt: Date.now(),
++  ...extra,
++});
++const saved = (liked, custom = []) => {
++  const keys = [...liked, ...custom.flatMap((c) => c.keys)];
++  return JSON.stringify({
++    v: 1,
++    collections: [{ id: 'liked', name: 'Disukai', builtin: true, keys: liked }, ...custom],
++    records: Object.fromEntries(keys.map((k) => [k, record(k)])),
++  });
++};
++const FULL = saved(
++  ['m001', 'm002', 'm003', 'm006', 'm018', 'm019', 'm999'],
++  [
++    { id: 'c-a', name: 'Favorit malam', keys: ['m002', 'm004', 'm020', 'm021'] },
++    { id: 'c-b', name: 'Tonton nanti', keys: ['m003', 'm999'] },
++    { id: 'c-c', name: 'Koleksi kosong', keys: [] },
++  ]
++);
++const HOUR = 3_600_000;
++const history = JSON.stringify(
++  [
++    ['m001', 0],
++    ['m002', HOUR / 60],
++    ['m003', 24 * HOUR],
++    ['m006', 25 * HOUR],
++    ['m019', 96 * HOUR],
++  ].map(([k, ago]) => record(k, { savedAt: Date.now() - ago }))
++);
++
++// Menjalankan `fn(fiber)` pada pohon React sampai mengembalikan nilai.
++const FIND = `window.__cari = (fn) => {
++  const root = document.getElementById('root');
++  const key = Object.keys(root).find((k) => k.startsWith('__reactContainer'));
++  const todo = [root[key].stateNode.current];
++  while (todo.length) {
++    const f = todo.pop();
++    const out = fn(f);
++    if (out) return out;
++    if (f.sibling) todo.push(f.sibling);
++    if (f.child) todo.push(f.child);
++  }
++};`;
++const nav = (page, method, ...args) =>
++  page.evaluate(
++    ([method, args]) => {
++      const value = window.__cari(
++        (f) => f.memoizedProps?.value?.setHomeTab && f.memoizedProps.value
++      );
++      value[method](...args);
++    },
++    [method, args]
++  );
++const stored = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
++const keysOf = async (page, id) => (await stored(page)).collections.find((c) => c.id === id).keys;
++const hold = async (page, target) => {
++  const box = await target.boundingBox();
++  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
++  await page.mouse.down();
++  await page.waitForTimeout(800);
++  await page.mouse.up();
++};
++const button = (page, name) => page.getByRole('button', { name, exact: true }).last();
++const cells = (page) => page.getByTestId('media-cell').filter({ visible: true });
++const pause = (page, ms = 500) => page.waitForTimeout(ms);
++
++export default async ({ open, shot }) => {
++  for (const theme of ['light', 'dark']) {
++    const t = theme === 'light' ? 'terang' : 'gelap';
++    const start = (storage) => open({ theme, first: 'm001', storage, init: FIND });
++
++    let page = await start({ [KEY]: FULL, '@reeloff_history_v1': history });
++    await nav(page, 'setHomeTab', 'liked');
++    await pause(page, 900);
++    await shot(page, `pustaka-disukai-${t}`);
++    await hold(page, cells(page).nth(0));
++    await cells(page).nth(1).click();
++    await shot(page, `pustaka-disukai-pilih-${t}`);
++    await button(page, 'Batal suka').click();
++    await pause(page);
++    assert.deepEqual(await keysOf(page, 'liked'), ['m003', 'm006', 'm018', 'm019', 'm999']);
++    await button(page, 'Bersihkan').click();
++    await pause(page);
++    await shot(page, `pustaka-bersihkan-${t}`);
++    await button(page, 'Bersihkan').click();
++    await pause(page);
++    assert.deepEqual(await keysOf(page, 'liked'), ['m003', 'm006', 'm018', 'm019']);
++    await button(page, 'Tampilkan sebagai daftar').click();
++    await pause(page);
++    await shot(page, `pustaka-disukai-daftar-${t}`);
++
++    await page.getByRole('tab', { name: 'Koleksi', exact: true }).click();
++    await pause(page, 900);
++    await shot(page, `pustaka-koleksi-${t}`);
++    await hold(page, button(page, 'Tonton nanti'));
++    await pause(page);
++    await shot(page, `pustaka-koleksi-menu-${t}`);
++    await page.getByText('Naikkan urutan').click();
++    await pause(page);
++    assert.equal((await stored(page)).collections[1].id, 'c-b');
++    await page.getByText('Ganti nama', { exact: true }).click();
++    await page.getByPlaceholder('Nama koleksi').fill('Nanti saja');
++    await button(page, 'Simpan').click();
++    await pause(page);
++    assert.equal((await stored(page)).collections[1].name, 'Nanti saja');
++    await hold(page, button(page, 'Koleksi kosong'));
++    await pause(page);
++    await page.getByText('Hapus koleksi', { exact: true }).click();
++    await pause(page);
++    await button(page, 'Hapus').click();
++    await pause(page);
++    assert.equal((await stored(page)).collections.length, 3);
++    await button(page, 'Buat koleksi').click();
++    await pause(page);
++    await page.getByPlaceholder('Nama koleksi').fill('Baru');
++    await shot(page, `pustaka-koleksi-buat-${t}`);
++    await button(page, 'Buat').click();
++    await pause(page);
++    assert.equal((await stored(page)).collections.at(-1).name, 'Baru');
++
++    await button(page, 'Favorit malam').click();
++    await pause(page, 900);
++    await shot(page, `pustaka-isi-koleksi-${t}`);
++    await hold(page, page.getByRole('button', { name: 'Video Tegak', exact: true }).last());
++    await shot(page, `pustaka-isi-koleksi-pilih-${t}`);
++    await button(page, 'Keluarkan').click();
++    await pause(page);
++    assert.deepEqual(await keysOf(page, 'c-a'), ['m004', 'm020', 'm021']);
++
++    await nav(page, 'open', 'creator', { id: 5 });
++    await pause(page, 1200);
++    await shot(page, `pustaka-kreator-${t}`);
++    await nav(page, 'back');
++    await nav(page, 'open', 'creator', { id: null });
++    await pause(page, 900);
++    await shot(page, `pustaka-tanpa-kreator-${t}`);
++    await nav(page, 'back');
++
++    await nav(page, 'open', 'history');
++    await pause(page, 900);
++    await shot(page, `pustaka-riwayat-${t}`);
++    await button(page, 'Hapus dari riwayat').click();
++    await button(page, 'Hapus semua riwayat').click();
++    await pause(page);
++    await button(page, 'Hapus semua').click();
++    await pause(page);
++    await shot(page, `pustaka-riwayat-kosong-${t}`);
++    assert.equal(await page.evaluate(() => localStorage.getItem('@reeloff_history_v1')), '[]');
++    await page.context().close();
++
++    page = await start({});
++    await nav(page, 'setHomeTab', 'liked');
++    await pause(page);
++    await shot(page, `pustaka-disukai-kosong-${t}`);
++    await page.getByRole('tab', { name: 'Koleksi', exact: true }).click();
++    await pause(page);
++    await shot(page, `pustaka-koleksi-kosong-${t}`);
++
++    // Lembar simpan dibuka dari tombol simpan di feed.
++    await nav(page, 'setHomeTab', 'feed');
++    await pause(page, 900);
++    await page.evaluate(() => {
++      const icon = window.__cari((f) => /^bookmark/.test(f.memoizedProps?.name) && f.child && f);
++      let f = icon;
++      while (!(f.stateNode instanceof Element)) f = f.child;
++      f.stateNode.click();
++    });
++    await pause(page);
++    await page.getByText('Koleksi baru').click();
++    await page.getByPlaceholder('Nama koleksi').fill('Simpanan');
++    await button(page, 'Buat').click();
++    await pause(page);
++    assert.equal((await stored(page)).collections.at(-1).keys[0], 'm001');
++    await shot(page, `pustaka-simpan-${t}`);
++    await page.context().close();
++  }
++};
+diff --git a/tools/ui-test/adegan/unduhan.mjs b/tools/ui-test/adegan/unduhan.mjs
+new file mode 100644
+index 0000000..883928a
+--- /dev/null
++++ b/tools/ui-test/adegan/unduhan.mjs
+@@ -0,0 +1,90 @@
++// Layar Unduhan: kosong dan berisi keempat kelompok, terang dan gelap.
++import assert from 'node:assert/strict';
++
++const files = `({hasAllFilesAccess:()=>true,list:async()=>[],moveFile:async()=>"",dirSize:async()=>187000000,canInstall:()=>true,openInstallSettings(){},installApk:async()=>{},setPrivacy(){}})`;
++const root = '/storage/emulated/0/Download/ReelOFF';
++const MB = 1024 * 1024;
++const job = (id, title, status, extra = {}, file = {}) => ({
++  id,
++  title,
++  createdAt: 1,
++  finishedAt: 1,
++  status,
++  files: [
++    {
++      key: `${id}:0`,
++      uri: 'https://archive.org/download/tahan/file.mp4',
++      id: extra.media || 'm001',
++      filename: `${title}.mp4`,
++      kind: 'video',
++      size: 40 * MB,
++      total: 40 * MB,
++      bytes: status === 'done' ? 40 * MB : 12 * MB,
++      status,
++      ...file,
++    },
++  ],
++  ...extra,
++});
++const jobs = [
++  job('a', 'Video Berjalan', 'waiting', { media: 'm002' }),
++  job('b', 'Video Menunggu Wi-Fi', 'waiting', { media: 'm003' }, { bytes: 0 }),
++  job('c', 'Video Dijeda dengan nama yang cukup panjang sekali', 'paused', { media: 'm004' }),
++  job(
++    'd',
++    'Video Selesai',
++    'done',
++    { media: 'm001' },
++    { target: { mode: 'folder', final: `${root}/Video/Video Selesai.mp4` } }
++  ),
++  job('e', 'Video Gagal', 'error', { media: 'm005', error: 'Gagal mengunduh (HTTP 503)' }),
++  job('f', 'Video Dibatalkan', 'cancelled', { media: 'm006' }),
++];
++
++export default async ({ open, shot }) => {
++  for (const theme of ['light', 'dark']) {
++    const empty = await open({ theme, files });
++    await empty.getByRole('tab', { name: 'Unduhan', exact: true }).click();
++    await empty.getByText('Belum ada unduhan').waitFor();
++    await shot(empty, `unduhan-kosong-${theme}`);
++    await empty.context().close();
++
++    const page = await open({
++      theme,
++      files: files.replace('list:async()=>[]', 'list:async()=>["Video Selesai.mp4"]'),
++      network: 'CELLULAR',
++      storage: {
++        '@reeloff_data_saver': '1',
++        '@reeloff_downloads_v1': JSON.stringify(jobs),
++      },
++    });
++    // Alamat yang tidak pernah dijawab: unduhan tetap berstatus "Mengunduh".
++    await page.route('https://archive.org/download/tahan/**', () => {});
++    await page.getByRole('tab', { name: 'Unduhan', exact: true }).click();
++    await page.getByText('Menunggu Wi-Fi').first().waitFor();
++    await page.getByRole('button', { name: 'Unduh sekarang' }).first().click();
++    await page.getByText('Berjalan', { exact: true }).waitFor();
++    await page.waitForTimeout(800);
++    await shot(page, `unduhan-isi-${theme}`);
++
++    // Ketuk yang selesai: tab Lokal, lalu pemutar.
++    await page.getByRole('button', { name: 'Video Selesai', exact: true }).click();
++    await page.waitForTimeout(800);
++    await shot(page, `unduhan-putar-${theme}`);
++    await page.context().close();
++  }
++
++  // Di Wi-Fi, yang menunggu lanjut sendiri saat aplikasi dibuka.
++  const wifi = await open({
++    files,
++    storage: {
++      '@reeloff_data_saver': '1',
++      '@reeloff_downloads_v1': JSON.stringify([job('g', 'Video Lanjut', 'waiting')]),
++    },
++  });
++  await wifi.route('https://archive.org/download/tahan/**', () => {});
++  await wifi.getByRole('tab', { name: 'Unduhan', exact: true }).click();
++  await wifi.getByText('Mengunduh', { exact: true }).waitFor();
++  assert.equal(await wifi.getByText('Menunggu Wi-Fi').count(), 0);
++  await wifi.context().close();
++};
+diff --git a/tools/ui-test/data.mjs b/tools/ui-test/data.mjs
+new file mode 100644
+index 0000000..5df7e3f
+--- /dev/null
++++ b/tools/ui-test/data.mjs
+@@ -0,0 +1,79 @@
++// Data tiruan untuk potret. Tidak ada nama media sungguhan di sini.
++const label = (id, type, name, avatar = null) => ({ t: 'label', id, type, name, avatar, rev: 1 });
++export const labels = [
++  label(1, 'country', 'Jepang'),
++  label(2, 'country', 'Indonesia'),
++  label(3, 'character', 'Pemeran A'),
++  label(4, 'character', 'Pemeran B'),
++  label(5, 'actor', 'Studio Awan', 'aaaaaaaaaaaaaaaa'),
++  label(6, 'actor', 'Kreator Senja', 'bbbbbbbbbbbbbbbb'),
++  label(7, 'actor', 'Tanpa Foto'),
++  ...'Pantai Kota Hujan Malam Musik Tari Lucu Santai Hutan Gunung Kereta Kucing'
++    .split(' ')
++    .map((n, i) => label(20 + i, 'tag', n)),
++];
++let n = 0;
++const media = (name, extra = {}) => {
++  n += 1;
++  const id = `m${String(n).padStart(3, '0')}`;
++  const file = `${id}.${extra.kind === 'image' ? 'jpg' : 'mp4'}`;
++  return {
++    t: 'media',
++    id,
++    folder_id: 'f1',
++    name,
++    kind: 'video',
++    dim: '2D',
++    store: 'ia',
++    item: 'tiruan',
++    file,
++    series_id: null,
++    part_no: null,
++    animated: 0,
++    width: 1920,
++    height: 1080,
++    size: 42_000_000,
++    labels: [1, 5, 20],
++    created_at: 1_790_000_000 + n * 86_400,
++    rev: 1,
++    ...extra,
++  };
++};
++export const items = [
++  { t: 'folder', id: 'f1', name: 'Contoh', rev: 1 },
++  ...labels,
++  media('Video Mendatar.mp4', { labels: [1, 3, 5, 20, 21] }),
++  media('Video Tegak.mp4', { width: 1080, height: 1920, labels: [2, 6], dim: '3D' }),
++  media('Gambar Besar.jpg', { kind: 'image', width: 6000, height: 4000, labels: [1, 7] }),
++  media('Tagar Panjang Sekali.mp4', {
++    labels: [1, 2, 3, 4, 5, 6, ...labels.filter((l) => l.type === 'tag').map((l) => l.id)],
++  }),
++  media('Tanpa Kreator.mp4', { labels: [22], dim: 'Real' }),
++  ...Array.from({ length: 12 }, (_, i) =>
++    media(`Serial Contoh part ${i + 1}.mp4`, { series_id: 's1', part_no: i + 1, labels: [1, 5] })
++  ),
++  media('Gerak Pendek.gif', {
++    kind: 'image',
++    file: 'g1.gif',
++    animated: 1,
++    width: 600,
++    height: 600,
++    labels: [2, 6, 30],
++  }),
++  ...Array.from({ length: 18 }, (_, i) =>
++    media(`Contoh ${String.fromCharCode(65 + i)}.${i % 3 ? 'mp4' : 'jpg'}`, {
++      kind: i % 3 ? 'video' : 'image',
++      dim: ['2D', '3D', 'Real'][i % 3],
++      width: i % 2 ? 1080 : 1920,
++      height: i % 2 ? 1920 : 1080,
++      labels: [1 + (i % 2), 3 + (i % 2), 5 + (i % 3), 20 + (i % 12)],
++    })
++  ),
++];
++export const syncPage = {
++  head: 1,
++  base: 'https://archive.org/download',
++  more: false,
++  next: { rev: 1, id: 'z' },
++  items,
++};
+diff --git a/tools/ui-test/jalankan.sh b/tools/ui-test/jalankan.sh
+new file mode 100755
+index 0000000..70e0e58
+--- /dev/null
++++ b/tools/ui-test/jalankan.sh
+@@ -0,0 +1,24 @@
++#!/usr/bin/env bash
++# Memotret tampilan tanpa HP. Pakai: tools/ui-test/jalankan.sh [adegan ...]
++#   adegan = nama berkas di tools/ui-test/adegan (tanpa .mjs); kosong = semua.
++#   UI_BUILD = folder salinan kerja (bawaan /tmp/ui-<nama folder repo>), UI_OUT = folder potret.
++#   UI_SKIP_BUILD=1 = pakai hasil bundel terakhir.
++set -euo pipefail
++ROOT=$(cd "$(dirname "$0")/../.." && pwd)
++export UI_BUILD=${UI_BUILD:-/tmp/ui-$(basename "$ROOT")}
++export UI_OUT=${UI_OUT:-$UI_BUILD/potret}
++mkdir -p "$UI_BUILD" "$UI_OUT"
++if [ -z "${UI_SKIP_BUILD:-}" ]; then
++  (cd "$UI_BUILD" && rm -rf src modules tools assets App.js)
++  tar -C "$ROOT" -cf - App.js index.js app.json src modules tools assets | tar -C "$UI_BUILD" -xf -
++  cp "$ROOT/tools/ui-test/metro.config.js" "$UI_BUILD/metro.config.js"
++  node -e '
++    const p=require(process.argv[1]+"/package.json");
++    Object.assign(p.dependencies,{"react-dom":"19.1.0","react-native-web":"~0.21.0","@expo/metro-runtime":"~6.1.2"});
++    require("fs").writeFileSync(process.argv[2]+"/package.json",JSON.stringify(p,null,2))' "$ROOT" "$UI_BUILD"
++  cd "$UI_BUILD"
++  pnpm install --no-frozen-lockfile --prefer-offline >/dev/null
++  # Satu bundel pada satu waktu: beberapa cabang bisa diuji bersamaan di mesin yang sama.
++  flock /tmp/ui-test.lock npx expo export -p web --output-dir dist
++fi
++cd "$ROOT" && node tools/ui-test/potret.mjs "$@"
+diff --git a/tools/ui-test/metro.config.js b/tools/ui-test/metro.config.js
+new file mode 100644
+index 0000000..a95def7
+--- /dev/null
++++ b/tools/ui-test/metro.config.js
+@@ -0,0 +1,24 @@
++/* eslint-env node */
++// Hanya dipakai di salinan kerja uji tampilan (lihat jalankan.sh), bukan di aplikasi.
++const { getDefaultConfig } = require('expo/metro-config');
++const path = require('path');
++
++const config = getDefaultConfig(__dirname);
++const t = (f) => path.join(__dirname, 'tools/ui-test/tiruan', f);
++const MOCK = {
++  'expo-file-system': t('file-system.js'),
++  'expo-file-system/legacy': t('kosong.js'),
++  'expo-media-library': t('kosong.js'),
++  'expo-notifications': t('kosong.js'),
++  'expo-secure-store': t('kosong.js'),
++  'expo-network': t('network.js'),
++};
++config.resolver.resolveRequest = (ctx, name, platform) => {
++  if (platform === 'web') {
++    if (MOCK[name]) return { type: 'sourceFile', filePath: MOCK[name] };
++    if (/(^|\/)data\/files$|^\.\/files$/.test(name))
++      return { type: 'sourceFile', filePath: t('files.js') };
++  }
++  return ctx.resolveRequest(ctx, name, platform);
++};
++module.exports = config;
+diff --git a/tools/ui-test/potret.mjs b/tools/ui-test/potret.mjs
+new file mode 100644
+index 0000000..8360d86
+--- /dev/null
++++ b/tools/ui-test/potret.mjs
+@@ -0,0 +1,183 @@
++// Membuka hasil `expo export -p web` dengan Playwright dan menjalankan adegan.
++// Adegan: tools/ui-test/adegan/<nama>.mjs dengan
++//   export default async ({ open, shot }) => {
++//     const page = await open({ theme: 'dark', first: 'm001', storage: {}, files: '({…})', network });
++//     await shot(page, 'nama-potret');
++//   }
++import { execFileSync } from 'node:child_process';
++import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
++import http from 'node:http';
++import { createRequire } from 'node:module';
++import path from 'node:path';
++
++import { syncPage } from './data.mjs';
++
++const require = createRequire(import.meta.url);
++const globalRoot = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
++const { chromium } = require(require.resolve('playwright', { paths: [globalRoot, process.cwd()] }));
++const BUILD = process.env.UI_BUILD;
++const OUT = process.env.UI_OUT;
++const here = new URL('.', import.meta.url).pathname;
++mkdirSync(OUT, { recursive: true });
++
++// Gambar dan video tiruan dibuat dengan ffmpeg.
++const media = path.join(BUILD, 'media');
++mkdirSync(media, { recursive: true });
++const make = (file, args) => {
++  const f = path.join(media, file);
++  if (!existsSync(f)) execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, f]);
++  return readFileSync(f);
++};
++const still = (w, h, i) =>
++  make(`p${w}x${h}-${i}.jpg`, [
++    '-f',
++    'lavfi',
++    '-i',
++    `gradients=s=${w}x${h}:c0=0x${['2b5876', 'ff7e5f', '11998e', '654ea3', 'cb356b', 'f7971e'][i]}:c1=0x${['4e4376', 'feb47b', '38ef7d', 'eaafc8', 'bd3f32', 'ffd200'][i]}:x0=0:y0=0:x1=${w}:y1=${h}:d=1`,
++    '-frames:v',
++    '1',
++  ]);
++const clip = (w, h) =>
++  make(`v${w}x${h}.webm`, [
++    '-f',
++    'lavfi',
++    '-i',
++    `testsrc2=s=${w}x${h}:r=12:d=41`,
++    '-c:v',
++    'libvpx',
++    '-b:v',
++    '200k',
++    '-deadline',
++    'realtime',
++    '-cpu-used',
++    '8',
++  ]);
++
++const TYPES = {
++  html: 'text/html',
++  js: 'text/javascript',
++  ttf: 'font/ttf',
++  png: 'image/png',
++  json: 'application/json',
++};
++const server = http
++  .createServer((req, res) => {
++    const p = path.join(BUILD, 'dist', decodeURIComponent(req.url.split('?')[0]));
++    const f = existsSync(p) && !p.endsWith('/') ? p : path.join(BUILD, 'dist/index.html');
++    res.writeHead(200, { 'content-type': TYPES[f.split('.').pop()] || 'application/octet-stream' });
++    res.end(readFileSync(f));
++  })
++  .listen(0);
++const browser = await chromium.launch();
++const byId = Object.fromEntries(
++  syncPage.items.filter((i) => i.t === 'media').map((m) => [m.id, m])
++);
++const errors = [];
++
++/**
++ * first: id media yang tampil pertama di feed (selain itu urutannya tetap seperti data).
++ * storage: isi AsyncStorage. files: kode JS untuk window.__files (modul Android tiruan).
++ */
++async function open({
++  theme = 'dark',
++  first,
++  storage = {},
++  files,
++  network,
++  sync = syncPage,
++  init,
++} = {}) {
++  const ctx = await browser.newContext({
++    viewport: { width: 412, height: 896 },
++    deviceScaleFactor: 2,
++    colorScheme: theme,
++    hasTouch: true,
++  });
++  const page = await ctx.newPage();
++  page.on('pageerror', (e) => errors.push(`${e.message}`));
++  await page.addInitScript(
++    ({ storage, files, network, init }) => {
++      for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
++      if (files) window.__files = (0, eval)(files);
++      window.__jaringan = network;
++      if (init) (0, eval)(init);
++      Math.random = () => 0.999999; // tanpa pengacakan
++    },
++    { storage, files, network, init }
++  );
++  const all = sync.items;
++  const at = first ? all.findIndex((i) => i.id === first) : -1;
++  const items = at < 0 ? all : [all[at], ...all.filter((_, i) => i !== at)];
++  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
++  page.syncCount = 0;
++  await page.route('**/v1/sync**', (r) => {
++    if (r.request().method() !== 'OPTIONS') page.syncCount += 1;
++    return r.fulfill({ headers: cors, json: { ...sync, items } });
++  });
++  await page.route('**/v1/avatar/**', (r) =>
++    r.fulfill({
++      headers: cors,
++      contentType: 'image/jpeg',
++      body: still(256, 256, r.request().url().includes('/5/') ? 0 : 4),
++    })
++  );
++  await page.route('https://archive.org/**', (r) => {
++    const f = r.request().url().split('/').pop();
++    const id = f.replace(/(_[pt])?\.[a-z0-9]+$/, '');
++    const m = byId[id] || { width: 600, height: 600 };
++    const tall = m.height > m.width;
++    if (/\.mp4$/.test(f)) {
++      const body = tall ? clip(360, 640) : clip(640, 360);
++      const range = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range || '');
++      const a = range ? Number(range[1]) : 0;
++      const b = range && range[2] ? Number(range[2]) : body.length - 1;
++      return r.fulfill({
++        status: range ? 206 : 200,
++        contentType: 'video/webm',
++        body: body.subarray(a, b + 1),
++        headers: {
++          ...cors,
++          'accept-ranges': 'bytes',
++          'content-range': `bytes ${a}-${b}/${body.length}`,
++        },
++      });
++    }
++    const i = Number(id.replace(/\D/g, '')) % 6;
++    return r.fulfill({
++      headers: cors,
++      contentType: 'image/jpeg',
++      body:
++        m.width === m.height ? still(600, 600, i) : tall ? still(540, 960, i) : still(960, 540, i),
++    });
++  });
++  await page.goto(`http://localhost:${server.address().port}/`);
++  await page.getByText('Beranda').waitFor({ timeout: 20000 });
++  await page.waitForTimeout(1200);
++  return page;
++}
++const shot = async (page, name) => {
++  await page.waitForTimeout(350);
++  await page.screenshot({ path: path.join(OUT, `${name}.jpg`), type: 'jpeg', quality: 85 });
++  console.log(`potret  ${name}`);
++};
++
++let names = process.argv.slice(2);
++if (!names.length)
++  names = readdirSync(path.join(here, 'adegan'))
++    .filter((f) => f.endsWith('.mjs'))
++    .map((f) => f.slice(0, -4));
++let gagal = 0;
++for (const name of names) {
++  errors.length = 0;
++  try {
++    await (await import(path.join(here, 'adegan', `${name}.mjs`))).default({ open, shot, browser });
++    if (errors.length) throw new Error(`Galat di halaman:\n${[...new Set(errors)].join('\n')}`);
++    console.log(`LULUS   ${name}`);
++  } catch (e) {
++    gagal += 1;
++    console.log(`GAGAL   ${name}: ${e.message}`);
++  }
++}
++await browser.close();
++server.close();
++process.exit(gagal ? 1 : 0);
+diff --git a/tools/ui-test/tiruan/file-system.js b/tools/ui-test/tiruan/file-system.js
+new file mode 100644
+index 0000000..8b05100
+--- /dev/null
++++ b/tools/ui-test/tiruan/file-system.js
+@@ -0,0 +1,44 @@
++// expo-file-system tiruan: berkas disimpan di memori.
++const store = (window.__berkas = window.__berkas || {});
++const join = (parts) => parts.map((p) => p?.uri || p).join('/');
++export class File {
++  constructor(...parts) {
++    this.uri = join(parts);
++  }
++  get name() {
++    return this.uri.split('/').pop();
++  }
++  get exists() {
++    return this.uri in store;
++  }
++  get size() {
++    return store[this.uri]?.length || 0;
++  }
++  create() {
++    store[this.uri] = '';
++  }
++  write(x) {
++    store[this.uri] = x;
++  }
++  async text() {
++    return store[this.uri];
++  }
++  textSync() {
++    return store[this.uri];
++  }
++  delete() {
++    delete store[this.uri];
++  }
++}
++export class Directory {
++  constructor(...parts) {
++    this.uri = join(parts);
++    this.exists = true;
++  }
++  create() {}
++  delete() {}
++  list() {
++    return [];
++  }
++}
++export const Paths = { cache: 'file:///cache', document: 'file:///document' };
+diff --git a/tools/ui-test/tiruan/files.js b/tools/ui-test/tiruan/files.js
+new file mode 100644
+index 0000000..2a40cf8
+--- /dev/null
++++ b/tools/ui-test/tiruan/files.js
+@@ -0,0 +1,2 @@
++// Modul Android ReeloffFiles tiruan. Adegan mengisinya lewat window.__files.
++module.exports = { __esModule: true, default: window.__files || null };
+diff --git a/tools/ui-test/tiruan/kosong.js b/tools/ui-test/tiruan/kosong.js
+new file mode 100644
+index 0000000..4585217
+--- /dev/null
++++ b/tools/ui-test/tiruan/kosong.js
+@@ -0,0 +1,13 @@
++// Modul HP yang tidak ada di web: fungsi apa pun mengembalikan izin aktif / nilai kosong.
++// Adegan bisa memalsukan izin ditolak dengan window.__izin = false.
++const fn = async () => {
++  const granted = window.__izin !== false;
++  return { granted, canAskAgain: true, status: granted ? 'granted' : 'denied' };
++};
++module.exports = new Proxy(
++  { __esModule: true, addNotificationResponseReceivedListener: () => ({ remove() {} }) },
++  {
++    get: (o, k) =>
++      k in o ? o[k] : /^[A-Z]/.test(String(k)) ? new Proxy({}, { get: () => 0 }) : fn,
++  }
++);
+diff --git a/tools/ui-test/tiruan/network.js b/tools/ui-test/tiruan/network.js
+new file mode 100644
+index 0000000..ab2fcdf
+--- /dev/null
++++ b/tools/ui-test/tiruan/network.js
+@@ -0,0 +1,3 @@
++export const NetworkStateType = { CELLULAR: 'CELLULAR', WIFI: 'WIFI' };
++export const getNetworkStateAsync = async () => ({ type: window.__jaringan || 'WIFI' });
++export const addNetworkStateListener = () => ({ remove() {} });
+diff --git a/tools/uji.mjs b/tools/uji.mjs
+new file mode 100644
+index 0000000..5392276
+--- /dev/null
++++ b/tools/uji.mjs
+@@ -0,0 +1,18 @@
++// pnpm test — menjalankan semua berkas di tools/uji/ dengan Node.
++import { spawnSync } from 'node:child_process';
++import { readdirSync } from 'node:fs';
++
++const dir = new URL('./uji/', import.meta.url);
++let gagal = 0;
++for (const file of readdirSync(dir)
++  .filter((f) => f.endsWith('.mjs'))
++  .sort()) {
++  const r = spawnSync(process.execPath, ['--no-warnings', new URL(file, dir).pathname], {
++    encoding: 'utf8',
++  });
++  const ok = r.status === 0;
++  if (!ok) gagal += 1;
++  console.log(`${ok ? 'LULUS' : 'GAGAL'}  ${file}`);
++  if (!ok) console.log(r.stdout + r.stderr);
++}
++process.exit(gagal ? 1 : 0);
+diff --git a/tools/uji/dasar.mjs b/tools/uji/dasar.mjs
+new file mode 100644
+index 0000000..f2e6360
+--- /dev/null
++++ b/tools/uji/dasar.mjs
+@@ -0,0 +1,66 @@
++// Setelan, navigasi, dan bentuk item.
++import assert from 'node:assert/strict';
++
++import { creatorsOf, toFeedItem } from '../../src/data/cloudData.js';
++import { clock, displayName, hashtagsOf, playlistCount } from '../../src/data/items.js';
++import { BACKUP_PREF_KEYS, defaultPrefs, readPref, writePref } from '../../src/data/prefs.js';
++import { canGoBack, initialNav, navReducer } from '../../src/shell/navState.js';
++
++assert.equal(defaultPrefs().fit, 'contain');
++assert.equal(readPref('speed', '2'), 2);
++assert.equal(readPref('speed', '2.0'), 1.5); // tidak dikenal: bawaan
++assert.equal(readPref('theme', 'ungu'), 'auto');
++assert.deepEqual(readPref('localFolders', writePref(['/a', '/b'])), ['/a', '/b']);
++assert.equal(readPref('localFolders', '{rusak'), null);
++assert.equal(readPref('dataSaver', writePref(true)), true);
++assert.ok(BACKUP_PREF_KEYS.includes('@offreel_default_fit'));
++assert.ok(!BACKUP_PREF_KEYS.includes('@reeloff_history_on'));
++
++let s = initialNav();
++assert.equal(canGoBack(s), false);
++s = navReducer(s, { type: 'tab', tab: 'settings' });
++s = navReducer(s, { type: 'open', name: 'cache' });
++assert.equal(s.stack.length, 1);
++s = navReducer(s, { type: 'back' });
++assert.equal(s.tab, 'settings');
++s = navReducer(s, { type: 'back' });
++assert.equal(s.tab, 'home');
++assert.equal(canGoBack(s), false);
++
++const db = {
++  base: 'https://x',
++  media: {},
++  folders: {},
++  labels: {
++    1: { id: 1, type: 'actor', name: 'Zed', avatar: 'aa11' },
++    2: { id: 2, type: 'actor', name: 'Ana' }, // server lama: tanpa isian avatar
++    3: { id: 3, type: 'tag', name: 'Tag 1' },
++    4: { id: 4, type: 'country', name: 'Jepang' },
++    5: { id: 5, type: 'character', name: 'Pemeran A' },
++  },
++};
++const m = (labels) => ({
++  id: 'a',
++  name: 'a.mp4',
++  file: 'a.mp4',
++  item: 'i',
++  kind: 'video',
++  dim: '2D',
++  labels,
++});
++assert.deepEqual(creatorsOf(db, m([])), []);
++assert.equal(creatorsOf(db, m([1]))[0].avatarUrl, 'https://api.cafeisekai.stream/v1/avatar/1/aa11');
++assert.deepEqual(
++  creatorsOf(db, m([1, 2, 99])).map((c) => c.name),
++  ['Ana', 'Zed']
++);
++assert.equal(creatorsOf(db, m([2]))[0].avatarUrl, null);
++assert.deepEqual(
++  hashtagsOf(toFeedItem(db, m([3, 1, 5, 4]))).map((h) => h.text),
++  ['2D', 'Jepang', 'Pemeran A', 'Tag 1']
++);
++assert.equal(displayName({ filename: 'Judul Bagus part 02.mp4', partNo: 2 }), 'Judul Bagus');
++assert.equal(displayName({ filename: 'Judul 2.mp4' }), 'Judul 2');
++assert.equal(playlistCount({ partStrong: true, partTotal: 12 }), 12);
++assert.equal(clock(18.9), '00:18');
++assert.equal(clock(3723), '1:02:03');
+diff --git a/scripts/test-cloud.mjs b/tools/uji/data.mjs
+similarity index 65%
+rename from scripts/test-cloud.mjs
+rename to tools/uji/data.mjs
+index 190a7da..723af9c 100644
+--- a/scripts/test-cloud.mjs
++++ b/tools/uji/data.mjs
+@@ -1,19 +1,15 @@
+-// node scripts/test-cloud.mjs
++// Daftar media dan koleksi.
+ import assert from 'node:assert/strict';
+ 
+ import {
+   emptyDb,
+   feedIds,
+-  labelCounts,
+-  labelFacets,
+-  playList,
+-  searchMedia,
+   mergeOrder,
+   seriesOf,
+   syncDb,
+   toFeedItem,
+-} from '../src/utils/cloudData.js';
+-import { snapshot } from '../src/utils/collections.js';
++} from '../../src/data/cloudData.js';
++import { snapshot } from '../../src/data/collections.js';
+ 
+ const media = (id, extra = {}) => ({
+   t: 'media',
+@@ -98,43 +94,6 @@ assert.deepEqual(Object.keys(r.db.media), ['n']);
+ assert.deepEqual(mergeOrder(['b', 'a', 'x'], ['a', 'b', 'c']), ['b', 'a', 'c']);
+ console.log('LULUS');
+ 
+-// Cari + saringan.
+-const lib = emptyDb();
+-lib.labels = {
+-  1: { id: 1, type: 'country', name: 'Jepang' },
+-  2: { id: 2, type: 'tag', name: 'warna' },
+-};
+-lib.media = Object.fromEntries(
+-  [
+-    media('a', { name: 'foto2.jpg', kind: 'image', labels: [1] }),
+-    media('b', { name: 'foto10.jpg', kind: 'image', dim: 'Real', labels: [] }),
+-    media('p2', { name: 'Uji.Part-02.mp4', series_id: 's', part_no: 2, labels: [1, 2] }),
+-    media('p1', { name: 'Uji.Part-01.mp4', series_id: 's', part_no: 1, labels: [] }),
+-  ].map((m) => [m.id, m])
+-);
+-const libSeries = seriesOf(lib);
+-const find = (f) => searchMedia(lib, libSeries, new Set(), f).map((m) => m.id);
+-assert.deepEqual(find(), ['a', 'b', 'p1']);
+-assert.deepEqual(find({ query: 'FOTO jepang' }), ['a']);
+-assert.deepEqual(find({ dim: 'Real' }), ['b']);
+-assert.deepEqual(find({ country: 1, tag: 2 }), ['p1']);
+-assert.deepEqual(find({ query: 'tidak ada' }), []);
+-assert.deepEqual(
+-  labelFacets(lib).country.map((l) => l.name),
+-  ['Jepang']
+-);
+-assert.deepEqual(
+-  playList(lib, libSeries, searchMedia(lib, libSeries, new Set(), { tag: 2 })).map((i) => i.id),
+-  ['p1', 'p2']
+-);
+-assert.deepEqual(find({ type: 'image' }), ['a', 'b']);
+-assert.deepEqual(find({ type: 'video' }), ['p1']);
+-assert.deepEqual(find({ type: 'gif' }), []);
+-lib.media.b.animated = 1;
+-assert.deepEqual(find({ type: 'gif' }), ['b']);
+-assert.equal(labelCounts(lib).get(1), 2);
+-console.log('LULUS cari');
+-
+ // Koleksi: hanya id yang dipakai untuk mencari lagi, tautan tidak disimpan.
+ const rec = snapshot(toFeedItem(db, db.media['006'], series), 1);
+ assert.equal(rec.source, 'cloud');
+diff --git a/tools/uji/feed.mjs b/tools/uji/feed.mjs
+new file mode 100644
+index 0000000..2def20d
+--- /dev/null
++++ b/tools/uji/feed.mjs
+@@ -0,0 +1,58 @@
++import assert from 'node:assert/strict';
++
++import {
++  chipTop,
++  creatorTarget,
++  fitTags,
++  seekTarget,
++  videoRect,
++} from '../../src/features/feed/feedMath.js';
++
++// Video 16:9 di halaman 412 x 800: tinggi 231,75, di tengah.
++const rect = videoRect(412, 800, 1920, 1080);
++assert.equal(rect.width, 412);
++assert.equal(rect.top + rect.height / 2, 400);
++assert.equal(videoRect(412, 800, 0, 0), null);
++
++const base = { pageW: 412, pageH: 800, videoW: 1920, videoH: 1080, chipHeight: 36 };
++// 12 di bawah tepi video.
++assert.equal(chipTop({ ...base, captionTop: 700 }), rect.top + rect.height + 12);
++// Bertabrakan dengan keterangan: naik sampai tepat di atasnya.
++assert.equal(chipTop({ ...base, captionTop: 540 }), 504);
++assert.equal(chipTop({ ...base, captionTop: null }), rect.top + rect.height + 12);
++assert.equal(chipTop({ ...base, videoW: 1080, videoH: 1920, captionTop: 700 }), null);
++assert.equal(chipTop({ ...base, videoW: 600, videoH: 600, captionTop: 700 }), null);
++
++assert.equal(fitTags([50, 50, 50], 200, 80, 8), 3);
++assert.equal(fitTags([50, 50, 50, 50], 200, 80, 8), 2);
++assert.equal(fitTags([500, 50], 200, 80, 8), 1);
++assert.equal(fitTags([], 200, 80, 8), 0);
++
++assert.deepEqual(creatorTarget({ source: 'cloud', creators: [] }), {
++  screen: 'creator',
++  params: { id: null },
++});
++assert.deepEqual(creatorTarget({ source: 'cloud', creators: [{ id: 5, name: 'A' }] }), {
++  screen: 'creator',
++  params: { id: 5 },
++});
++const two = creatorTarget({
++  source: 'cloud',
++  creators: [
++    { id: 2, name: 'Kreator B' },
++    { id: 1, name: 'Kreator A' },
++  ],
++});
++assert.deepEqual(
++  two.choose.map((c) => c.id),
++  [1, 2]
++);
++assert.deepEqual(creatorTarget({ source: 'local', folderPath: '/x', channelName: 'X' }), {
++  screen: 'localFolder',
++  params: { path: '/x', name: 'X' },
++});
++
++assert.equal(seekTarget(0, 424, 12, 41), 0);
++assert.equal(seekTarget(212, 424, 12, 40), 20);
++assert.equal(seekTarget(999, 424, 12, 40), 40);
++assert.equal(seekTarget(10, 0, 12, 40), 0);
+diff --git a/tools/uji/kebersihan.mjs b/tools/uji/kebersihan.mjs
+new file mode 100644
+index 0000000..9208875
+--- /dev/null
++++ b/tools/uji/kebersihan.mjs
+@@ -0,0 +1,31 @@
++// Aturan yang mudah terlanggar: jalur lama, toast langsung, dan warna di luar tokens.js.
++import assert from 'node:assert/strict';
++import { readFileSync, readdirSync } from 'node:fs';
++import path from 'node:path';
++
++const root = new URL('../../', import.meta.url).pathname;
++const files = ['App.js'];
++for (const dir of ['src', 'modules']) {
++  for (const f of readdirSync(root + dir, { recursive: true })) {
++    if (/\.(js|kt)$/.test(f)) files.push(path.join(dir, f));
++  }
++}
++const find = (re, skip = () => false) =>
++  files
++    .filter((f) => !skip(f))
++    .flatMap((f) =>
++      readFileSync(root + f, 'utf8')
++        .split('\n')
++        .filter((l) => re.test(l))
++        .map((l) => `${f}: ${l.trim()}`)
++    );
++
++assert.deepEqual(find(/discord|pikpak/i), []);
++assert.deepEqual(
++  find(/ToastAndroid/, (f) => f === 'src/ui/toast.js'),
++  []
++);
++assert.deepEqual(
++  find(/['"`]#[0-9a-f]{3,8}['"`]|rgba?\(/i, (f) => f === 'src/ui/tokens.js' || f.endsWith('.kt')),
++  []
++);
+diff --git a/tools/uji/lokal.mjs b/tools/uji/lokal.mjs
+new file mode 100644
+index 0000000..ac500e6
+--- /dev/null
++++ b/tools/uji/lokal.mjs
+@@ -0,0 +1,66 @@
++// Sumber Lokal: pencocokan folder dan pemetaan baris MediaStore.
++import assert from 'node:assert/strict';
++
++import {
++  cleanFolders,
++  effectiveFolders,
++  folderItems,
++  folderLabel,
++  isInside,
++  localIdsIn,
++  rowToItem,
++  signature,
++} from '../../src/features/local/localItems.js';
++
++assert.ok(isInside('/A/B', '/A/B'));
++assert.ok(isInside('/A/B/C', '/A/B/'));
++assert.ok(!isInside('/A/BC', '/A/B'));
++assert.ok(!isInside('/A', '/A/B'));
++assert.ok(isInside('/sdcard/Movies', '/storage/emulated/0/Movies'));
++assert.ok(isInside('/a/b/c', '/A/B')); // penyimpanan bersama tidak membedakan huruf
++
++assert.deepEqual(cleanFolders(['/A/B/', '/A/B', '/A/B/C', '/A/BC', 'x']), ['/A/B', '/A/BC']);
++assert.deepEqual(effectiveFolders(null, '/s/Download/ReelOFF'), ['/s/Download/ReelOFF']);
++assert.deepEqual(effectiveFolders([], '/s/Download/ReelOFF'), []);
++assert.equal(folderLabel('/storage/emulated/0/Download/ReelOFF'), 'Internal/Download/ReelOFF');
++assert.equal(folderLabel('/storage/1A2B-3C4D/Film'), 'Kartu SD/Film');
++
++const row = {
++  id: '7',
++  uri: 'content://media/external/video/media/7',
++  name: 'klip.mp4',
++  folder: '/storage/emulated/0/Download/ReelOFF/Video',
++  size: 10,
++  width: 720,
++  height: 1280,
++  duration: 12.5,
++  date: 1000,
++  mime: 'video/mp4',
++};
++const item = rowToItem(row);
++assert.equal(item.id, 'local-7');
++assert.equal(item.source, 'local');
++assert.equal(item.kind, 'video');
++assert.equal(item.type, 'video');
++assert.equal(item.channelName, 'Video');
++assert.equal(item.posterUri, row.uri);
++assert.equal(item.filePath, `${row.folder}/klip.mp4`);
++assert.equal(item.duration, 12.5);
++assert.deepEqual([item.labels, item.creators], [[], []]);
++assert.equal(rowToItem({ ...row, mime: 'image/gif', name: 'a.gif' }).type, 'gif');
++assert.equal(rowToItem({ ...row, mime: 'image/jpeg', name: 'a.jpg' }).kind, 'image');
++
++const items = [
++  rowToItem(row),
++  rowToItem({ ...row, id: '8', date: 2000, folder: '/storage/emulated/0/Download/ReelOFF' }),
++  rowToItem({ ...row, id: '9', folder: '/storage/emulated/0/Download/ReelOFF lama' }),
++];
++assert.deepEqual(
++  folderItems(items, '/storage/emulated/0/Download/ReelOFF').map((i) => i.id),
++  ['local-8', 'local-7']
++);
++assert.deepEqual(localIdsIn([{ keys: ['local-1', 'abc'] }, { keys: ['local-1', 'local-2'] }]), [
++  'local-1',
++  'local-2',
++]);
++assert.notEqual(signature(items), signature(items.slice(1)));
+diff --git a/tools/uji/pencarian.mjs b/tools/uji/pencarian.mjs
+new file mode 100644
+index 0000000..1ee5baf
+--- /dev/null
++++ b/tools/uji/pencarian.mjs
+@@ -0,0 +1,219 @@
++// Pencarian: aturan tampil, label berkelompok, relevansi, saringan, urutan, dan kecepatan.
++import assert from 'node:assert/strict';
++
++import { emptyDb, seriesOf } from '../../src/data/cloudData.js';
++import {
++  buildIndex,
++  formatCount,
++  getIndex,
++  initialSelected,
++  matchLabels,
++  playItems,
++  search,
++  selectedName,
++  viewMode,
++} from '../../src/data/pencarian.js';
++
++// Aturan tampil.
++assert.equal(viewMode(''), 'chips');
++assert.equal(viewMode('ab'), 'chips');
++assert.equal(viewMode(' a b '), 'chips');
++assert.equal(viewMode('abc'), 'results');
++for (const q of ['花', 'の', 'カ', '한', 'ｱ', '𠮷']) assert.equal(viewMode(q), 'results', q);
++assert.equal(viewMode('。'), 'chips');
++assert.equal(viewMode('éé'), 'chips');
++assert.equal(viewMode('#'), 'chips');
++assert.equal(viewMode('#t'), 'labels');
++assert.equal(viewMode('#花', ['l1']), 'labels');
++assert.equal(viewMode('', ['l1']), 'results');
++assert.equal(viewMode('ab', ['l1']), 'results');
++
++assert.equal(formatCount(999), '999');
++assert.equal(formatCount(1000), '999+');
++assert.deepEqual(initialSelected({ labelId: 7 }), ['l7']);
++assert.deepEqual(initialSelected({ dim: '2D' }), ['d2D']);
++assert.deepEqual(initialSelected({ none: 'actor' }), ['nactor']);
++assert.deepEqual(initialSelected({}), []);
++
++const media = (id, name, extra = {}) => ({
++  id,
++  name,
++  file: `${id}.mp4`,
++  item: 'i',
++  kind: 'video',
++  dim: '2D',
++  folder_id: '',
++  labels: [],
++  series_id: null,
++  part_no: null,
++  created_at: 100,
++  ...extra,
++});
++const library = (list, labels = {}, folders = {}) => ({
++  ...emptyDb(),
++  labels,
++  folders,
++  media: Object.fromEntries(list.map((m) => [m.id, m])),
++});
++const label = (id, type, name) => ({ id, type, name });
++
++// Relevansi: nilai tiap tingkat, seri = terbaru.
++const rel = library(
++  [
++    media('f', 'lain.mp4', { folder_id: 'x', created_at: 900 }),
++    media('l', 'lain2.mp4', { labels: [1], created_at: 800 }),
++    media('m', 'xxmarikaxx.mp4', { created_at: 700 }),
++    media('w', 'foto marika.mp4', { created_at: 600 }),
++    media('p', 'marikaku.mp4', { created_at: 500 }),
++    media('e', 'Márika.mp4', { created_at: 400 }),
++    media('p2', 'marikamu.mp4', { created_at: 501 }),
++  ],
++  { 1: label(1, 'tag', 'Marika Fans') },
++  { x: { name: 'folder marika' } }
++);
++const relIndex = buildIndex(rel, seriesOf(rel));
++const ids = (index, options) => search(index, options).results.map((u) => u.id);
++assert.deepEqual(ids(relIndex, { query: 'MARIKA' }), ['e', 'p2', 'p', 'w', 'm', 'l', 'f']);
++// Tiap kata harus cocok; nilainya dijumlah: foto(80)+marika(60) > xx(80)+foto(tidak ada).
++assert.deepEqual(ids(relIndex, { query: 'foto marika' }), ['w']);
++assert.deepEqual(ids(relIndex, { query: 'marika tidakada' }), []);
++assert.deepEqual(ids(relIndex, { query: 'marika fans' }), ['l']);
++assert.deepEqual(ids(relIndex, { query: 'marika', sort: 'new' }), [
++  'f',
++  'l',
++  'm',
++  'w',
++  'p2',
++  'p',
++  'e',
++]);
++assert.equal(ids(relIndex, { sort: 'old' })[0], 'e');
++assert.deepEqual(ids(relIndex, { sort: 'az' }).slice(0, 3), ['w', 'f', 'l']);
++const two = library([
++  media('a', 'alpha zzbeta.mp4', { created_at: 900 }), // 80 + 40
++  media('b', 'xx alpha beta.mp4', { created_at: 100 }), // 60 + 60
++  media('c', 'alpha beta.mp4', { created_at: 50 }), // 80 + 60
++]);
++assert.deepEqual(ids(buildIndex(two, seriesOf(two)), { query: 'alpha beta' }), ['c', 'a', 'b']);
++
++// Label, playlist, #uncategorized, tersembunyi.
++const lib = library(
++  [
++    media('a', 'foto2.jpg', { kind: 'image', file: 'a.jpg', labels: [1, 4] }),
++    media('b', 'foto10.jpg', { kind: 'image', file: 'b.jpg', dim: 'Real' }),
++    media('p2', 'Uji.Part-02.mp4', { series_id: 's', part_no: 2, labels: [1, 2], dim: '3D' }),
++    media('p1', 'Uji.Part-01.mp4', { series_id: 's', part_no: 1, labels: [3], created_at: 200 }),
++    media('g', 'gerak.gif', { kind: 'image', file: 'g.gif', animated: 1, labels: [2] }),
++    media('h', 'rahasia.mp4', { labels: [5] }),
++  ],
++  {
++    1: label(1, 'country', 'Jepang'),
++    2: label(2, 'tag', 'warna'),
++    3: label(3, 'tag', 'Awan'),
++    4: label(4, 'actor', 'Ana'),
++    5: label(5, 'tag', 'tersembunyi'),
++  }
++);
++const hidden = new Set(['h']);
++const series = seriesOf(lib, hidden);
++const index = getIndex(lib, series, hidden);
++assert.equal(getIndex(lib, series, hidden), index, 'indeks dibangun sekali per daftar');
++const group = (type) => index.groups.find((g) => g.type === type).items;
++assert.deepEqual(
++  index.groups.map((g) => g.title),
++  ['Jenis', 'Negara', 'Pemeran', 'Kreator', 'Tag']
++);
++assert.deepEqual(
++  group('tag').map((l) => [l.name, l.count]),
++  [
++    ['Awan', 1],
++    ['warna', 2],
++    ['uncategorized', 2],
++  ]
++);
++assert.ok(!group('dim').some((l) => l.name === 'uncategorized'));
++assert.deepEqual(
++  group('dim').map((l) => [l.name, l.count]),
++  [
++    ['2D', 3],
++    ['3D', 1],
++    ['Real', 1],
++  ]
++);
++assert.deepEqual(group('character'), [{ key: 'ncharacter', name: 'uncategorized', count: 4 }]);
++// Playlist satu hasil, diwakili part pertama; cocok bila salah satu part cocok.
++assert.deepEqual(ids(index, { selected: ['l1', 'l2'] }), ['p1']);
++assert.deepEqual(ids(index, { selected: ['l1', 'l4'] }), ['a']);
++assert.deepEqual(ids(index, { selected: ['l3', 'l2'] }), []);
++assert.deepEqual(ids(index, { query: 'jepang', selected: ['d2D'] }), ['a']);
++assert.deepEqual(ids(index, { selected: ['nactor'], sort: 'az' }), ['b', 'g', 'p1']);
++assert.deepEqual(ids(index, { type: 'gif' }), ['g']);
++assert.deepEqual(ids(index, { type: 'video' }), ['p1']);
++assert.deepEqual(ids(index, { type: 'image', sort: 'az' }), ['a', 'b']);
++assert.deepEqual(ids(index, { sort: 'az' }), ['a', 'b', 'g', 'p1']);
++assert.equal(search(index, { selected: ['l2'] }).counts.get('l1'), 1);
++assert.deepEqual(
++  playItems(lib, series, search(index, { selected: ['l2'], sort: 'az' }).results).map((i) => i.id),
++  ['g', 'p1', 'p2']
++);
++// Daftar label untuk "#".
++assert.deepEqual(
++  matchLabels(index, '#A').map((l) => l.name),
++  ['Ana', 'Awan', 'Jepang', 'Real', 'warna']
++);
++assert.deepEqual(matchLabels(index, '#tersem'), []);
++assert.equal(matchLabels(index, '#uncat').length, 4);
++assert.deepEqual(
++  matchLabels(index, '#a', ['l3']).map((l) => l.name),
++  ['Ana', 'Jepang', 'Real', 'warna']
++);
++assert.equal(selectedName(index, 'l1'), '#Jepang');
++assert.equal(selectedName(index, 'd2D'), '#2D');
++assert.equal(selectedName(index, 'nactor'), 'Tanpa kreator');
++
++// 999+ dan kecepatan pada 10.000 media.
++const labels = {};
++const types = ['country', 'character', 'actor', 'tag'];
++for (let i = 1; i <= 400; i++) labels[i] = label(i, types[i % 4], `Label ${i}`);
++const many = library(
++  Array.from({ length: 10_000 }, (_, i) =>
++    media(`m${i}`, `Contoh Video ${i} ${['pagi', 'sore', 'malam'][i % 3]}.mp4`, {
++      labels: [1 + (i % 400), 1 + ((i * 7) % 400), 1 + ((i * 13) % 400)],
++      dim: ['2D', '3D', 'Real'][i % 3],
++      folder_id: 'f',
++      created_at: (i * 7919) % 100_000,
++      series_id: i % 10 < 2 ? `s${Math.floor(i / 10)}` : null,
++      part_no: i % 10 < 2 ? (i % 10) + 1 : null,
++    })
++  ),
++  labels,
++  { f: { name: 'Koleksi Contoh' } }
++);
++const manySeries = seriesOf(many);
++let start = performance.now();
++const big = buildIndex(many, manySeries);
++const built = performance.now() - start;
++assert.equal(formatCount(big.groups[0].items.reduce((n, l) => n + l.count, 0)), '999+');
++let worst = 0;
++for (const options of [
++  {},
++  { query: 'contoh' },
++  { query: 'contoh video malam', sort: 'az' },
++  { query: 'label 39' },
++  { query: 'tidak ada sama sekali' },
++  { selected: ['d2D'], type: 'video', sort: 'old' },
++  { query: 'koleksi', selected: ['ncountry'] },
++]) {
++  start = performance.now();
++  search(big, options);
++  worst = Math.max(worst, performance.now() - start);
++}
++assert.ok(worst < 100, `pencarian terlama ${worst.toFixed(1)} ms`);
++start = performance.now();
++const all = playItems(many, manySeries, search(big).results);
++const played = performance.now() - start;
++assert.equal(all.length, 10_000);
++console.log(
++  `LULUS pencarian · indeks ${built.toFixed(0)} ms, cari terlama ${worst.toFixed(1)} ms, ` +
++    `susun daftar putar 10.000 ${played.toFixed(0)} ms`
++);
+diff --git a/tools/uji/pustaka.mjs b/tools/uji/pustaka.mjs
+new file mode 100644
+index 0000000..f7e4daf
+--- /dev/null
++++ b/tools/uji/pustaka.mjs
+@@ -0,0 +1,153 @@
++// Riwayat, koleksi yang tidak ditemukan, dan halaman kreator.
++import assert from 'node:assert/strict';
++
++import { playList, seriesOf } from '../../src/data/cloudData.js';
++import { snapshot } from '../../src/data/collections.js';
++import {
++  MAX_HISTORY,
++  addHistory,
++  dayTitle,
++  groupByDay,
++  parseHistory,
++  removeHistory,
++  timeOfDay,
++} from '../../src/data/riwayat.js';
++import {
++  byKind,
++  cloudReady,
++  creatorMedia,
++  localReady,
++  missingKeys,
++  playable,
++  resolveRecords,
++  shuffled,
++  toggled,
++} from '../../src/features/library/pustaka.js';
++
++// Riwayat
++const item = (id) => ({ id, filename: `${id}.mp4`, posterUri: `https://x/${id}` });
++const now = new Date(2026, 9, 3, 14, 5).getTime();
++let h = addHistory([], item('a'), now - 2000);
++h = addHistory(h, item('b'), now - 1000);
++h = addHistory(h, item('a'), now);
++assert.deepEqual(
++  h.map((r) => r.key),
++  ['a', 'b']
++);
++assert.equal(h[0].savedAt, now);
++assert.equal(h[0].thumb, 'https://x/a');
++assert.equal(addHistory(h, null), h);
++assert.deepEqual(
++  removeHistory(h, 'a').map((r) => r.key),
++  ['b']
++);
++let many = [];
++for (let i = 0; i < MAX_HISTORY + 20; i++) many = addHistory(many, item(`m${i}`), now);
++assert.equal(many.length, MAX_HISTORY);
++assert.equal(many[0].key, `m${MAX_HISTORY + 19}`);
++assert.deepEqual(parseHistory(null), []);
++assert.deepEqual(parseHistory('{rusak'), []);
++assert.deepEqual(parseHistory('{}'), []);
++assert.equal(parseHistory(JSON.stringify([null, {}, h[0]])).length, 1);
++
++const day = 86_400_000;
++assert.equal(dayTitle(now, now), 'Hari ini');
++assert.equal(dayTitle(new Date(2026, 9, 2, 23, 59).getTime(), now), 'Kemarin');
++assert.equal(dayTitle(now - 2 * day, now), '1 Okt');
++assert.equal(dayTitle(new Date(2025, 0, 5).getTime(), now), '5 Jan 2025');
++const groups = groupByDay(
++  [now, now - 60_000, now - day, now - 3 * day].map((t, i) => ({ key: `${i}`, savedAt: t })),
++  now
++);
++assert.deepEqual(
++  groups.map((g) => [g.title, g.data.length]),
++  [
++    ['Hari ini', 2],
++    ['Kemarin', 1],
++    ['30 Sep', 1],
++  ]
++);
++assert.equal(timeOfDay(now), '14.05');
++
++// Koleksi: hilang hanya bila sumbernya sudah siap
++assert.equal(cloudReady({ db: null }), false);
++assert.equal(cloudReady({ db: { rev: 0 } }), false);
++assert.equal(cloudReady({ db: { rev: 3 }, loading: true }), false);
++assert.equal(cloudReady({ db: { rev: 3 }, error: 'x' }), false);
++assert.equal(cloudReady({ db: { rev: 3 } }), true);
++assert.equal(localReady({ status: 'permission' }), false);
++assert.equal(localReady({ status: 'ready', loading: true }), false);
++assert.equal(localReady({ status: 'ready' }), true);
++
++const records = ['a', 'hilang', 'local-9'].map((id) => snapshot(item(id), now));
++const resolve = (id) => (id === 'a' ? item('a') : null);
++const loading = resolveRecords(records, resolve, { cloud: false, local: false });
++assert.deepEqual(
++  loading.map((e) => e.status),
++  ['ok', 'pending', 'pending']
++);
++assert.equal(missingKeys(loading).size, 0);
++const ready = resolveRecords(records, resolve, { cloud: true, local: false });
++assert.deepEqual([...missingKeys(ready)], ['hilang']);
++assert.equal(ready[1].item.id, 'hilang');
++assert.equal(ready[1].item.uri, undefined);
++assert.equal(ready[1].item.thumbUri, 'https://x/hilang');
++assert.deepEqual(
++  playable(ready).map((i) => i.id),
++  ['a']
++);
++assert.deepEqual([...toggled(new Set(['a']), 'a')], []);
++assert.deepEqual([...toggled(new Set(['a']), 'b')], ['a', 'b']);
++
++// Kreator
++const m = (id, labels, extra) => ({
++  id,
++  name: id,
++  file: `${id}.mp4`,
++  item: 'i',
++  kind: 'video',
++  created_at: 1,
++  labels,
++  ...extra,
++});
++const db = {
++  base: 'https://x',
++  folders: {},
++  labels: {
++    1: { id: 1, type: 'actor', name: 'Ana' },
++    2: { id: 2, type: 'tag', name: 'Tag' },
++  },
++  media: Object.fromEntries(
++    [
++      m('satu', [1], { created_at: 1 }),
++      m('gambar', [1, 2], { created_at: 3, kind: 'image' }),
++      m('tanpa', [2]),
++      m('p2', [1], { series_id: 's', part_no: 2, created_at: 9 }),
++      m('p1', [], { series_id: 's', part_no: 1, created_at: 2 }),
++      m('sembunyi', [1]),
++    ].map((x) => [x.id, x])
++  ),
++};
++const hidden = new Set(['sembunyi']);
++const series = seriesOf(db, hidden);
++const ana = creatorMedia(db, series, hidden, 1);
++assert.deepEqual(
++  ana.map((x) => x.id),
++  ['gambar', 'p1', 'satu'] // daftar putar sekali, diwakili part pertama
++);
++assert.deepEqual(
++  creatorMedia(db, series, hidden, null).map((x) => x.id),
++  ['tanpa']
++);
++assert.deepEqual(
++  playList(db, series, ana).map((x) => x.id),
++  ['gambar', 'p1', 'p2', 'satu']
++);
++assert.equal(byKind(ana, 'video').length, 2);
++assert.equal(byKind(ana, 'image').length, 1);
++assert.equal(byKind(ana, 'all').length, 3);
++assert.deepEqual(shuffled([1, 2, 3], () => 0).sort(), [1, 2, 3]);
++assert.deepEqual(
++  shuffled([1, 2, 3], () => 0.999999),
++  [1, 2, 3]
++);
+diff --git a/tools/uji/unduhan.mjs b/tools/uji/unduhan.mjs
+new file mode 100644
+index 0000000..2fcb0a2
+--- /dev/null
++++ b/tools/uji/unduhan.mjs
+@@ -0,0 +1,77 @@
++// Aturan daftar unduhan: menunggu Wi-Fi, titik merah, kelompok, gambar kecil, putar di Lokal.
++import assert from 'node:assert/strict';
++
++import * as A from '../../src/features/downloads/antrian.js';
++
++const net = (type) => ({ type });
++assert.equal(A.canRelease(true, net('WIFI')), true);
++assert.equal(A.canRelease(true, net('CELLULAR')), false);
++assert.equal(A.canRelease(true, net('UNKNOWN')), false);
++assert.equal(A.canRelease(true, undefined), false);
++assert.equal(A.canRelease(true, net('NONE')), false);
++assert.equal(A.canRelease(false, net('CELLULAR')), true);
++assert.equal(A.canRelease(false, net('NONE')), false);
++
++assert.equal(A.deservesDot('running', { status: 'done' }), true);
++assert.equal(A.deservesDot('running', { status: 'error' }), true);
++assert.equal(A.deservesDot('done', { status: 'done' }), false);
++assert.equal(A.deservesDot('running', { status: 'paused' }), false);
++assert.equal(A.deservesDot('running', { status: 'cancelled' }), false);
++assert.equal(A.deservesDot('running', { status: 'error', userCancelled: true }), false);
++
++const jobs = ['done', 'waiting', 'running', 'cancelled', 'paused', 'queued', 'error'].map((s) => ({
++  id: s,
++  status: s,
++}));
++assert.deepEqual(
++  A.groupJobs(jobs).map((g) => [g.title, g.data.map((j) => j.id)]),
++  [
++    ['Berjalan', ['running']],
++    ['Menunggu', ['waiting', 'paused', 'queued']],
++    ['Selesai', ['done']],
++    ['Gagal', ['cancelled', 'error']],
++  ]
++);
++assert.deepEqual(A.groupJobs([]), []);
++for (const j of jobs) assert.ok(A.STATUS_TEXT[j.status]);
++
++assert.equal(A.failureText('Gagal mengunduh (HTTP 503)'), 'Gagal · periksa internet');
++assert.equal(A.failureText('Izin galeri ditolak'), 'Gagal · izin galeri ditolak');
++assert.equal(A.failureText(undefined), 'Gagal · coba ulangi');
++
++const file = (extra) => ({ id: 'm1', kind: 'video', status: 'done', ...extra });
++assert.equal(A.thumbOf({ thumb: 'a', files: [file({ thumb: 'b' })] }), 'a');
++assert.equal(A.thumbOf({ files: [file({ thumb: 'b' })] }), 'b');
++assert.equal(
++  A.thumbOf({ files: [file()] }, () => ({ posterUri: 'p' })),
++  'p'
++);
++assert.equal(
++  A.thumbOf({ files: [file()] }, () => null),
++  null
++);
++assert.equal(
++  A.thumbOf({ files: [file({ kind: 'image', target: { final: '/a/b #1.jpg' } })] }),
++  'file:///a/b%20#1.jpg'
++);
++
++const path = '/storage/emulated/0/Download/ReelOFF/Video/Contoh #1.mp4';
++const item = A.fileItem(file({ target: { final: path }, total: 9 }));
++assert.equal(item.filename, 'Contoh #1.mp4');
++assert.equal(item.channelName, 'Video');
++assert.equal(item.folderPath, '/storage/emulated/0/Download/ReelOFF/Video');
++assert.ok(item.id.startsWith('local-'));
++assert.ok(item.uri.includes('Contoh%20%231.mp4'));
++assert.equal(item.type, 'video');
++assert.equal(A.fileItem(file({ kind: 'image', target: { final: '/a/x.GIF' } })).type, 'gif');
++
++const byUri = { id: 'local-1', uri: `file://${encodeURI(path).replace('#', '%23')}` };
++const byName = {
++  id: 'local-2',
++  uri: 'content://media/2',
++  filename: 'Contoh #1.mp4',
++  folderPath: '/storage/emulated/0/Download/ReelOFF/Video/',
++};
++assert.equal(A.findLocal([byName, byUri], path), byUri);
++assert.equal(A.findLocal([byName], path), byName);
++assert.equal(A.findLocal([{ ...byName, folderPath: '/lain' }], path), null);
