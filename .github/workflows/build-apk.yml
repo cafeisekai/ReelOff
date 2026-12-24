@@ -109,13 +109,17 @@ jobs:
           NAMA="$NAMA" node tools/latest-json.mjs > latest.json
           cat latest.json
 
+      # Tag ke commit cabang bisa ditolak bila isi workflow-nya berbeda dari main; bila begitu
+      # tagnya menunjuk main, dan commit sebenarnya tertulis di keterangan rilis.
       - name: Pra-rilis uji
         if: env.JALUR == 'uji'
         run: |
           gh release delete uji --yes --cleanup-tag 2>/dev/null || true
-          gh release create uji "${{ steps.apk.outputs.nama }}" --prerelease --target "$GITHUB_SHA" \
-            --title "ReelOFF uji ($VERSI)" \
-            --notes "APK uji dari commit ${GITHUB_SHA::7}, ditimpa setiap ada perubahan. SHA-256: \`${{ steps.apk.outputs.sha }}\`"
+          terbit() {
+            gh release create uji "${{ steps.apk.outputs.nama }}" --prerelease --title "ReelOFF uji ($VERSI)" \
+              --notes "APK uji dari commit ${GITHUB_SHA::7}, ditimpa setiap ada perubahan. SHA-256: \`${{ steps.apk.outputs.sha }}\`" "$@"
+          }
+          terbit --target "$GITHUB_SHA" || { gh release delete uji --yes 2>/dev/null || true; terbit; }
 
       - name: Rilis stabil
         if: env.JALUR == 'rilis'
