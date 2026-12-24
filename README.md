@@ -27,7 +27,7 @@ _Gambar di atas memakai data tiruan, bukan konten sungguhan._
 ## Cara memasang
 
 1. Buka halaman rilis di browser HP: `https://github.com/cafeisekai/ReelOff/releases`
-2. Pilih rilis yang bertanda **Latest**. Di bagian **Assets**, unduh file **`ReelOFF-v3.0.0.apk`**.
+2. Pilih rilis yang bertanda **Latest**. Di bagian **Assets**, unduh file **`ReelOFF-v….apk`**.
 3. Buka file itu. Jika HP meminta izin **Pasang aplikasi tidak dikenal**, izinkan untuk browser
    atau aplikasi file yang kamu pakai. Lalu kembali dan tekan **Pasang**.
 4. Buka **ReelOFF**.

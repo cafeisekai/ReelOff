@@ -60,7 +60,7 @@ function StackLayer({ entry, active }) {
   return (
     <Animated.View
       style={[
-        StyleSheet.absoluteFill,
+        styles.stack,
         {
           backgroundColor: c.bg,
           opacity: at.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
@@ -115,13 +115,13 @@ export default function AppShell({ onRestored }) {
       <StatusBar style={darkScreen || dark ? 'light' : 'dark'} />
       <View style={styles.root}>
         {/* Beranda tetap terpasang supaya posisi feed tidak hilang. */}
-        <View style={StyleSheet.absoluteFill}>
+        <View style={styles.home}>
           <ScreenActive value={!top && tab === 'home'}>
             <HomeScreen />
           </ScreenActive>
         </View>
         {TabScreen && (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}>
+          <View style={[styles.tab, { backgroundColor: c.bg }]}>
             <ScreenActive value={!top}>
               <TabScreen onRestored={onRestored} />
             </ScreenActive>
@@ -143,4 +143,12 @@ export default function AppShell({ onRestored }) {
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1 } });
+// Tiap lapisan wajib punya zIndex sendiri. Tanpa itu Android melebur View pembungkusnya, dan isi
+// ber-zIndex (bilah atas Beranda, keterangan feed) menembus layar yang seharusnya menutupinya.
+const layer = (zIndex) => ({ ...StyleSheet.absoluteFillObject, zIndex });
+const styles = StyleSheet.create({
+  root: { flex: 1, zIndex: 0 },
+  home: layer(0),
+  tab: layer(1),
+  stack: layer(2),
+});

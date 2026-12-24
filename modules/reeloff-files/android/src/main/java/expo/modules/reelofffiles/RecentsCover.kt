@@ -14,16 +14,22 @@ import android.os.Looper
 import android.util.Size
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.inspector.WindowInspector
 import android.widget.FrameLayout
 import android.widget.ImageView
+import java.util.WeakHashMap
 
 private const val TAG = "reeloff-cover"
 private const val SMALL = 32
+private const val FOCUS_CHECK_MS = 80L
 
 // Lapisan kedap di atas seluruh isi layar saat aplikasi ditinggalkan, supaya pratinjau di
 // recent apps tidak memperlihatkan isinya. Gambarnya disiapkan lebih dulu di memori.
 // Bukan FLAG_SECURE: tangkapan layar tetap bisa.
+//
+// Dengan gestur, sistem memotret layar sebelum onPause. Karena itu lapisan juga dipasang begitu
+// tidak ada lagi window aplikasi ini yang memegang fokus (Android 10 ke atas).
 class RecentsCover(private val context: Context, private val activity: () -> Activity?) :
   Application.ActivityLifecycleCallbacks {
   private val main = Handler(Looper.getMainLooper())
@@ -32,6 +38,23 @@ class RecentsCover(private val context: Context, private val activity: () -> Act
   private var mode = "show"
   private var picture: Bitmap? = null
   private val covers = mutableListOf<View>()
+  private var resumed = false
+  private val watched = WeakHashMap<View, ViewTreeObserver.OnWindowFocusChangeListener>()
+  private val focusCheck = object : Runnable {
+    override fun run() {
+      main.removeCallbacks(this)
+      if (!resumed || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+      val windows = WindowInspector.getGlobalWindowViews()
+      windows.forEach { watch(it) }
+      if (windows.any { it.hasWindowFocus() }) {
+        hide()
+      } else {
+        show(activity())
+        // Dialog milik sendiri bisa mendapat fokus belakangan; periksa sampai fokusnya kembali.
+        main.postDelayed(this, FOCUS_CHECK_MS)
+      }
+    }
+  }
 
   fun register() {
     (context as? Application)?.registerActivityLifecycleCallbacks(this)
@@ -39,7 +62,14 @@ class RecentsCover(private val context: Context, private val activity: () -> Act
 
   fun unregister() {
     (context as? Application)?.unregisterActivityLifecycleCallbacks(this)
-    main.post { hide() }
+    main.post {
+      main.removeCallbacks(focusCheck)
+      watched.forEach { (root, listener) ->
+        if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+      }
+      watched.clear()
+      hide()
+    }
   }
 
   /** Dipanggil di thread latar: gambar disiapkan di sini, dipasang di thread utama. */
@@ -51,6 +81,11 @@ class RecentsCover(private val context: Context, private val activity: () -> Act
       picture = bitmap
       covers.forEach { paint(it) }
       if (wanted != "blur") hide()
+      // Modul bisa siap sesudah layar pertama tampil: mulai mengawasi dari sini juga.
+      activity()?.let {
+        resumed = it.hasWindowFocus() || resumed
+        watch(it.window.decorView)
+      }
       apply(activity())
     }
   }
@@ -82,6 +117,17 @@ class RecentsCover(private val context: Context, private val activity: () -> Act
         // window yang menolak anak baru dilewati
       }
     }
+  }
+
+  private fun watch(root: View) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || watched.containsKey(root)) return
+    val listener = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+      main.removeCallbacks(focusCheck)
+      // Beri waktu sebentar: bisa jadi fokusnya pindah ke lembar atau dialog aplikasi ini.
+      if (focused) focusCheck.run() else main.postDelayed(focusCheck, FOCUS_CHECK_MS)
+    }
+    root.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+    watched[root] = listener
   }
 
   private fun hide() {
@@ -172,11 +218,19 @@ class RecentsCover(private val context: Context, private val activity: () -> Act
     return Bitmap.createBitmap(output, w, h, Bitmap.Config.ARGB_8888)
   }
 
-  override fun onActivityPrePaused(activity: Activity) = show(activity)
-  override fun onActivityPaused(activity: Activity) = show(activity)
+  private fun leave(activity: Activity) {
+    resumed = false
+    main.removeCallbacks(focusCheck)
+    show(activity)
+  }
+
+  override fun onActivityPrePaused(activity: Activity) = leave(activity)
+  override fun onActivityPaused(activity: Activity) = leave(activity)
   override fun onActivityResumed(activity: Activity) {
+    resumed = true
     hide()
     apply(activity)
+    watch(activity.window.decorView)
   }
   override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
   override fun onActivityStarted(activity: Activity) {}

@@ -74,6 +74,24 @@ const byId = Object.fromEntries(
 );
 const errors = [];
 
+// react-native-web memberi setiap View z-index 0, sehingga lapisan tidak pernah saling menembus.
+// Di Android lapisan tanpa zIndex dilebur dan isinya bisa naik ke depan. Ditiru di sini.
+const likeAndroid = () => {
+  let changed = 0;
+  for (const sheet of document.styleSheets) {
+    for (const rule of sheet.cssRules) {
+      const own = rule.selectorText ? [rule] : [...(rule.cssRules || [])];
+      for (const r of own) {
+        if (/^\.css-/.test(r.selectorText) && r.style.zIndex === '0') {
+          r.style.zIndex = 'auto';
+          changed += 1;
+        }
+      }
+    }
+  }
+  if (!changed) throw new Error('Aturan z-index bawaan tidak ditemukan');
+};
+
 /**
  * first: id media yang tampil pertama di feed (selain itu urutannya tetap seperti data).
  * storage: isi AsyncStorage. files: kode JS untuk window.__files (modul Android tiruan).
@@ -152,6 +170,7 @@ async function open({
   });
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.getByText('Beranda').waitFor({ timeout: 20000 });
+  await page.evaluate(likeAndroid);
   await page.waitForTimeout(1200);
   return page;
 }
