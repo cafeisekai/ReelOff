@@ -3,6 +3,11 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.0.1
+
+- Tab atas di Beranda tidak lagi menembus layar lain (Pengaturan, Koleksi, Kreator, dan lainnya).
+- Layar buram di recent apps dipasang begitu aplikasi kehilangan fokus, bukan menunggu dijeda.
+
 ## 3.0.0
 
 Tampilan baru bergaya TikTok, dengan navigasi bawah dan tab di bagian atas.

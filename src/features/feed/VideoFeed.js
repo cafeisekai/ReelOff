@@ -300,6 +300,7 @@ export default function VideoFeed({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    zIndex: 0, // isinya tidak boleh menembus bilah atas
     backgroundColor: OVER.black,
   },
 });
