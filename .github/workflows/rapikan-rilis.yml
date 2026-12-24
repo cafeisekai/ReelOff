@@ -1,0 +1,25 @@
+name: Rapikan rilis (sekali pakai)
+
+# Workflow sekali pakai untuk merapikan rilis lama (PRD ReelOFF 3.0, "Perapian GitHub").
+# Hanya terpicu saat cabang rapikan-rilis didorong. Setelah berhasil, hapus berkas ini
+# supaya tidak ikut ke main.
+on:
+  push:
+    branches: [rapikan-rilis]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  rapikan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Jalankan skrip perapian rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/rapikan-rilis.sh
