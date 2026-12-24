@@ -3,7 +3,7 @@
     "name": "ReelOFF",
     "slug": "offreel",
     "scheme": "reeloff",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -35,7 +35,7 @@
         "android.permission.POST_NOTIFICATIONS"
       ],
       "package": "stream.cafeisekai.reeloff",
-      "versionCode": 201
+      "versionCode": 202
     },
     "web": {
       "favicon": "./assets/favicon.png"

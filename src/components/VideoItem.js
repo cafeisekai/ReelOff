@@ -69,6 +69,10 @@ function ActiveVideoItem({
 }) {
   const isRemote = asset.source === 'cloud';
   const [contentFit, setContentFit] = useState(defaultFit);
+  // Rasio di Pengaturan berubah (atau baru selesai dibaca): item yang sudah tampil ikut berubah.
+  useEffect(() => {
+    setContentFit(defaultFit);
+  }, [defaultFit]);
   const [isBuffering, setIsBuffering] = useState(isRemote);
   const [playError, setPlayError] = useState(null);
   const [isPausedByUser, setIsPausedByUser] = useState(false);
@@ -789,6 +793,10 @@ function ImageItem({
   onZoomLock,
 }) {
   const [contentFit, setContentFit] = useState(defaultFit);
+  // Rasio di Pengaturan berubah (atau baru selesai dibaca): item yang sudah tampil ikut berubah.
+  useEffect(() => {
+    setContentFit(defaultFit);
+  }, [defaultFit]);
   // The pictures of a carousel; of one post.
   const images = asset.images;
   const heartScale = useRef(new Animated.Value(0)).current;
