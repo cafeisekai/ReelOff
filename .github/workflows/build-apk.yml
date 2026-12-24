@@ -1,13 +1,12 @@
 name: Build APK
 
-# Builds a release APK and publishes it as a GitHub Release so it can be downloaded
-# straight from a phone browser.
-#   - push to main/master (or manual run): a pre-release "build", for testing;
-#   - push of a tag like v1.0.0: the stable release, with the notes from RELEASE_NOTES.md.
+# Push ke v3 atau dev : APK menimpa satu pra-rilis tetap bertag "uji".
+# Push ke main        : versi di app.json yang belum punya rilis dibuatkan tag, rilis stabil,
+#                       APK, dan latest.json (dibaca pembaruan dalam aplikasi). Versi yang
+#                       sudah dirilis hanya diuji.
 on:
   push:
-    branches: [main, master]
-    tags: ['v*']
+    branches: [main, v3, dev]
   workflow_dispatch:
 
 permissions:
@@ -18,41 +17,69 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  uji:
+    runs-on: ubuntu-latest
+    outputs:
+      jalur: ${{ steps.rencana.outputs.jalur }}
+      versi: ${{ steps.rencana.outputs.versi }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm exec prettier --check .
+      - run: pnpm test
+      - name: Tentukan jalur
+        id: rencana
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSI=$(node -p "require('./app.json').expo.version")
+          echo "versi=$VERSI" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_NAME" != main ]; then
+            echo "jalur=uji" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$VERSI" >/dev/null 2>&1; then
+            echo "jalur=tidak" >> "$GITHUB_OUTPUT"
+          elif [[ "$VERSI" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -f "docs/rilis/v$VERSI.md" ]; then
+            echo "jalur=rilis" >> "$GITHUB_OUTPUT"
+          else
+            echo "Versi $VERSI tidak bisa dirilis: harus x.y.z dan punya docs/rilis/v$VERSI.md"; exit 1
+          fi
+
   build:
+    needs: uji
+    if: needs.uji.outputs.jalur != 'tidak'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+      JALUR: ${{ needs.uji.outputs.jalur }}
+      VERSI: ${{ needs.uji.outputs.versi }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 10
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - run: npx expo prebuild --platform android --clean --no-install
 
-      - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate native Android project
-        run: npx expo prebuild --platform android --clean --no-install
-
-      - name: Build release APK (arm64), signed with our own key
+      - name: Build APK (arm64), ditandatangani kunci sendiri
         working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.REELOFF_KEYSTORE_B64 }}
@@ -65,71 +92,38 @@ jobs:
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias=reeloff \
             -Pandroid.injected.signing.key.password="$KEYSTORE_PASSWORD"
-          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
 
-      - name: Rename APK
+      - name: Periksa APK
         id: apk
         run: |
-          VERSION=$(node -p "require('./app.json').expo.version")
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            NAME="ReelOFF-v${VERSION}.apk"
-          else
-            NAME="ReelOFF-v${VERSION}-build${{ github.run_number }}.apk"
-          fi
-          mv android/app/build/outputs/apk/release/app-release.apk "$NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "sha256=$(sha256sum "$NAME" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "size=$(du -h "$NAME" | cut -f1)" >> "$GITHUB_OUTPUT"
+          NAMA="ReelOFF-v$VERSI.apk"
+          mv android/app/build/outputs/apk/release/app-release.apk "$NAMA"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$NAMA"
+          "$BT/aapt2" dump badging "$NAMA" | head -1 | tee badging.txt
+          KODE=$(node -p "require('./app.json').expo.android.versionCode")
+          PAKET=$(node -p "require('./app.json').expo.android.package")
+          grep -q "name='$PAKET' versionCode='$KODE' versionName='$VERSI'" badging.txt
+          echo "nama=$NAMA" >> "$GITHUB_OUTPUT"
+          echo "sha=$(sha256sum "$NAMA" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          NAMA="$NAMA" node tools/latest-json.mjs > latest.json
+          cat latest.json
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: reeloff-apk
-          path: ${{ steps.apk.outputs.name }}
-
-      # ---- Stable release (tag v*) ---------------------------------------------
-      - name: Check the tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/v')
+      # Tag ke commit cabang bisa ditolak bila isi workflow-nya berbeda dari main; bila begitu
+      # tagnya menunjuk main, dan commit sebenarnya tertulis di keterangan rilis.
+      - name: Pra-rilis uji
+        if: env.JALUR == 'uji'
         run: |
-          if [ "$GITHUB_REF_NAME" != "v${{ steps.apk.outputs.version }}" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match app.json version ${{ steps.apk.outputs.version }}"
-            exit 1
-          fi
+          gh release delete uji --yes --cleanup-tag 2>/dev/null || true
+          terbit() {
+            gh release create uji "${{ steps.apk.outputs.nama }}" --prerelease --title "ReelOFF uji ($VERSI)" \
+              --notes "APK uji dari commit ${GITHUB_SHA::7}, ditimpa setiap ada perubahan. SHA-256: \`${{ steps.apk.outputs.sha }}\`" "$@"
+          }
+          terbit --target "$GITHUB_SHA" || { gh release delete uji --yes 2>/dev/null || true; terbit; }
 
-      - name: Write release notes
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Rilis stabil
+        if: env.JALUR == 'rilis'
         run: |
-          sed \
-            -e "s|{{VERSION}}|${{ steps.apk.outputs.version }}|g" \
-            -e "s|{{APK}}|${{ steps.apk.outputs.name }}|g" \
-            -e "s|{{SIZE}}|${{ steps.apk.outputs.size }}B|g" \
-            -e "s|{{SHA256}}|${{ steps.apk.outputs.sha256 }}|g" \
-            -e "s|{{COMMIT}}|${GITHUB_SHA::7}|g" \
-            RELEASE_NOTES.md > release-body.md
-
-      - name: Publish stable release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: ReelOFF v${{ steps.apk.outputs.version }} — Stable
-          body_path: release-body.md
-          files: ${{ steps.apk.outputs.name }}
-          prerelease: false
-          make_latest: true
-
-      # ---- Test build (every other push) ---------------------------------------
-      - name: Publish test build
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: reeloff-build-${{ github.run_number }}
-          name: ReelOFF v${{ steps.apk.outputs.version }} (build ${{ github.run_number }})
-          body: |
-            Build uji otomatis dari commit ${{ github.sha }}. Untuk rilis stabil, lihat rilis berlabel **Latest**.
-            SHA-256: `${{ steps.apk.outputs.sha256 }}`
-          files: ${{ steps.apk.outputs.name }}
-          prerelease: true
-          make_latest: false
+          printf '\nSHA-256 APK: `%s`\n' "${{ steps.apk.outputs.sha }}" | cat "docs/rilis/v$VERSI.md" - > catatan.md
+          gh release create "v$VERSI" "${{ steps.apk.outputs.nama }}" latest.json --latest \
+            --target "$GITHUB_SHA" --title "ReelOFF v$VERSI" --notes-file catatan.md

@@ -1,0 +1,53 @@
+# Changelog
+
+Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
+[docs/rilis](docs/rilis/).
+
+## 3.0.0
+
+Tampilan baru bergaya TikTok, dengan navigasi bawah dan tab di bagian atas.
+
+**Baru**
+
+- Layar Feed, Pencarian, Koleksi, Unduhan, dan Pengaturan bergaya TikTok.
+- Tab **Lokal** untuk video dan gambar dari folder di HP. Bawaannya folder unduhan ReelOFF.
+- Halaman kreator dengan foto profil. Foto diunggah dari APK Admin.
+- Pembaruan dari dalam aplikasi, dengan izin pasang sekali.
+- Pengaturan baru: hemat data seluler, penyimpanan dan cache, riwayat tontonan, dan layar di recent apps.
+
+**Pindah dari 2.0**
+
+- ReelOFF 3.0 memakai nama paket baru (`io.github.cafeisekai.reeloff`), jadi terpasang berdampingan dengan 2.0.
+- Koleksi dipindah lewat **Ekspor cadangan** di 2.0, lalu **Impor** di 3.0.
+
+Langkah lengkapnya ada di [README](README.md#pindah-dari-20).
+
+## 2.0.2
+
+Rilis build 30, versi cloud dari ReelOFF. Dibuat dari commit `dd9b1c5`.
+
+- Rasio di Pengaturan langsung berlaku pada item yang sedang tampil.
+- Sinkron selalu mengambil daftar terbaru dari server (2.0.1).
+- Feed dan playlist diambil dari server ReelOFF.
+- Pencarian dan saringan dihitung di HP, tanpa permintaan ke server.
+- Koleksi dan unduhan untuk media dari server.
+- Video yang sudah diputar disimpan di cache HP.
+- Jalur Discord, PikPak, dan galeri lokal dihapus dari aplikasi.
+- Unduhan disimpan ke folder yang dipilih, dengan notifikasi bergambar ikon aplikasi.
+
+Nama paket: `stream.cafeisekai.reeloff`.
+
+## 1.0.0
+
+Versi terakhir dengan tiga sumber: Discord, PikPak, dan Lokal (galeri HP). Build 21, dari commit `21e1db6`.
+
+- Tiga sumber dalam satu feed. Pengaturan bisa mengganti, menambah, atau menghapus sumber.
+- Mode acak untuk Discord dan PikPak, mode fokus, serta suka dan koleksi.
+- Playlist untuk video yang dipotong per part.
+- Carousel gambar bernomor.
+- Drop-down channel dan thread dari keterangan video.
+- Fullscreen untuk video landscape.
+- Cadangan terenkripsi dalam format `.reeloff`.
+- Kode dikecilkan (R8 dan penghapusan resource), supaya APK lebih kecil.
+
+Nama paket: `com.elvisthebuilder.offreel.discord`.

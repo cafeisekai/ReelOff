@@ -1,40 +1,47 @@
-import { Ionicons } from '@expo/vector-icons';
+import { TikTokSans_400Regular } from '@expo-google-fonts/tiktok-sans/400Regular';
+import { TikTokSans_500Medium } from '@expo-google-fonts/tiktok-sans/500Medium';
+import { TikTokSans_600SemiBold } from '@expo-google-fonts/tiktok-sans/600SemiBold';
+import { TikTokSans_700Bold } from '@expo-google-fonts/tiktok-sans/700Bold';
 import { useFonts } from 'expo-font';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { CollectionsProvider } from './src/hooks/useCollections';
-import HomeScreen from './src/screens/HomeScreen';
+import { DataProvider } from './src/data/DataProvider';
+import { PrefsProvider } from './src/data/PrefsProvider';
+import { CollectionsProvider } from './src/data/useCollections';
+import { LocalProvider } from './src/features/local/LocalProvider';
+import AppShell from './src/shell/AppShell';
+import { NavProvider } from './src/shell/nav';
+import { ICON_FONTS } from './src/ui/Icon';
+import { ThemeProvider } from './src/ui/theme';
 
 export default function App() {
-  // Pre-load the Ionicons font so ALL icons render correctly in production APK
-  // Bumped after a backup is restored: remounting the tree makes every hook read the
-  // restored settings from storage again.
-  const [restoreEpoch, setRestoreEpoch] = useState(0);
-  const [fontsLoaded] = useFonts({
-    ...Ionicons.font,
+  // Naik setelah cadangan dipulihkan: semua bagian dibaca ulang dari penyimpanan.
+  const [restored, setRestored] = useState(0);
+  const [ready] = useFonts({
+    TikTokSans_400Regular,
+    TikTokSans_500Medium,
+    TikTokSans_600SemiBold,
+    TikTokSans_700Bold,
+    ...ICON_FONTS,
   });
-
-  // Do not render the UI until fonts are confirmed available
-  if (!fontsLoaded) return null;
+  if (!ready) return null;
 
   return (
     <SafeAreaProvider>
-      <View style={styles.container}>
-        <StatusBar style="light" />
-        <CollectionsProvider key={restoreEpoch}>
-          <HomeScreen onRestored={() => setRestoreEpoch((n) => n + 1)} />
-        </CollectionsProvider>
-      </View>
+      <PrefsProvider key={restored}>
+        <ThemeProvider>
+          <CollectionsProvider>
+            <LocalProvider>
+              <DataProvider>
+                <NavProvider>
+                  <AppShell onRestored={() => setRestored((n) => n + 1)} />
+                </NavProvider>
+              </DataProvider>
+            </LocalProvider>
+          </CollectionsProvider>
+        </ThemeProvider>
+      </PrefsProvider>
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-});
