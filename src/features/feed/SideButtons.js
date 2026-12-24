@@ -195,7 +195,7 @@ export default function SideButtons({
             <Info label="Nama file" value={media.filename || 'tidak diketahui'} />
             <Info label="Folder" value={target.channelName || 'tidak diketahui'} />
             <Info
-              label="Ukuran gambar"
+              label="Dimensi"
               value={
                 media.width && media.height ? `${media.width} × ${media.height}` : 'tidak diketahui'
               }
