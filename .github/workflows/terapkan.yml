@@ -1,0 +1,50 @@
+name: Terapkan kiriman (sementara)
+
+# Menyusun kiriman 3.0 di folder .kiriman menjadi kode, memperbarui lockfile, dan memotret
+# gambar README dari data tiruan. Dibuang setelah dipakai.
+on:
+  push:
+    branches: [v3]
+    paths: ['.github/workflows/terapkan.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  terapkan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Susun kode
+        run: |
+          cat .kiriman/*.txt | git apply --index --whitespace=nowarn
+          git rm -rq .kiriman
+          pnpm install --no-frozen-lockfile
+          pnpm lint
+          pnpm test
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -qm 'ReelOFF 3.0: tampilan baru, tab Lokal, kreator, pembaruan dalam aplikasi'
+          git push origin HEAD:v3
+      - name: Gambar README
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npm i -g playwright
+          npx playwright install --with-deps chromium
+          UI_OUT=/tmp/potret tools/ui-test/jalankan.sh feed pencarian pengaturan
+          mkdir -p docs/gambar
+          kecil() { ffmpeg -v error -y -i "/tmp/potret/$1.jpg" -vf scale=412:-1:flags=lanczos -q:v 3 "docs/gambar/$2.jpg"; }
+          kecil feed-mendatar feed
+          kecil pencarian-hasil-light pencarian
+          kecil pengaturan-atas-light pengaturan
+          git add docs/gambar
+          git commit -qm 'README: gambar tampilan dari data tiruan'
+          git push origin HEAD:v3
