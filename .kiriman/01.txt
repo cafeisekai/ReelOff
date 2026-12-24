@@ -1,0 +1,1486 @@
+-| `src/components/PlaylistModal.js`                                                             | Layar playlist (part video atau hasil pencarian)                                               |
+-| `src/utils/backup.js`, `backupIO.js`                                                          | Cadangan terenkripsi (.reeloff): enkripsi, ekspor, impor                                       |
+-| `src/components/FloatingPill.js`                                                              | Deretan tombol sisi kanan (suka, simpan, bagikan, menu)                                        |
+-| `src/components/TopBar.js`                                                                    | Bilah atas bertab (Koleksi, feed), ikon Fullscreen, pengaturan                                 |
+-| `src/utils/fullscreenBridge.js`                                                               | Penghubung video aktif ke ikon Fullscreen di bilah atas                                        |
+-| `src/components/ChannelPicker.js`                                                             | Daftar kecil pemilih channel di keterangan video                                               |
+-| `src/utils/discord.js`                                                                        | Klien REST Discord dan penerjemah pesan menjadi item feed                                      |
+-| `src/hooks/useDiscordFeed.js`                                                                 | Status dan pemuatan feed Discord                                                               |
+-| `src/utils/pikpak.js`                                                                         | Klien PikPak: login, refresh token, daftar file, pemindai folder                               |
+-| `src/hooks/usePikpakFeed.js`                                                                  | Status dan pemuatan feed PikPak                                                                |
+-| `src/hooks/useVideos.js`                                                                      | Galeri HP dan penyimpanan mode                                                                 |
+-| `src/hooks/useCollections.js`                                                                 | Penyimpanan suka dan koleksi (disimpan di HP)                                                  |
+-| `src/utils/collections.js`                                                                    | Logika koleksi (fungsi murni, mudah dites)                                                     |
+-| `src/components/CollectionsModal.js`                                                          | Halaman Koleksi: daftar, isi, kelola                                                           |
+-| `src/components/CollectionFeedModal.js`                                                       | Pemutar koleksi sebagai feed                                                                   |
+-| `src/components/CollectionSaveSheet.js`                                                       | Lembar "Simpan ke koleksi"                                                                     |
+-
+-Konvensi commit: satu fitur satu commit, dengan awalan seperti `feat(player):`, `fix(player):`,
+-`feat(pikpak):`, `ci:`.
++Panduan arsitektur dan cara merilis ada di [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md).
++Aturan kontribusi ada di [CONTRIBUTING.md](CONTRIBUTING.md).
+ 
+ ---
+ 
+-## Kredit dan catatan
+-
+-- Dasar aplikasi: [OffReel](https://github.com/elvisthebuilder/OffReel) oleh elvisthebuilder.
+-  Panduan kontribusi bawaan proyek itu ada di [CONTRIBUTING.md](CONTRIBUTING.md).
+-- Klien PikPak dibuat mengikuti protokol dari library komunitas
+-  [`pikpakapi`](https://pypi.org/project/pikpakapi/).
+-- ReelOFF adalah proyek pribadi dan tidak berafiliasi dengan Discord, PikPak, TikTok, atau OffReel.
+-- Pakai hanya untuk konten yang memang boleh kamu akses. Patuhi aturan layanan masing-masing.
++## Kredit dan lisensi
++
++- **OffReel.** ReelOFF adalah turunan (_fork_) dari [OffReel](https://github.com/elvisthebuilder/OffReel)
++  buatan [elvisthebuilder](https://github.com/elvisthebuilder). Dasar aplikasi, termasuk feed
++  vertikal dan gestur, berasal dari proyek itu. Proyek OffReel tidak mencantumkan lisensi.
++  Repo ini tidak menambahkan lisensi untuk seluruh kode.
++- **Font TikTok Sans.** ReelOFF memakai font [TikTok Sans](https://github.com/tiktok/TikTokSans)
++  lewat paket `@expo-google-fonts/tiktok-sans`. Font ini dirilis dengan
++  [lisensi SIL Open Font License 1.1 (OFL 1.1)](https://github.com/tiktok/TikTokSans).
++  Lisensinya ada di [assets/TikTokSans-OFL.txt](assets/TikTokSans-OFL.txt).
++- **Ikon.** Ikon dari `@expo/vector-icons` (Ionicons dan MaterialCommunityIcons). Ikon ReelOFF
++  tidak diambil dari aplikasi TikTok.
++- ReelOFF adalah proyek pribadi dan tidak berafiliasi dengan TikTok atau OffReel.
++- Pakai hanya untuk konten yang memang boleh kamu akses.
+diff --git a/app.json b/app.json
+index 374e296..f12ec9a 100644
+--- a/app.json
++++ b/app.json
+@@ -1,21 +1,18 @@
+ {
+   "expo": {
+     "name": "ReelOFF",
+-    "slug": "offreel",
++    "slug": "reeloff",
+     "scheme": "reeloff",
+-    "version": "2.0.2",
++    "version": "3.0.0-uji",
+     "orientation": "portrait",
+     "icon": "./assets/icon.png",
+-    "userInterfaceStyle": "light",
++    "userInterfaceStyle": "automatic",
+     "newArchEnabled": true,
+     "splash": {
+       "image": "./assets/splash-blank.png",
+       "resizeMode": "contain",
+       "backgroundColor": "#000000"
+     },
+-    "ios": {
+-      "supportsTablet": true
+-    },
+     "android": {
+       "adaptiveIcon": {
+         "foregroundImage": "./assets/adaptive-icon.png",
+@@ -32,10 +29,12 @@
+         "android.permission.ACCESS_MEDIA_LOCATION",
+         "android.permission.INTERNET",
+         "android.permission.MANAGE_EXTERNAL_STORAGE",
+-        "android.permission.POST_NOTIFICATIONS"
++        "android.permission.POST_NOTIFICATIONS",
++        "android.permission.REQUEST_INSTALL_PACKAGES",
++        "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+       ],
+-      "package": "stream.cafeisekai.reeloff",
+-      "versionCode": 202
++      "package": "io.github.cafeisekai.reeloff",
++      "versionCode": 29999
+     },
+     "web": {
+       "favicon": "./assets/favicon.png"
+@@ -70,12 +69,6 @@
+         }
+       ]
+     ],
+-    "extra": {
+-      "eas": {
+-        "projectId": "fd496ddf-bb33-440f-8db0-dda66444b665"
+-      }
+-    },
+-    "owner": "elvisthebuilder",
+     "updates": {
+       "enabled": false
+     },
+diff --git a/assets/TikTokSans-OFL.txt b/assets/TikTokSans-OFL.txt
+new file mode 100644
+index 0000000..94efc68
+--- /dev/null
++++ b/assets/TikTokSans-OFL.txt
+@@ -0,0 +1,93 @@
++Copyright 2024 TikTok Inc. (https://github.com/tiktok/TikTokSans)
++
++This Font Software is licensed under the SIL Open Font License, Version 1.1.
++This license is copied below, and is also available with a FAQ at:
++https://openfontlicense.org
++
++
++-----------------------------------------------------------
++SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
++-----------------------------------------------------------
++
++PREAMBLE
++The goals of the Open Font License (OFL) are to stimulate worldwide
++development of collaborative font projects, to support the font creation
++efforts of academic and linguistic communities, and to provide a free and
++open framework in which fonts may be shared and improved in partnership
++with others.
++
++The OFL allows the licensed fonts to be used, studied, modified and
++redistributed freely as long as they are not sold by themselves. The
++fonts, including any derivative works, can be bundled, embedded, 
++redistributed and/or sold with any software provided that any reserved
++names are not used by derivative works. The fonts and derivatives,
++however, cannot be released under any other type of license. The
++requirement for fonts to remain under this license does not apply
++to any document created using the fonts or their derivatives.
++
++DEFINITIONS
++"Font Software" refers to the set of files released by the Copyright
++Holder(s) under this license and clearly marked as such. This may
++include source files, build scripts and documentation.
++
++"Reserved Font Name" refers to any names specified as such after the
++copyright statement(s).
++
++"Original Version" refers to the collection of Font Software components as
++distributed by the Copyright Holder(s).
++
++"Modified Version" refers to any derivative made by adding to, deleting,
++or substituting -- in part or in whole -- any of the components of the
++Original Version, by changing formats or by porting the Font Software to a
++new environment.
++
++"Author" refers to any designer, engineer, programmer, technical
++writer or other person who contributed to the Font Software.
++
++PERMISSION & CONDITIONS
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the Font Software, to use, study, copy, merge, embed, modify,
++redistribute, and sell modified and unmodified copies of the Font
++Software, subject to the following conditions:
++
++1) Neither the Font Software nor any of its individual components,
++in Original or Modified Versions, may be sold by itself.
++
++2) Original or Modified Versions of the Font Software may be bundled,
++redistributed and/or sold with any software, provided that each copy
++contains the above copyright notice and this license. These can be
++included either as stand-alone text files, human-readable headers or
++in the appropriate machine-readable metadata fields within text or
++binary files as long as those fields can be easily viewed by the user.
++
++3) No Modified Version of the Font Software may use the Reserved Font
++Name(s) unless explicit written permission is granted by the corresponding
++Copyright Holder. This restriction only applies to the primary font name as
++presented to the users.
++
++4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
++Software shall not be used to promote, endorse or advertise any
++Modified Version, except to acknowledge the contribution(s) of the
++Copyright Holder(s) and the Author(s) or with their explicit written
++permission.
++
++5) The Font Software, modified or unmodified, in part or in whole,
++must be distributed entirely under this license, and must not be
++distributed under any other license. The requirement for fonts to
++remain under this license does not apply to any document created
++using the Font Software.
++
++TERMINATION
++This license becomes null and void if any of the above conditions are
++not met.
++
++DISCLAIMER
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
++COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
+diff --git a/docs/ARSITEKTUR.md b/docs/ARSITEKTUR.md
+new file mode 100644
+index 0000000..ba2af7e
+--- /dev/null
++++ b/docs/ARSITEKTUR.md
+@@ -0,0 +1,88 @@
++# Arsitektur ReelOFF
++
++Dokumen ini menjelaskan isi repo, cara data mengalir, dan cara merilis. Ditulis untuk orang yang
++baru membaca kode.
++
++## Gambaran
++
++ReelOFF adalah aplikasi Android yang dibuat dengan Expo 54 dan React Native 0.81, ditulis dalam
++JavaScript (tanpa TypeScript). Aplikasi ini bicara dengan tiga hal:
++
++- **Server ReelOFF** (Worker dan D1 di `api.cafeisekai.stream`). Repo-nya terpisah dan privat. Aplikasi
++  hanya membaca data dari sana lewat satu pintu: `GET /v1/sync`.
++- **Folder di HP.** Tab Lokal membaca daftar video dan gambar lewat modul Android sendiri di
++  `modules/reeloff-files/`.
++- **Penyimpanan di HP.** Suka, koleksi, riwayat, dan pengaturan disimpan di HP. Tidak ada akun.
++
++Repo terkait (keduanya privat): `reeloff-server` (Worker, D1, dan mesin VPS) dan `reeloff-admin`
++(APK Admin, untuk mengunggah foto kreator).
++
++## Peta folder
++
++| Folder                    | Isi                                                                                                                |
++| :------------------------ | :----------------------------------------------------------------------------------------------------------------- |
++| `App.js`, `index.js`      | Titik masuk: font, penyimpanan setelan, tema, data, lalu kerangka aplikasi                                         |
++| `src/ui/`                 | Token warna, ukuran, dan font (`tokens.js`), tema, teks `Txt`, ikon, `MediaGrid`, lembar bawah, titik merah, toast |
++| `src/shell/`              | `AppShell`, navigasi bawah, tumpukan layar, tombol Kembali (`navState.js` = logikanya)                             |
++| `src/features/feed/`      | Beranda, bilah atas, tombol kanan, keterangan, pemutar, gestur, seek, pemutar di atas layar lain                   |
++| `src/features/search/`    | Layar Pencarian dan saringan label                                                                                 |
++| `src/features/library/`   | Disukai, Koleksi, Kreator, Riwayat                                                                                 |
++| `src/features/local/`     | Tab Lokal, pilihan folder, penyiap layar buram                                                                     |
++| `src/features/downloads/` | Layar Unduhan dan mesin unduhan                                                                                    |
++| `src/features/settings/`  | Pengaturan, cache, lisensi                                                                                         |
++| `src/features/update/`    | Cek dan pasang pembaruan, layar Yang baru (`catatan.js`)                                                           |
++| `src/data/`               | Sinkron server, pencarian, koleksi, riwayat, setelan (`prefs.js`), cadangan, bentuk item (`items.js`)              |
++| `modules/reeloff-files/`  | Modul Android: baca MediaStore, ukuran folder, pasang APK, layar buram, bagikan file                               |
++| `tools/uji/`              | Uji logika dengan Node (`pnpm test`)                                                                               |
++| `tools/ui-test/`          | Data tiruan dan pemotret tampilan tanpa HP (`tools/ui-test/jalankan.sh`)                                           |
++| `docs/`                   | Dokumen dan catatan rilis                                                                                          |
++
++Aturan penting: semua warna, ukuran, dan font berasal dari `src/ui/tokens.js`. Komponen tidak
++menulis kode warna sendiri.
++
++## Alur data
++
++1. **Buka aplikasi.** Aplikasi meminta `GET /v1/sync` ke server (sekali per buka). Hasilnya disimpan
++   di HP, lalu dipakai untuk feed.
++2. **Pencarian dan saringan** dihitung di HP dari data yang sudah tersinkron. Tidak ada permintaan
++   tambahan ke server.
++3. **Video diputar langsung dari sumbernya.** Video tidak lewat Worker atau VPS. Ini batasan dari PRD.
++4. **Tab Lokal** membaca daftar media lewat MediaStore (modul Android). Daftar dibaca ulang saat
++   aplikasi kembali aktif.
++5. **Suka, koleksi, riwayat, dan pengaturan** disimpan di HP. Contoh kunci penyimpanan: koleksi
++   memakai `@reeloff_collections_v1`, dan daftar kunci setelan ada di `src/data/prefs.js`.
++6. **Foto kreator.** APK Admin mengunggah gambar kecil 256 × 256 ke server. ReelOFF membacanya lewat
++   Worker dengan cache setahun. VPS tidak terlibat.
++7. **Cadangan.** File `.reeloff` berisi koleksi dan pengaturan. Riwayat tidak ikut. Formatnya
++   dienkripsi dengan AES-256-GCM dan diawali kode `RLOFF1`.
++8. **Pembaruan dalam aplikasi.** Aplikasi membaca `latest.json` dari GitHub Releases, mengunduh APK,
++   memeriksa SHA-256, nama paket, versi, dan tanda tangan, lalu memasangnya.
++
++Logika seperti saring, urutkan, versi, dan jam ditulis sebagai fungsi murni. Fungsi itu diuji dengan
++Node, misalnya lewat `pnpm test` (berkasnya di `tools/uji/`).
++
++## Cara merilis
++
++Versi di `app.json` dipakai untuk tiap rilis. `versionCode` dihitung dengan rumus
++`utama × 10000 + minor × 100 + tambalan`. Contoh: 3.0.0 menjadi 30000.
++
++Pra-rilis uji memakai `3.0.0-uji` dengan versionCode `29999`.
++
++| Kejadian                                          | Hasil                                        |
++| :------------------------------------------------ | :------------------------------------------- |
++| Push ke cabang v3 atau dev                        | APK menimpa satu pra-rilis tetap bertag uji  |
++| Push ke main, versi di app.json belum punya rilis | Buat tag, rilis stabil, APK, dan latest.json |
++| Push ke main, versi sudah dirilis                 | Uji saja, tanpa rilis                        |
++
++Pemicu tag `v*` sudah dihapus dari workflow. Membuat tag saja tidak lagi menerbitkan rilis.
++
++Langkah merilis versi stabil:
++
++1. Naikkan `version` dan `versionCode` di `app.json`, tulis `docs/rilis/v<versi>.md` (dengan bagian
++   `## Yang baru`) dan `src/features/update/catatan.js`.
++2. Gabungkan perubahan ke `main`.
++3. Tunggu workflow selesai, lalu cek rilis dan `latest.json`.
++4. Unduh APK, lalu cocokkan SHA-256 dan nama paketnya.
++
++Catatan rilis untuk tiap versi disimpan di [docs/rilis](rilis/). Riwayat perubahan ada di
++[CHANGELOG](../CHANGELOG.md).
+diff --git a/docs/STATUS-V3.md b/docs/STATUS-V3.md
+new file mode 100644
+index 0000000..c52cf72
+--- /dev/null
++++ b/docs/STATUS-V3.md
+@@ -0,0 +1,13 @@
++# Status pengerjaan 3.0
++
++- [x] P0 Fondasi
++- [ ] P1 Feed
++- [ ] P2 Pencarian
++- [ ] P3 Pustaka
++- [ ] P4 Modul Android dan Lokal
++- [ ] P5 Pengaturan, Unduhan, pembaruan
++- [ ] P6 Foto kreator (cabang `foto-kreator` di server dan admin)
++- [ ] P7 Dokumen dan perapian rilis
++- [ ] P8 Integrasi
++- [ ] P9 Pemeriksaan
++- [ ] P10 Rilis
+diff --git a/RELEASE_NOTES.md b/docs/rilis/v1.0.0.md
+similarity index 78%
+rename from RELEASE_NOTES.md
+rename to docs/rilis/v1.0.0.md
+index fe4e1d8..aa0ea13 100644
+--- a/RELEASE_NOTES.md
++++ b/docs/rilis/v1.0.0.md
+@@ -1,4 +1,6 @@
+-# ReelOFF {{VERSION}} — Stable
++# ReelOFF 1.0.0 — Stable
++
++> Arsip. Versi ini sudah digantikan oleh 3.0.0. Kodenya disimpan di cabang `arsip/v1`, dan APK-nya ada di bagian Assets.
+ 
+ Rilis stabil pertama **ReelOFF**: pemutar media vertikal ala TikTok/Reels untuk Android. Tanpa akun,
+ tanpa algoritma, tanpa iklan. Putar video dan gambar langsung dari **Discord**, **PikPak**, atau
+@@ -25,7 +27,7 @@ tanpa algoritma, tanpa iklan. Putar video dan gambar langsung dari **Discord**,
+ 
+ ## Pasang
+ 
+-1. Unduh **`{{APK}}`** dari bagian **Assets** di bawah.
++1. Unduh **`ReelOFF-v1.0.0.apk`** dari bagian **Assets** di bawah.
+ 2. Buka file tersebut. Jika diminta, izinkan pemasangan dari sumber ini.
+ 3. Rilis ini bisa langsung dipasang menimpa versi sebelumnya; pengaturan dan login tetap tersimpan.
+ 
+@@ -34,18 +36,18 @@ sumber Discord dan PikPak.
+ 
+ ## Verifikasi unduhan
+ 
+-|         |              |
+-| ------- | ------------ |
+-| Ukuran  | {{SIZE}}     |
+-| SHA-256 | `{{SHA256}}` |
+-| Commit  | `{{COMMIT}}` |
++|         |                                                                    |
++| ------- | ------------------------------------------------------------------ |
++| Ukuran  | Tertera di bagian Assets                                           |
++| SHA-256 | `db81430ecbce78a89998c3f5e2a4429dc8d657231c2dfef5a93915110df725ac` |
++| Commit  | `21e1db6b15a32bff3a036d847e41230e3e492320`                         |
+ 
+-Periksa dengan `sha256sum {{APK}}` dan pastikan hasilnya sama.
++Periksa dengan `sha256sum ReelOFF-v1.0.0.apk` dan pastikan hasilnya sama.
+ 
+ ## Yang perlu diketahui
+ 
+ - **Discord:** bot harus diundang ke server dan **Message Content Intent** aktif di Discord
+-  Developer Portal. Panduan lengkap ada di [DISCORD.md](https://github.com/cafeisekai/ReelOff/blob/main/DISCORD.md).
++  Developer Portal. Panduan lengkap ada di [DISCORD.md](https://github.com/cafeisekai/ReelOff/blob/21e1db6b15a32bff3a036d847e41230e3e492320/DISCORD.md).
+ - **Playlist dan carousel** mengenali pola dari nama file (`part1`, `pt-02`, `(2 of 5)`, `pic-001`).
+   Unggah part atau gambar dalam satu rangkaian, di channel atau thread yang sama.
+ - **Cadangan** memuat token dan data login, jadi simpan file `.reeloff` di tempat yang privat.
+@@ -75,4 +77,4 @@ Periksa dengan `sha256sum {{APK}}` dan pastikan hasilnya sama.
+ ---
+ 
+ ReelOFF adalah _fork_ dari [OffReel](https://github.com/elvisthebuilder/OffReel) karya
+-[elvisthebuilder](https://github.com/elvisthebuilder). Dokumentasi lengkap: [README](https://github.com/cafeisekai/ReelOff#readme).
++[elvisthebuilder](https://github.com/elvisthebuilder). Dokumentasi lengkap: [README](https://github.com/cafeisekai/ReelOff/blob/21e1db6b15a32bff3a036d847e41230e3e492320/README.md).
+diff --git a/docs/rilis/v2.0.2.md b/docs/rilis/v2.0.2.md
+new file mode 100644
+index 0000000..57ec584
+--- /dev/null
++++ b/docs/rilis/v2.0.2.md
+@@ -0,0 +1,42 @@
++# ReelOFF 2.0.2
++
++> Arsip. Versi ini sudah digantikan oleh 3.0.0. Kodenya disimpan di cabang `arsip/v2`, dan APK-nya ada di bagian Assets.
++
++Versi cloud dari **ReelOFF**. Feed, pencarian, koleksi, dan unduhan diambil dari server ReelOFF.
++Build 30, dibuat dari commit `dd9b1c5`.
++
++## Pasang
++
++1. Unduh **`ReelOFF-v2.0.2.apk`** dari bagian **Assets** di bawah.
++2. Buka file tersebut. Jika diminta, izinkan pemasangan dari sumber ini.
++3. Nama paket versi ini adalah `stream.cafeisekai.reeloff`. Versi 3.0 memakai nama paket lain,
++   jadi keduanya bisa terpasang bersamaan.
++
++**Persyaratan:** HP Android 64-bit (arm64) dan koneksi internet untuk memuat feed dari server.
++
++## Verifikasi unduhan
++
++| Isian   | Nilai                                                              |
++| ------- | ------------------------------------------------------------------ |
++| Build   | 30                                                                 |
++| SHA-256 | `419beeb3b474a62df23938edf537375b10d79f1c669be2e08da50876b0f150d9` |
++| Commit  | `dd9b1c5af6ce1d031181781c6a315924bd91dad7`                         |
++
++Periksa dengan `sha256sum ReelOFF-v2.0.2.apk` dan pastikan hasilnya sama.
++
++## Yang berubah
++
++- Rasio di Pengaturan langsung berlaku pada item yang sedang tampil.
++- Sinkron selalu mengambil daftar terbaru dari server (2.0.1).
++- Feed dan playlist diambil dari server ReelOFF.
++- Pencarian dan saringan dihitung di HP, tanpa permintaan ke server.
++- Koleksi dan unduhan untuk media dari server.
++- Video yang sudah diputar disimpan di cache HP.
++- Unduhan disimpan ke folder yang dipilih, dengan notifikasi bergambar ikon aplikasi.
++- Jalur Discord, PikPak, dan galeri lokal dihapus dari aplikasi.
++
++## Yang perlu diketahui
++
++- Data 2.0 tidak ikut ke 3.0 secara otomatis. Untuk memindahkan koleksi, pakai **Ekspor cadangan**
++  di 2.0, lalu **Impor** di 3.0.
++- Versi ini tidak menawarkan pembaruan otomatis, karena rilis ini tidak punya `latest.json`. Pasang 3.0 secara manual dari halaman rilis.
+diff --git a/docs/rilis/v3.0.0.md b/docs/rilis/v3.0.0.md
+new file mode 100644
+index 0000000..0232975
+--- /dev/null
++++ b/docs/rilis/v3.0.0.md
+@@ -0,0 +1,46 @@
++# ReelOFF 3.0.0
++
++Tampilan baru bergaya TikTok. Navigasi ada di bawah, dan tab di bagian atas untuk Lokal, Disukai, dan Feed.
++ReelOFF 3.0 adalah **aplikasi terpisah** dari 2.0: nama paketnya baru, jadi terpasang berdampingan.
++
++## Yang baru
++
++- Feed, Pencarian, Koleksi, Unduhan, dan Pengaturan dengan tampilan baru.
++- Tab **Lokal** untuk video dan gambar dari folder di HP. Bawaannya folder unduhan ReelOFF.
++- Halaman kreator dengan foto profil.
++- Pembaruan dari dalam aplikasi. Aplikasi bisa memperbarui dirinya sendiri setelah 3.0.
++- Pengaturan baru: hemat data seluler, penyimpanan dan cache, riwayat tontonan, dan layar di recent apps.
++- Tema dipilih di Pengaturan: ikut HP, Terang, atau Gelap. Feed selalu gelap.
++
++## Pindah dari 2.0
++
++Koleksi tidak pindah sendiri. Ikuti langkah ini secara berurutan:
++
++1. Di **ReelOFF 2.0**, buka **Pengaturan → Cadangan → Ekspor cadangan**. Simpan file `.reeloff`
++   di tempat yang privat.
++2. Pasang **ReelOFF 3.0**. Biarkan 2.0 tetap terpasang.
++3. Di **ReelOFF 3.0**, buka **Pengaturan → Cadangan → Impor**, lalu pilih file `.reeloff` tadi.
++4. Periksa **Koleksi** dan **Disukai**. Pastikan isinya lengkap.
++5. Baru hapus ReelOFF 2.0 setelah semua sesuai.
++
++Riwayat tontonan tidak ikut dalam file cadangan.
++
++## Pasang
++
++1. Unduh **`ReelOFF-v3.0.0.apk`** dari bagian **Assets** di bawah.
++2. Buka file tersebut. Jika diminta, izinkan pemasangan dari sumber ini.
++3. Nama paket baru: `io.github.cafeisekai.reeloff`.
++
++**Persyaratan:** HP Android 64-bit (arm64).
++
++## Verifikasi unduhan
++
++SHA-256 dan ukuran APK tertera di berkas `latest.json` pada rilis ini, dan di bagian Assets.
++Periksa dengan `sha256sum ReelOFF-v3.0.0.apk` dan pastikan hasilnya sama.
++
++## Catatan
++
++- Aplikasi ini tidak diunduh dari Play Store, jadi Android bisa menampilkan peringatan keamanan umum.
++- Pembaruan ke versi berikutnya ditawarkan di dalam aplikasi. Bila gagal, pasang APK dari halaman ini secara manual.
++
++Riwayat perubahan lengkap ada di [CHANGELOG](../../CHANGELOG.md).
+diff --git a/eas.json b/eas.json
+deleted file mode 100644
+index 12abe9a..0000000
+--- a/eas.json
++++ /dev/null
+@@ -1,22 +0,0 @@
+-{
+-  "cli": {
+-    "version": ">= 3.8.0",
+-    "appVersionSource": "local"
+-  },
+-  "build": {
+-    "development": {
+-      "developmentClient": true,
+-      "distribution": "internal"
+-    },
+-    "preview": {
+-      "distribution": "internal",
+-      "android": {
+-        "buildType": "apk"
+-      }
+-    },
+-    "production": {}
+-  },
+-  "submit": {
+-    "production": {}
+-  }
+-}
+diff --git a/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/ApkInstaller.kt b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/ApkInstaller.kt
+new file mode 100644
+index 0000000..a579e13
+--- /dev/null
++++ b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/ApkInstaller.kt
+@@ -0,0 +1,203 @@
++package expo.modules.reelofffiles
++
++import android.app.Activity
++import android.app.PendingIntent
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.content.pm.PackageInfo
++import android.content.pm.PackageInstaller
++import android.content.pm.PackageManager
++import android.os.Build
++import expo.modules.kotlin.Promise
++import java.io.File
++import java.security.MessageDigest
++import java.util.UUID
++
++private class Refused(val code: String, message: String) : Exception(message)
++
++// Memeriksa APK pembaruan lalu memasangnya lewat PackageInstaller.
++class ApkInstaller(private val context: Context, private val activity: () -> Activity?) {
++  // Nama acak: aplikasi lain tidak bisa memalsukan status di Android lama.
++  private val action = "${context.packageName}.INSTALL.${UUID.randomUUID()}"
++  private var pending: Promise? = null
++  private var sessionId = -1
++  private var receiver: BroadcastReceiver? = null
++
++  fun install(path: String, sha256: String, promise: Promise) {
++    synchronized(this) {
++      pending?.reject("CANCELLED", "Diganti pemasangan baru", null)
++      pending = promise
++      abandon()
++    }
++    Thread {
++      try {
++        val apk = File(path)
++        try {
++          verify(apk, sha256)
++        } catch (e: Refused) {
++          apk.delete()
++          throw e
++        }
++        commit(apk, promise)
++      } catch (e: Refused) {
++        finish(promise, e.code, e.message)
++      } catch (e: Exception) {
++        finish(promise, "FAILED", e.message)
++      }
++    }.start()
++  }
++
++  fun dispose() {
++    synchronized(this) {
++      receiver?.let { context.unregisterReceiver(it) }
++      receiver = null
++      pending = null
++    }
++  }
++
++  private fun finish(promise: Promise, code: String?, message: String? = null) {
++    synchronized(this) {
++      if (pending !== promise) return
++      pending = null
++    }
++    if (code == null) promise.resolve(null) else promise.reject(code, message ?: code, null)
++  }
++
++  private fun abandon() {
++    if (sessionId < 0) return
++    try {
++      context.packageManager.packageInstaller.abandonSession(sessionId)
++    } catch (_: Exception) {
++      // sudah selesai atau hilang
++    }
++    sessionId = -1
++  }
++
++  private fun verify(apk: File, sha256: String) {
++    if (!apk.isFile) throw Refused("FAILED", "File pembaruan tidak ada")
++    val digest = MessageDigest.getInstance("SHA-256")
++    apk.inputStream().use { input ->
++      val buffer = ByteArray(1 shl 16)
++      while (true) {
++        val n = input.read(buffer)
++        if (n < 0) break
++        digest.update(buffer, 0, n)
++      }
++    }
++    val actual = digest.digest().joinToString("") { "%02x".format(it) }
++    if (!actual.equals(sha256.trim(), ignoreCase = true)) throw Refused("SHA256", "SHA-256 tidak cocok")
++
++    val pm = context.packageManager
++    val next = pm.getPackageArchiveInfo(apk.absolutePath, signatureFlags())
++      ?: throw Refused("FAILED", "APK tidak bisa dibaca")
++    if (next.packageName != context.packageName) throw Refused("PACKAGE", "Nama paket berbeda")
++    val current = pm.getPackageInfo(context.packageName, signatureFlags())
++    if (versionOf(next) <= versionOf(current)) throw Refused("VERSION", "Versi tidak lebih baru")
++    val mine = signersOf(current)
++    if (mine.isEmpty() || signersOf(next) != mine) throw Refused("SIGNATURE", "Tanda tangan berbeda")
++  }
++
++  @Suppress("DEPRECATION")
++  private fun signatureFlags() =
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++      // Sebagian Android 9 tidak mengisi signingInfo untuk file APK; minta cara lama juga.
++      PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
++    } else {
++      PackageManager.GET_SIGNATURES
++    }
++
++  @Suppress("DEPRECATION")
++  private fun versionOf(info: PackageInfo) =
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
++
++  @Suppress("DEPRECATION")
++  private fun signersOf(info: PackageInfo): Set<String> {
++    val modern = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++      info.signingInfo?.apkContentsSigners
++    } else {
++      null
++    }
++    return (modern ?: info.signatures)?.map { it.toCharsString() }?.toSet() ?: emptySet()
++  }
++
++  private fun commit(apk: File, promise: Promise) {
++    val installer = context.packageManager.packageInstaller
++    val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
++    params.setAppPackageName(context.packageName)
++    params.setSize(apk.length())
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
++      params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
++    }
++    val id = installer.createSession(params)
++    synchronized(this) {
++      if (pending !== promise) {
++        installer.abandonSession(id)
++        return
++      }
++      sessionId = id
++      listen()
++    }
++    try {
++      installer.openSession(id).use { session ->
++        session.openWrite("base.apk", 0, apk.length()).use { out ->
++          apk.inputStream().use { it.copyTo(out, 1 shl 16) }
++          session.fsync(out)
++        }
++        // Mutable: sistem menambahkan status. setPackage membuatnya eksplisit (wajib Android 14).
++        val status = Intent(action).setPackage(context.packageName)
++        var flags = PendingIntent.FLAG_UPDATE_CURRENT
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags = flags or PendingIntent.FLAG_MUTABLE
++        session.commit(PendingIntent.getBroadcast(context, id, status, flags).intentSender)
++      }
++    } catch (e: Exception) {
++      synchronized(this) { abandon() }
++      throw e
++    }
++  }
++
++  private fun listen() {
++    if (receiver != null) return
++    val next = object : BroadcastReceiver() {
++      override fun onReceive(c: Context, intent: Intent) = onStatus(intent)
++    }
++    val filter = IntentFilter(action)
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++      context.registerReceiver(next, filter, Context.RECEIVER_NOT_EXPORTED)
++    } else {
++      context.registerReceiver(next, filter)
++    }
++    receiver = next
++  }
++
++  private fun onStatus(intent: Intent) {
++    val promise = synchronized(this) {
++      if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != sessionId) return
++      pending
++    } ?: return
++    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
++    val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
++    when (status) {
++      PackageInstaller.STATUS_PENDING_USER_ACTION -> {
++        @Suppress("DEPRECATION")
++        val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
++        try {
++          requireNotNull(confirm)
++          val screen = activity()
++          if (screen != null) {
++            screen.startActivity(confirm)
++          } else {
++            context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
++          }
++        } catch (e: Exception) {
++          finish(promise, "FAILED", e.message)
++        }
++      }
++      // Saat memperbarui diri sendiri proses biasanya sudah mati sebelum sampai di sini.
++      PackageInstaller.STATUS_SUCCESS -> finish(promise, null)
++      PackageInstaller.STATUS_FAILURE_ABORTED -> finish(promise, "CANCELLED", message)
++      else -> finish(promise, "FAILED", message)
++    }
++  }
++}
+diff --git a/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/MediaQuery.kt b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/MediaQuery.kt
+new file mode 100644
+index 0000000..73c60d6
+--- /dev/null
++++ b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/MediaQuery.kt
+@@ -0,0 +1,92 @@
++package expo.modules.reelofffiles
++
++import android.content.ContentUris
++import android.content.Context
++import android.net.Uri
++import android.os.Build
++import android.provider.MediaStore
++
++// Video dan gambar dari MediaStore yang berada di folder pilihan (beserta subfolder).
++object MediaQuery {
++  @Suppress("DEPRECATION") // DATA tetap terisi dan satu-satunya cara yang sama di semua versi.
++  private const val PATH = MediaStore.MediaColumns.DATA
++
++  fun run(context: Context, folders: List<String>): List<Map<String, Any?>> {
++    val roots = folders.map { it.trimEnd('/') }.filter { it.startsWith("/") }.distinct()
++    if (roots.isEmpty()) return emptyList()
++    // "/A/B/%" tidak cocok dengan "/A/BC/x". Karakter khusus LIKE di-escape.
++    val where = roots.joinToString(" OR ") { "$PATH LIKE ? ESCAPE '\\'" }
++    val args = roots.map { escapeLike(it) + "/%" }.toTypedArray()
++    val out = ArrayList<Map<String, Any?>>()
++    read(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, where, args, out)
++    read(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false, where, args, out)
++    return out
++  }
++
++  private fun escapeLike(text: String) =
++    text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
++
++  private fun read(
++    context: Context,
++    base: Uri,
++    video: Boolean,
++    where: String,
++    args: Array<String>,
++    out: MutableList<Map<String, Any?>>
++  ) {
++    val columns = mutableListOf(
++      MediaStore.MediaColumns._ID,
++      PATH,
++      MediaStore.MediaColumns.DISPLAY_NAME,
++      MediaStore.MediaColumns.SIZE,
++      MediaStore.MediaColumns.WIDTH,
++      MediaStore.MediaColumns.HEIGHT,
++      MediaStore.MediaColumns.DATE_MODIFIED,
++      MediaStore.MediaColumns.MIME_TYPE
++    )
++    if (video) columns.add(MediaStore.Video.VideoColumns.DURATION)
++    // Gambar selalu punya kolom putaran; video baru sejak Android 11.
++    val rotationColumn = when {
++      !video -> MediaStore.Images.ImageColumns.ORIENTATION
++      Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> MediaStore.MediaColumns.ORIENTATION
++      else -> null
++    }
++    rotationColumn?.let { columns.add(it) }
++
++    context.contentResolver.query(base, columns.toTypedArray(), where, args, null)?.use { c ->
++      val id = c.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
++      val data = c.getColumnIndexOrThrow(PATH)
++      val name = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
++      val size = c.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
++      val width = c.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
++      val height = c.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
++      val date = c.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
++      val mime = c.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
++      val duration = if (video) c.getColumnIndexOrThrow(MediaStore.Video.VideoColumns.DURATION) else -1
++      val rotation = rotationColumn?.let { c.getColumnIndex(it) } ?: -1
++
++      while (c.moveToNext()) {
++        val path = c.getString(data) ?: continue
++        val key = c.getLong(id)
++        val turn = if (rotation >= 0) c.getInt(rotation) else 0
++        val turned = turn == 90 || turn == 270
++        val w = c.getInt(width)
++        val h = c.getInt(height)
++        out.add(
++          mapOf(
++            "id" to key.toString(),
++            "uri" to ContentUris.withAppendedId(base, key).toString(),
++            "name" to (c.getString(name) ?: path.substringAfterLast('/')),
++            "folder" to path.substringBeforeLast('/'),
++            "size" to c.getLong(size).toDouble(),
++            "width" to if (turned) h else w,
++            "height" to if (turned) w else h,
++            "duration" to if (duration >= 0) c.getLong(duration) / 1000.0 else null,
++            "date" to c.getLong(date) * 1000.0,
++            "mime" to (c.getString(mime) ?: if (video) "video/*" else "image/*")
++          )
++        )
++      }
++    }
++  }
++}
+diff --git a/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/RecentsCover.kt b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/RecentsCover.kt
+new file mode 100644
+index 0000000..de46bcc
+--- /dev/null
++++ b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/RecentsCover.kt
+@@ -0,0 +1,186 @@
++package expo.modules.reelofffiles
++
++import android.app.Activity
++import android.app.Application
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.BitmapFactory
++import android.graphics.Color
++import android.net.Uri
++import android.os.Build
++import android.os.Bundle
++import android.os.Handler
++import android.os.Looper
++import android.util.Size
++import android.view.View
++import android.view.ViewGroup
++import android.view.inspector.WindowInspector
++import android.widget.FrameLayout
++import android.widget.ImageView
++
++private const val TAG = "reeloff-cover"
++private const val SMALL = 32
++
++// Lapisan kedap di atas seluruh isi layar saat aplikasi ditinggalkan, supaya pratinjau di
++// recent apps tidak memperlihatkan isinya. Gambarnya disiapkan lebih dulu di memori.
++// Bukan FLAG_SECURE: tangkapan layar tetap bisa.
++class RecentsCover(private val context: Context, private val activity: () -> Activity?) :
++  Application.ActivityLifecycleCallbacks {
++  private val main = Handler(Looper.getMainLooper())
++
++  // Hanya disentuh di thread utama.
++  private var mode = "show"
++  private var picture: Bitmap? = null
++  private val covers = mutableListOf<View>()
++
++  fun register() {
++    (context as? Application)?.registerActivityLifecycleCallbacks(this)
++  }
++
++  fun unregister() {
++    (context as? Application)?.unregisterActivityLifecycleCallbacks(this)
++    main.post { hide() }
++  }
++
++  /** Dipanggil di thread latar: gambar disiapkan di sini, dipasang di thread utama. */
++  fun configure(next: String, posterPath: String?) {
++    val wanted = if (next == "blank" && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) "blur" else next
++    val bitmap = if (wanted == "blur" && !posterPath.isNullOrEmpty()) prepare(posterPath) else null
++    main.post {
++      mode = wanted
++      picture = bitmap
++      covers.forEach { paint(it) }
++      if (wanted != "blur") hide()
++      apply(activity())
++    }
++  }
++
++  private fun apply(screen: Activity?) {
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
++      screen?.setRecentsScreenshotEnabled(mode != "blank")
++    }
++  }
++
++  fun show(screen: Activity?) {
++    if (mode != "blur" || screen == null) return
++    val roots = mutableListOf<View>(screen.window.decorView)
++    // Modal (layar penuh, lembar bawah) adalah window terpisah di atas window utama.
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++      WindowInspector.getGlobalWindowViews().forEach { if (it !in roots) roots.add(it) }
++    }
++    roots.forEach { root ->
++      if (root !is ViewGroup) return@forEach
++      try {
++        val existing = root.findViewWithTag<View>(TAG)
++        val cover = existing ?: create(root.context).also {
++          root.addView(it, ViewGroup.LayoutParams(-1, -1))
++          covers.add(it)
++        }
++        cover.visibility = View.VISIBLE
++        cover.bringToFront()
++      } catch (_: Exception) {
++        // window yang menolak anak baru dilewati
++      }
++    }
++  }
++
++  private fun hide() {
++    covers.forEach { (it.parent as? ViewGroup)?.removeView(it) }
++    covers.clear()
++  }
++
++  private fun create(ctx: Context): View {
++    val frame = FrameLayout(ctx)
++    frame.tag = TAG
++    frame.elevation = 10000f
++    frame.outlineProvider = null
++    frame.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
++    val image = ImageView(ctx)
++    image.scaleType = ImageView.ScaleType.CENTER_CROP
++    frame.addView(image, FrameLayout.LayoutParams(-1, -1))
++    paint(frame)
++    return frame
++  }
++
++  private fun paint(cover: View) {
++    val frame = cover as? FrameLayout ?: return
++    val image = frame.getChildAt(0) as? ImageView ?: return
++    frame.setBackgroundColor(if (picture == null) Color.DKGRAY else Color.BLACK)
++    image.setImageBitmap(picture)
++  }
++
++  // Perkecil ke ±32 px, haluskan, perbesar.
++  private fun prepare(source: String): Bitmap? = try {
++    decode(source)?.let { full ->
++      val height = (SMALL * full.height / full.width).coerceIn(1, SMALL * 3)
++      val small = Bitmap.createScaledBitmap(full, SMALL, height, true)
++      Bitmap.createScaledBitmap(blur(blur(small)), SMALL * 8, height * 8, true)
++    }
++  } catch (_: Exception) {
++    null
++  } catch (_: OutOfMemoryError) {
++    null
++  }
++
++  private fun decode(source: String): Bitmap? {
++    if (source.startsWith("content:")) {
++      val uri = Uri.parse(source)
++      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++        return context.contentResolver.loadThumbnail(uri, Size(SMALL * 4, SMALL * 4), null)
++      }
++      // Android lama: hanya gambar; video memakai warna polos.
++      val options = sampled { opts -> context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } }
++      return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
++    }
++    val path = if (source.startsWith("file:")) Uri.parse(source).path ?: return null else source
++    return BitmapFactory.decodeFile(path, sampled { BitmapFactory.decodeFile(path, it) })
++  }
++
++  private fun sampled(bounds: (BitmapFactory.Options) -> Unit): BitmapFactory.Options {
++    val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++    bounds(probe)
++    var sample = 1
++    while (probe.outWidth / (sample * 2) >= SMALL * 2) sample *= 2
++    return BitmapFactory.Options().apply { inSampleSize = sample }
++  }
++
++  // Rata-rata 5 x 5; cukup untuk gambar sekecil ini.
++  private fun blur(source: Bitmap): Bitmap {
++    val w = source.width
++    val h = source.height
++    val input = IntArray(w * h)
++    source.getPixels(input, 0, w, 0, 0, w, h)
++    val output = IntArray(w * h)
++    for (y in 0 until h) {
++      for (x in 0 until w) {
++        var r = 0
++        var g = 0
++        var b = 0
++        var n = 0
++        for (dy in -2..2) {
++          for (dx in -2..2) {
++            val p = input[(y + dy).coerceIn(0, h - 1) * w + (x + dx).coerceIn(0, w - 1)]
++            r += Color.red(p)
++            g += Color.green(p)
++            b += Color.blue(p)
++            n++
++          }
++        }
++        output[y * w + x] = Color.argb(255, r / n, g / n, b / n)
++      }
++    }
++    return Bitmap.createBitmap(output, w, h, Bitmap.Config.ARGB_8888)
++  }
++
++  override fun onActivityPrePaused(activity: Activity) = show(activity)
++  override fun onActivityPaused(activity: Activity) = show(activity)
++  override fun onActivityResumed(activity: Activity) {
++    hide()
++    apply(activity)
++  }
++  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
++  override fun onActivityStarted(activity: Activity) {}
++  override fun onActivityStopped(activity: Activity) {}
++  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
++  override fun onActivityDestroyed(activity: Activity) {}
++}
+diff --git a/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/ReeloffFilesModule.kt b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/ReeloffFilesModule.kt
+index 1667a4b..932961e 100644
+--- a/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/ReeloffFilesModule.kt
++++ b/modules/reeloff-files/android/src/main/java/expo/modules/reelofffiles/ReeloffFilesModule.kt
+@@ -1,20 +1,56 @@
+ package expo.modules.reelofffiles
+ 
++import android.content.ActivityNotFoundException
++import android.content.ClipData
++import android.content.Context
++import android.content.Intent
+ import android.media.MediaScannerConnection
+ import android.net.Uri
+ import android.os.Build
+ import android.os.Environment
++import android.provider.Settings
++import expo.modules.kotlin.Promise
++import expo.modules.kotlin.exception.Exceptions
++import expo.modules.kotlin.functions.Coroutine
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
+ import java.io.File
+ import java.io.IOException
+ 
+-// Menulis ke folder pilihan pengguna di penyimpanan bersama. expo-file-system menolak
+-// membuat file baru di luar folder aplikasi, walau "Akses semua file" sudah aktif.
++// Alat Android milik ReelOFF: menulis ke folder pilihan (expo-file-system menolak membuat
++// file baru di luar folder aplikasi), membaca MediaStore, memasang pembaruan, dan menutup
++// layar di recent apps.
+ class ReeloffFilesModule : Module() {
++  private val context: Context
++    get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
++
++  private var installer: ApkInstaller? = null
++  private var cover: RecentsCover? = null
++
++  private fun installer() = installer ?: ApkInstaller(context) { appContext.currentActivity }.also { installer = it }
++
+   override fun definition() = ModuleDefinition {
+     Name("ReeloffFiles")
+ 
++    OnCreate {
++      appContext.reactContext?.let { react ->
++        cover = RecentsCover(react.applicationContext) { appContext.currentActivity }.also { it.register() }
++      }
++    }
++
++    OnDestroy {
++      cover?.unregister()
++      cover = null
++      installer?.dispose()
++      installer = null
++    }
++
++    OnUserLeavesActivity {
++      cover?.show(appContext.currentActivity)
++    }
++
+     Function("hasAllFilesAccess") {
+       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+         Environment.isExternalStorageManager()
+@@ -42,5 +78,82 @@ class ReeloffFilesModule : Module() {
+       }
+       to.absolutePath
+     }
++
++    AsyncFunction("queryMedia") Coroutine { folders: List<String> ->
++      withContext(Dispatchers.IO) { MediaQuery.run(context, folders) }
++    }
++
++    AsyncFunction("dirSize") Coroutine { path: String ->
++      withContext(Dispatchers.IO) { sizeOf(File(plainPath(path))) }
++    }
++
++    // Kirim satu file media (content://) ke aplikasi lain.
++    AsyncFunction("share") { uri: String, mime: String? ->
++      val target = Uri.parse(uri)
++      val send = Intent(Intent.ACTION_SEND).apply {
++        type = mime ?: "*/*"
++        putExtra(Intent.EXTRA_STREAM, target)
++        clipData = ClipData.newRawUri("", target)
++        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
++      }
++      val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
++      start(chooser)
++    }
++
++    AsyncFunction("installApk") { path: String, sha256: String, promise: Promise ->
++      installer().install(plainPath(path), sha256, promise)
++    }
++
++    Function("canInstall") {
++      Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
++    }
++
++    Function("openInstallSettings") {
++      val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
++        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
++      } else {
++        Intent(Settings.ACTION_SECURITY_SETTINGS)
++      }
++      try {
++        start(intent)
++      } catch (_: ActivityNotFoundException) {
++        start(Intent(Settings.ACTION_SETTINGS))
++      }
++    }
++
++    AsyncFunction("setPrivacy") { mode: String, posterPath: String? ->
++      cover?.configure(mode, posterPath)
++    }
++  }
++
++  private fun start(intent: Intent) {
++    val activity = appContext.currentActivity
++    if (activity != null) {
++      activity.startActivity(intent)
++    } else {
++      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
++    }
++  }
++
++  private fun plainPath(path: String) =
++    if (path.startsWith("file:")) Uri.parse(path).path ?: path else path
++
++  // Tautan simbolik tidak diikuti.
++  private fun sizeOf(root: File): Double {
++    var total = 0L
++    val stack = ArrayDeque<File>()
++    stack.add(root)
++    while (stack.isNotEmpty()) {
++      val file = stack.removeLast()
++      if (file.isFile) {
++        total += file.length()
++      } else {
++        file.listFiles()?.forEach { child ->
++          val link = child.canonicalFile.parentFile != child.parentFile?.canonicalFile
++          if (!link) stack.add(child)
++        }
++      }
++    }
++    return total.toDouble()
+   }
+ }
+diff --git a/package.json b/package.json
+index f2970d9..3dc411c 100644
+--- a/package.json
++++ b/package.json
+@@ -1,16 +1,17 @@
+ {
+-  "name": "offreel",
+-  "version": "1.2.3",
++  "name": "reeloff",
++  "version": "3.0.0",
+   "main": "index.js",
+   "scripts": {
+     "start": "expo start",
+     "android": "expo run:android",
+-    "ios": "expo run:ios",
+     "web": "expo start --web",
+     "lint": "eslint .",
+-    "format": "prettier --write ."
++    "format": "prettier --write .",
++    "test": "node tools/uji.mjs"
+   },
+   "dependencies": {
++    "@expo-google-fonts/tiktok-sans": "0.4.3",
+     "@noble/ciphers": "^1.3.0",
+     "@react-native-async-storage/async-storage": "2.2.0",
+     "expo": "~54.0.33",
+@@ -22,6 +23,7 @@
+     "expo-image": "~3.0.11",
+     "expo-linear-gradient": "~15.0.8",
+     "expo-media-library": "~18.2.1",
++    "expo-network": "~8.0.8",
+     "expo-notifications": "~0.32.17",
+     "expo-screen-orientation": "~9.0.9",
+     "expo-secure-store": "~15.0.8",
+diff --git a/src/components/ChoiceDialog.js b/src/components/ChoiceDialog.js
+deleted file mode 100644
+index c0f24d6..0000000
+--- a/src/components/ChoiceDialog.js
++++ /dev/null
+@@ -1,65 +0,0 @@
+-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity } from 'react-native';
+-
+-import { C } from '../utils/theme';
+-
+-/**
+- * Dialog pilihan bertema gelap, pengganti Alert bawaan Android.
+- * `choice` = { title, message, options: [{ text, onPress }] } atau null. "Batal" selalu ada.
+- */
+-export default function ChoiceDialog({ choice, onClose }) {
+-  return (
+-    <Modal
+-      visible={!!choice}
+-      transparent
+-      animationType="fade"
+-      statusBarTranslucent
+-      onRequestClose={onClose}>
+-      <Pressable style={styles.overlay} onPress={onClose}>
+-        <Pressable style={styles.card}>
+-          <Text style={styles.title}>{choice?.title}</Text>
+-          <Text style={styles.message}>{choice?.message}</Text>
+-          {choice?.options.map((o) => (
+-            <TouchableOpacity
+-              key={o.text}
+-              style={styles.button}
+-              activeOpacity={0.7}
+-              onPress={() => {
+-                onClose();
+-                o.onPress();
+-              }}>
+-              <Text style={styles.buttonText}>{o.text}</Text>
+-            </TouchableOpacity>
+-          ))}
+-          <TouchableOpacity style={styles.cancel} activeOpacity={0.7} onPress={onClose}>
+-            <Text style={styles.cancelText}>Batal</Text>
+-          </TouchableOpacity>
+-        </Pressable>
+-      </Pressable>
+-    </Modal>
+-  );
+-}
+-
+-const styles = StyleSheet.create({
+-  overlay: {
+-    flex: 1,
+-    alignItems: 'center',
+-    justifyContent: 'center',
+-    padding: 24,
+-    backgroundColor: 'rgba(0,0,0,0.7)',
+-  },
+-  card: {
+-    alignSelf: 'stretch',
+-    padding: 20,
+-    gap: 10,
+-    borderRadius: 24,
+-    backgroundColor: C.card,
+-    borderWidth: 1,
+-    borderColor: 'rgba(255,255,255,0.1)',
+-  },
+-  title: { color: '#fff', fontSize: 18, fontWeight: '700' },
+-  message: { color: C.muted, fontSize: 14, lineHeight: 20, marginBottom: 6 },
+-  button: { paddingVertical: 13, borderRadius: 14, alignItems: 'center', backgroundColor: '#fff' },
+-  buttonText: { color: '#000', fontSize: 14, fontWeight: '700' },
+-  cancel: { paddingVertical: 10, alignItems: 'center' },
+-  cancelText: { color: C.muted, fontSize: 14, fontWeight: '600' },
+-});
+diff --git a/src/components/CloudSearchModal.js b/src/components/CloudSearchModal.js
+deleted file mode 100644
+index ac8a2d3..0000000
+--- a/src/components/CloudSearchModal.js
++++ /dev/null
+@@ -1,234 +0,0 @@
+-import { Ionicons } from '@expo/vector-icons';
+-import { Image } from 'expo-image';
+-import { useEffect, useMemo, useState } from 'react';
+-import {
+-  FlatList,
+-  Keyboard,
+-  Modal,
+-  Pressable,
+-  StyleSheet,
+-  Text,
+-  TextInput,
+-  TouchableOpacity,
+-  View,
+-} from 'react-native';
+-import { SafeAreaView } from 'react-native-safe-area-context';
+-
+-import FilterPanel from './FilterPanel';
+-import {
+-  DIMS,
+-  labelCounts,
+-  labelFacets,
+-  MEDIA_TYPES,
+-  mediaType,
+-  playList,
+-  searchMedia,
+-  toFeedItem,
+-} from '../utils/cloudData';
+-import { C } from '../utils/theme';
+-
+-const TITLES = { country: 'Negara', character: 'Pemeran', actor: 'Kreator', tag: 'Tag' };
+-const TYPE_NAMES = { video: 'Video', gif: 'GIF', image: 'Gambar' };
+-const NONE = {};
+-
+-/**
+- * Cari dan saring daftar ReelOFF yang sudah ada di HP (tanpa request ke server). Tanpa kata
+- * dan saringan, semua media tampil. `onPlay` menerima daftar siap putar untuk PlaylistModal.
+- */
+-export default function CloudSearchModal({ visible, onClose, db, series, hidden, onPlay }) {
+-  const [query, setQuery] = useState('');
+-  const [filters, setFilters] = useState(NONE);
+-  const [panelOpen, setPanelOpen] = useState(false);
+-
+-  // Tiap kali dibuka, mulai bersih.
+-  useEffect(() => {
+-    if (!visible) return;
+-    setQuery('');
+-    setFilters(NONE);
+-    setPanelOpen(false);
+-  }, [visible]);
+-
+-  const groups = useMemo(() => {
+-    if (!visible || !db) return [];
+-    const counts = labelCounts(db, hidden);
+-    return [
+-      {
+-        key: 'type',
+-        title: 'Tipe media',
+-        options: MEDIA_TYPES.map((id) => ({ id, name: TYPE_NAMES[id] })),
+-      },
+-      { key: 'dim', title: 'Jenis', options: DIMS.map((id) => ({ id, name: id })) },
+-      ...Object.entries(labelFacets(db, hidden))
+-        .filter(([, list]) => list.length)
+-        .map(([key, list]) => ({
+-          key,
+-          title: TITLES[key],
+-          options: list.map((l) => ({ id: l.id, name: l.name, count: counts.get(l.id) })),
+-        })),
+-    ];
+-  }, [visible, db, hidden]);
+-  const active = Object.values(filters).filter((v) => v !== undefined).length;
+-  const results = useMemo(
+-    () => (visible && db ? searchMedia(db, series, hidden, { query, ...filters }) : []),
+-    [visible, db, series, hidden, query, filters]
+-  );
+-
+-  const set = (key, value) => setFilters((prev) => ({ ...prev, [key]: value }));
+-
+-  const play = (startId) =>
+-    onPlay({
+-      items: playList(db, series, results),
+-      startId,
+-      title: `Hasil · ${results.length}`,
+-    });
+-
+-  const renderRow = ({ item: m }) => {
+-    const parts = m.part_no != null ? series.get(m.series_id)?.length : 0;
+-    const kind = parts ? `Playlist · ${parts} part` : TYPE_NAMES[mediaType(m)];
+-    return (
+-      <TouchableOpacity style={styles.row} onPress={() => play(m.id)} activeOpacity={0.7}>
+-        <Image
+-          source={toFeedItem(db, m, series).thumbUri}
+-          style={styles.thumb}
+-          contentFit="cover"
+-        />
+-        <View style={styles.rowText}>
+-          <Text style={styles.title} numberOfLines={2}>
+-            {m.name}
+-          </Text>
+-          <Text style={styles.sub} numberOfLines={1}>
+-            {kind} · {m.dim}
+-          </Text>
+-        </View>
+-      </TouchableOpacity>
+-    );
+-  };
+-
+-  return (
+-    <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+-      <View style={styles.root}>
+-        <SafeAreaView style={styles.fill} edges={['top', 'left', 'right', 'bottom']}>
+-          <View style={styles.bar}>
+-            <TouchableOpacity style={styles.back} onPress={onClose} hitSlop={8}>
+-              <Ionicons name="chevron-down" size={22} color="#fff" />
+-            </TouchableOpacity>
+-            <View style={styles.inputWrap}>
+-              <Ionicons name="search" size={16} color={C.muted} />
+-              <TextInput
+-                style={styles.input}
+-                value={query}
+-                onChangeText={setQuery}
+-                placeholder="Cari nama, pemeran, tag"
+-                placeholderTextColor={C.muted}
+-                autoCorrect={false}
+-                returnKeyType="search"
+-              />
+-              {!!query && (
+-                <Pressable onPress={() => setQuery('')} hitSlop={8}>
+-                  <Ionicons name="close-circle" size={18} color={C.muted} />
+-                </Pressable>
+-              )}
+-            </View>
+-            <TouchableOpacity
+-              style={styles.back}
+-              onPress={() => {
+-                Keyboard.dismiss();
+-                setPanelOpen((v) => !v);
+-              }}
+-              hitSlop={8}>
+-              <Ionicons
+-                name={active || panelOpen ? 'filter-circle' : 'filter'}
+-                size={24}
+-                color={active || panelOpen ? C.accent : C.muted}
+-              />
+-              {active > 0 && <Text style={styles.badge}>{active}</Text>}
+-            </TouchableOpacity>
+-          </View>
+-
+-          {panelOpen && (
+-            <FilterPanel
+-              groups={groups}
+-              values={filters}
+-              onChange={set}
+-              onReset={() => setFilters(NONE)}
+-            />
+-          )}
+-
+-          <View style={styles.countRow}>
+-            <Text style={styles.filterTitle}>Hasil ({results.length})</Text>
+-            {results.length > 0 && (
+-              <TouchableOpacity style={styles.playAll} onPress={() => play(results[0].id)}>
+-                <Ionicons name="play" size={14} color="#000" />
+-                <Text style={styles.playAllText}>Putar semua</Text>
+-              </TouchableOpacity>
+-            )}
+-          </View>
+-
+-          <FlatList
+-            data={results}
+-            keyExtractor={(m) => m.id}
+-            renderItem={renderRow}
+-            keyboardShouldPersistTaps="handled"
+-            ListEmptyComponent={<Text style={styles.empty}>Tidak ada hasil.</Text>}
+-          />
+-        </SafeAreaView>
+-      </View>
+-    </Modal>
+-  );
+-}
+-
+-const styles = StyleSheet.create({
+-  root: { flex: 1, backgroundColor: C.bg },
+-  fill: { flex: 1 },
+-  bar: {
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    gap: 10,
+-    paddingHorizontal: 14,
+-    paddingVertical: 8,
+-  },
+-  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+-  inputWrap: {
+-    flex: 1,
+-    height: 40,
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    gap: 8,
+-    paddingHorizontal: 12,
+-    borderRadius: 20,
+-    backgroundColor: C.input,
+-  },
+-  input: { flex: 1, color: '#fff', fontSize: 15, paddingVertical: 0 },
+-  filterRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingTop: 8 },
+-  filterTitle: { color: C.muted, fontSize: 12, fontWeight: '700', width: 70 },
+-  chips: { gap: 8, paddingRight: 14 },
+-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: C.input },
+-  chipActive: { backgroundColor: '#fff' },
+-  chipText: { color: '#aaa', fontSize: 13, fontWeight: '600' },
+-  chipTextActive: { color: C.bg },
+-  countRow: {
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    justifyContent: 'space-between',
+-    paddingHorizontal: 14,
+-    paddingVertical: 10,
+-    minHeight: 54,
+-  },
+-  playAll: {
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    gap: 6,
+-    paddingHorizontal: 14,
+-    paddingVertical: 8,
+-    borderRadius: 18,
+-    backgroundColor: '#fff',
+-  },
+-  playAllText: { color: '#000', fontSize: 13, fontWeight: '700' },
+-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingHorizontal: 14 },
+-  thumb: { width: 56, height: 56, borderRadius: 8, backgroundColor: C.input },
+-  rowText: { flex: 1 },
+-  title: { color: '#fff', fontSize: 14, fontWeight: '600' },
