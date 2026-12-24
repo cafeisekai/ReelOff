@@ -1,20 +1,17 @@
 {
   "expo": {
     "name": "ReelOFF",
-    "slug": "offreel",
+    "slug": "reeloff",
     "scheme": "reeloff",
-    "version": "2.0.2",
+    "version": "3.0.0-uji",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-blank.png",
       "resizeMode": "contain",
       "backgroundColor": "#000000"
-    },
-    "ios": {
-      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
@@ -32,10 +29,12 @@
         "android.permission.ACCESS_MEDIA_LOCATION",
         "android.permission.INTERNET",
         "android.permission.MANAGE_EXTERNAL_STORAGE",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
       ],
-      "package": "stream.cafeisekai.reeloff",
-      "versionCode": 202
+      "package": "io.github.cafeisekai.reeloff",
+      "versionCode": 29999
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -70,12 +69,6 @@
         }
       ]
     ],
-    "extra": {
-      "eas": {
-        "projectId": "fd496ddf-bb33-440f-8db0-dda66444b665"
-      }
-    },
-    "owner": "elvisthebuilder",
     "updates": {
       "enabled": false
     },

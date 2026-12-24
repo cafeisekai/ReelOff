@@ -1,0 +1,31 @@
+// Aturan yang mudah terlanggar: jalur lama, toast langsung, dan warna di luar tokens.js.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+
+const root = new URL('../../', import.meta.url).pathname;
+const files = ['App.js'];
+for (const dir of ['src', 'modules']) {
+  for (const f of readdirSync(root + dir, { recursive: true })) {
+    if (/\.(js|kt)$/.test(f)) files.push(path.join(dir, f));
+  }
+}
+const find = (re, skip = () => false) =>
+  files
+    .filter((f) => !skip(f))
+    .flatMap((f) =>
+      readFileSync(root + f, 'utf8')
+        .split('\n')
+        .filter((l) => re.test(l))
+        .map((l) => `${f}: ${l.trim()}`)
+    );
+
+assert.deepEqual(find(/discord|pikpak/i), []);
+assert.deepEqual(
+  find(/ToastAndroid/, (f) => f === 'src/ui/toast.js'),
+  []
+);
+assert.deepEqual(
+  find(/['"`]#[0-9a-f]{3,8}['"`]|rgba?\(/i, (f) => f === 'src/ui/tokens.js' || f.endsWith('.kt')),
+  []
+);

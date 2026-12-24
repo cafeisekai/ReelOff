@@ -1,19 +1,55 @@
 package expo.modules.reelofffiles
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-// Menulis ke folder pilihan pengguna di penyimpanan bersama. expo-file-system menolak
-// membuat file baru di luar folder aplikasi, walau "Akses semua file" sudah aktif.
+// Alat Android milik ReelOFF: menulis ke folder pilihan (expo-file-system menolak membuat
+// file baru di luar folder aplikasi), membaca MediaStore, memasang pembaruan, dan menutup
+// layar di recent apps.
 class ReeloffFilesModule : Module() {
+  private val context: Context
+    get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+
+  private var installer: ApkInstaller? = null
+  private var cover: RecentsCover? = null
+
+  private fun installer() = installer ?: ApkInstaller(context) { appContext.currentActivity }.also { installer = it }
+
   override fun definition() = ModuleDefinition {
     Name("ReeloffFiles")
+
+    OnCreate {
+      appContext.reactContext?.let { react ->
+        cover = RecentsCover(react.applicationContext) { appContext.currentActivity }.also { it.register() }
+      }
+    }
+
+    OnDestroy {
+      cover?.unregister()
+      cover = null
+      installer?.dispose()
+      installer = null
+    }
+
+    OnUserLeavesActivity {
+      cover?.show(appContext.currentActivity)
+    }
 
     Function("hasAllFilesAccess") {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -42,5 +78,82 @@ class ReeloffFilesModule : Module() {
       }
       to.absolutePath
     }
+
+    AsyncFunction("queryMedia") Coroutine { folders: List<String> ->
+      withContext(Dispatchers.IO) { MediaQuery.run(context, folders) }
+    }
+
+    AsyncFunction("dirSize") Coroutine { path: String ->
+      withContext(Dispatchers.IO) { sizeOf(File(plainPath(path))) }
+    }
+
+    // Kirim satu file media (content://) ke aplikasi lain.
+    AsyncFunction("share") { uri: String, mime: String? ->
+      val target = Uri.parse(uri)
+      val send = Intent(Intent.ACTION_SEND).apply {
+        type = mime ?: "*/*"
+        putExtra(Intent.EXTRA_STREAM, target)
+        clipData = ClipData.newRawUri("", target)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      start(chooser)
+    }
+
+    AsyncFunction("installApk") { path: String, sha256: String, promise: Promise ->
+      installer().install(plainPath(path), sha256, promise)
+    }
+
+    Function("canInstall") {
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+    }
+
+    Function("openInstallSettings") {
+      val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+      } else {
+        Intent(Settings.ACTION_SECURITY_SETTINGS)
+      }
+      try {
+        start(intent)
+      } catch (_: ActivityNotFoundException) {
+        start(Intent(Settings.ACTION_SETTINGS))
+      }
+    }
+
+    AsyncFunction("setPrivacy") { mode: String, posterPath: String? ->
+      cover?.configure(mode, posterPath)
+    }
+  }
+
+  private fun start(intent: Intent) {
+    val activity = appContext.currentActivity
+    if (activity != null) {
+      activity.startActivity(intent)
+    } else {
+      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+  }
+
+  private fun plainPath(path: String) =
+    if (path.startsWith("file:")) Uri.parse(path).path ?: path else path
+
+  // Tautan simbolik tidak diikuti.
+  private fun sizeOf(root: File): Double {
+    var total = 0L
+    val stack = ArrayDeque<File>()
+    stack.add(root)
+    while (stack.isNotEmpty()) {
+      val file = stack.removeLast()
+      if (file.isFile) {
+        total += file.length()
+      } else {
+        file.listFiles()?.forEach { child ->
+          val link = child.canonicalFile.parentFile != child.parentFile?.canonicalFile
+          if (!link) stack.add(child)
+        }
+      }
+    }
+    return total.toDouble()
   }
 }

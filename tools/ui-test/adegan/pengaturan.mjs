@@ -1,0 +1,91 @@
+// Pengaturan dan layar turunannya, terang dan gelap.
+import assert from 'node:assert/strict';
+
+const files = `({hasAllFilesAccess:()=>true,list:async()=>[],moveFile:async()=>"",dirSize:async()=>187000000,canInstall:()=>true,openInstallSettings(){},installApk:async()=>{},setPrivacy(){}})`;
+const latest = {
+  version: '3.1.0',
+  versionCode: 30100,
+  apk: 'https://github.com/cafeisekai/ReelOff/releases/download/v3.1.0/ReelOFF-v3.1.0.apk',
+  size: 21_000_000,
+  sha256: 'a'.repeat(64),
+  notes: ['Tampilan baru', 'Tab Lokal'],
+};
+
+export default async ({ open, shot }) => {
+  for (const theme of ['light', 'dark']) {
+    const page = await open({ theme, files });
+    const row = (name) => page.getByRole('button', { name, exact: true });
+    const back = () => page.getByRole('button', { name: 'Kembali', exact: true }).last().click();
+    const close = async () => {
+      await page.getByRole('button', { name: 'Tutup', exact: true }).last().click();
+      await page.waitForTimeout(300);
+    };
+
+    await page.getByRole('tab', { name: 'Pengaturan', exact: true }).click();
+    await page.getByText('Akses semua file').waitFor();
+    await shot(page, `pengaturan-atas-${theme}`);
+    await row('Lisensi dan kredit').scrollIntoViewIfNeeded();
+    await shot(page, `pengaturan-bawah-${theme}`);
+
+    await row('Layar di recent apps').click();
+    await page.getByText('Bila sesekali masih terlihat, pilih Kosong.').waitFor();
+    await shot(page, `pengaturan-recent-${theme}`);
+    await page.getByText('Kosong', { exact: true }).click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => localStorage.getItem('@reeloff_recents')), 'blank');
+
+    await row('Penyimpanan dan cache').click();
+    await page.getByText('Koleksi, riwayat, dan unduhan tidak ikut terhapus.').waitFor();
+    await page.getByRole('radio', { name: '2 GB' }).click();
+    await page.waitForTimeout(900);
+    await shot(page, `pengaturan-cache-${theme}`);
+    await back();
+
+    await row('Yang baru').click();
+    await page.getByText('Pembaruan dalam aplikasi').waitFor();
+    await shot(page, `pengaturan-yangbaru-${theme}`);
+    await back();
+
+    await row('Lisensi dan kredit').click();
+    await page.getByText('OffReel', { exact: true }).waitFor();
+    await shot(page, `pengaturan-lisensi-${theme}`);
+    await back();
+
+    await row('Ekspor').click();
+    await shot(page, `pengaturan-ekspor-${theme}`);
+    await close();
+
+    await page.route('https://github.com/**', (r) =>
+      r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: latest })
+    );
+    await row('Versi').click();
+    await page.getByText('ReelOFF 3.1.0').waitFor();
+    await shot(page, `pengaturan-pembaruan-${theme}`);
+    await page.getByText('Nanti', { exact: true }).click();
+    await page.waitForTimeout(300);
+    const later = await page.evaluate(() => localStorage.getItem('@reeloff_update_later'));
+    assert.equal(JSON.parse(later).versionCode, 30100);
+    await page.context().close();
+  }
+
+  // Data seluler + hemat data: bertanya dulu sebelum mengunduh pembaruan.
+  const hemat = await open({
+    files,
+    network: 'CELLULAR',
+    storage: { '@reeloff_data_saver': '1' },
+  });
+  await hemat.route('https://github.com/**', (r) =>
+    r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: latest })
+  );
+  await hemat.getByRole('tab', { name: 'Pengaturan', exact: true }).click();
+  await hemat.getByRole('button', { name: 'Versi', exact: true }).click();
+  await hemat.getByText('Perbarui', { exact: true }).click();
+  await hemat.getByText('Kamu memakai data seluler.', { exact: false }).waitFor();
+  await shot(hemat, 'pengaturan-pembaruan-seluler');
+  await hemat.context().close();
+
+  // Versi baru pertama kali terbuka: "Yang baru" tampil sekali.
+  const naik = await open({ files, storage: { '@reeloff_seen_version': '29000' } });
+  await naik.getByText('Pembaruan dalam aplikasi').waitFor();
+  await naik.context().close();
+};

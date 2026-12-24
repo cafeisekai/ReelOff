@@ -1,0 +1,79 @@
+// Data tiruan untuk potret. Tidak ada nama media sungguhan di sini.
+const label = (id, type, name, avatar = null) => ({ t: 'label', id, type, name, avatar, rev: 1 });
+export const labels = [
+  label(1, 'country', 'Jepang'),
+  label(2, 'country', 'Indonesia'),
+  label(3, 'character', 'Pemeran A'),
+  label(4, 'character', 'Pemeran B'),
+  label(5, 'actor', 'Studio Awan', 'aaaaaaaaaaaaaaaa'),
+  label(6, 'actor', 'Kreator Senja', 'bbbbbbbbbbbbbbbb'),
+  label(7, 'actor', 'Tanpa Foto'),
+  ...'Pantai Kota Hujan Malam Musik Tari Lucu Santai Hutan Gunung Kereta Kucing'
+    .split(' ')
+    .map((n, i) => label(20 + i, 'tag', n)),
+];
+let n = 0;
+const media = (name, extra = {}) => {
+  n += 1;
+  const id = `m${String(n).padStart(3, '0')}`;
+  const file = `${id}.${extra.kind === 'image' ? 'jpg' : 'mp4'}`;
+  return {
+    t: 'media',
+    id,
+    folder_id: 'f1',
+    name,
+    kind: 'video',
+    dim: '2D',
+    store: 'ia',
+    item: 'tiruan',
+    file,
+    series_id: null,
+    part_no: null,
+    animated: 0,
+    width: 1920,
+    height: 1080,
+    size: 42_000_000,
+    labels: [1, 5, 20],
+    created_at: 1_790_000_000 + n * 86_400,
+    rev: 1,
+    ...extra,
+  };
+};
+export const items = [
+  { t: 'folder', id: 'f1', name: 'Contoh', rev: 1 },
+  ...labels,
+  media('Video Mendatar.mp4', { labels: [1, 3, 5, 20, 21] }),
+  media('Video Tegak.mp4', { width: 1080, height: 1920, labels: [2, 6], dim: '3D' }),
+  media('Gambar Besar.jpg', { kind: 'image', width: 6000, height: 4000, labels: [1, 7] }),
+  media('Tagar Panjang Sekali.mp4', {
+    labels: [1, 2, 3, 4, 5, 6, ...labels.filter((l) => l.type === 'tag').map((l) => l.id)],
+  }),
+  media('Tanpa Kreator.mp4', { labels: [22], dim: 'Real' }),
+  ...Array.from({ length: 12 }, (_, i) =>
+    media(`Serial Contoh part ${i + 1}.mp4`, { series_id: 's1', part_no: i + 1, labels: [1, 5] })
+  ),
+  media('Gerak Pendek.gif', {
+    kind: 'image',
+    file: 'g1.gif',
+    animated: 1,
+    width: 600,
+    height: 600,
+    labels: [2, 6, 30],
+  }),
+  ...Array.from({ length: 18 }, (_, i) =>
+    media(`Contoh ${String.fromCharCode(65 + i)}.${i % 3 ? 'mp4' : 'jpg'}`, {
+      kind: i % 3 ? 'video' : 'image',
+      dim: ['2D', '3D', 'Real'][i % 3],
+      width: i % 2 ? 1080 : 1920,
+      height: i % 2 ? 1920 : 1080,
+      labels: [1 + (i % 2), 3 + (i % 2), 5 + (i % 3), 20 + (i % 12)],
+    })
+  ),
+];
+export const syncPage = {
+  head: 1,
+  base: 'https://archive.org/download',
+  more: false,
+  next: { rev: 1, id: 'z' },
+  items,
+};
