@@ -58,7 +58,7 @@ export function Row({ icon, title, sub, value, active, toggle, onPress, onLongPr
           />
         </View>
       ) : (
-        <Icon name="chevron-forward" size={18} color="muted" />
+        <Icon name="chevron-right" size={18} color="muted" />
       )}
     </Pressable>
   );

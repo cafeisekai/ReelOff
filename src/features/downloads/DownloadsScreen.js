@@ -67,8 +67,7 @@ function Job({ job, thumb, onPlay }) {
       style={styles.row}>
       <View style={[styles.thumb, { backgroundColor: c.input }]}>
         <Icon
-          set="mci"
-          name={job.files[0]?.kind === 'video' ? 'movie-open-play' : 'image-outline'}
+          name={job.files[0]?.kind === 'video' ? 'play-isi' : 'image'}
           size={24}
           color="muted"
         />
@@ -110,18 +109,18 @@ function Job({ job, thumb, onPlay }) {
         )}
       </View>
       {(running || status === 'queued') && (
-        <IconButton icon="pause" size={20} label="Jeda" onPress={() => pauseJob(job.id)} />
+        <IconButton icon="pause-isi" size={20} label="Jeda" onPress={() => pauseJob(job.id)} />
       )}
       {status === 'paused' && (
-        <IconButton icon="play" size={20} label="Lanjutkan" onPress={() => resumeJob(job.id)} />
+        <IconButton icon="play-isi" size={20} label="Lanjutkan" onPress={() => resumeJob(job.id)} />
       )}
       {(status === 'error' || status === 'cancelled') && (
-        <IconButton icon="refresh" size={22} label="Ulangi" onPress={() => retryJob(job.id)} />
+        <IconButton icon="rotate-cw" size={22} label="Ulangi" onPress={() => retryJob(job.id)} />
       )}
       {['running', 'queued', 'paused', 'waiting'].includes(status) && (
-        <IconButton icon="close" size={22} label="Batalkan" onPress={() => confirmCancel(job.id)} />
+        <IconButton icon="x" size={22} label="Batalkan" onPress={() => confirmCancel(job.id)} />
       )}
-      {status === 'done' && <Icon name="play-circle-outline" size={26} color="muted" />}
+      {status === 'done' && <Icon name="circle-play" size={26} color="muted" />}
     </Wrap>
   );
 }
@@ -168,7 +167,7 @@ export default function DownloadsScreen() {
         right={
           finished && (
             <IconButton
-              icon="trash-outline"
+              icon="trash-2"
               size={22}
               label="Bersihkan daftar yang selesai"
               onPress={clearFinished}
@@ -191,7 +190,7 @@ export default function DownloadsScreen() {
         extraData={jobs}
         ListEmptyComponent={
           <Empty
-            icon="download-outline"
+            icon="circle-arrow-down"
             title="Belum ada unduhan"
             text="Yang kamu unduh dari feed akan muncul di sini."
           />

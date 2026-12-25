@@ -184,6 +184,12 @@ export default function ImageCarousel({
     onIndexChange?.(i);
   };
 
+  // Album yang dipasang ulang mulai dari gambar pertama lagi.
+  useEffect(() => {
+    onIndexChange?.(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Warm up the next picture so the swipe does not land on a spinner.
   useEffect(() => {
     const next = images[index + 1];

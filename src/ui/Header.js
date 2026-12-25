@@ -6,7 +6,7 @@ import Txt from './Txt';
 import { SIZE, SPACE } from './tokens';
 
 /** Tombol ikon dengan area sentuh minimal 44 dp. */
-export function IconButton({ icon, set, size = 24, color, onPress, label, style, disabled }) {
+export function IconButton({ icon, size = 24, color, onPress, label, style, disabled }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -14,7 +14,7 @@ export function IconButton({ icon, set, size = 24, color, onPress, label, style,
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.button, (pressed || disabled) && styles.pressed, style]}>
-      <Icon set={set} name={icon} size={size} color={color} />
+      <Icon name={icon} size={size} color={color} />
     </Pressable>
   );
 }
@@ -26,7 +26,7 @@ export default function Header({ title, onBack, right }) {
     <View style={{ paddingTop: top }}>
       <View style={styles.row}>
         <View style={styles.side}>
-          {onBack && <IconButton icon="arrow-back" label="Kembali" onPress={onBack} />}
+          {onBack && <IconButton icon="arrow-left" label="Kembali" onPress={onBack} />}
         </View>
         <Txt kind="title" numberOfLines={1} style={styles.title}>
           {title}

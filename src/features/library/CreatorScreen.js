@@ -18,9 +18,9 @@ import { useTheme } from '../../ui/theme';
 import { SIZE, SPACE } from '../../ui/tokens';
 
 const TABS = [
-  ['all', 'ion', 'grid-outline', 'Semua'],
-  ['video', 'mci', 'movie-open-play', 'Video'],
-  ['image', 'mci', 'image-outline', 'Gambar'],
+  ['all', 'layout-grid', 'Semua'],
+  ['video', 'play-isi', 'Video'],
+  ['image', 'image', 'Gambar'],
 ];
 
 /** Halaman kreator; id null = "Tanpa kreator". */
@@ -79,7 +79,7 @@ export default function CreatorScreen({ id = null }) {
         </View>
       </View>
       <View style={[styles.tabs, { borderBottomColor: c.line }]}>
-        {TABS.map(([key, set, icon, text]) => (
+        {TABS.map(([key, icon, text]) => (
           <Pressable
             key={key}
             accessibilityRole="tab"
@@ -87,7 +87,7 @@ export default function CreatorScreen({ id = null }) {
             accessibilityState={{ selected: tab === key }}
             onPress={() => setTab(key)}
             style={styles.tab}>
-            <Icon set={set} name={icon} size={24} color={tab === key ? 'text' : 'muted'} />
+            <Icon name={icon} size={24} color={tab === key ? 'text' : 'muted'} />
             {tab === key && <View style={[styles.line, { backgroundColor: c.text }]} />}
           </Pressable>
         ))}
@@ -107,7 +107,7 @@ export default function CreatorScreen({ id = null }) {
           view={view}
           likedKeys={likedKeys}
           header={header}
-          empty={<Empty icon="images-outline" title="Belum ada media" />}
+          empty={<Empty icon="images" title="Belum ada media" />}
           bottomSpace={bottom}
           onPress={(item) => play(shown, item.id)}
         />

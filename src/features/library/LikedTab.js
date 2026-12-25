@@ -19,7 +19,7 @@ export default function LikedTab({ topSpace = 0 }) {
         removeLabel="Batal suka"
         empty={
           <Empty
-            icon="heart-outline"
+            icon="heart"
             title="Belum ada yang disukai"
             text="Ketuk dua kali media di Feed atau tekan tombol hati."
           />

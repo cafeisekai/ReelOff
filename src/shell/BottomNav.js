@@ -9,10 +9,10 @@ import { useTheme } from '../ui/theme';
 import { OVER, SIZE } from '../ui/tokens';
 
 const TABS = [
-  ['home', 'home', 'Beranda'],
-  ['collections', 'albums', 'Koleksi'],
+  ['home', 'house', 'Beranda'],
+  ['collections', 'bookmark', 'Koleksi'],
   null, // tombol tengah
-  ['downloads', 'download', 'Unduhan'],
+  ['downloads', 'circle-arrow-down', 'Unduhan'],
   ['settings', 'settings', 'Pengaturan'],
 ];
 
@@ -43,7 +43,7 @@ export default function BottomNav({ tab, onTab, onRefresh, refreshing, dots }) {
                 {refreshing ? (
                   <ActivityIndicator size="small" color={dark ? OVER.black : OVER.white} />
                 ) : (
-                  <Icon name="refresh" size={22} color={dark ? OVER.black : OVER.white} />
+                  <Icon name="refresh-cw" size={22} color={dark ? OVER.black : OVER.white} />
                 )}
               </View>
             </Pressable>
@@ -60,7 +60,7 @@ export default function BottomNav({ tab, onTab, onRefresh, refreshing, dots }) {
             style={styles.item}
             onPress={() => onTab(id)}>
             <View>
-              <Icon name={on ? icon : `${icon}-outline`} size={24} color={on ? 'text' : 'muted'} />
+              <Icon name={on ? `${icon}-isi` : icon} size={24} color={on ? 'text' : 'muted'} />
               <Dot show={!!dots[id]} />
             </View>
             <Txt kind="nav" color={on ? 'text' : 'muted'} numberOfLines={1}>

@@ -80,6 +80,8 @@ Catatan: riwayat tontonan tidak ikut dalam file cadangan.
   **Gagal**. Setiap unduhan bisa dijeda, dilanjutkan, dibatalkan, atau diulang.
 - **Daftar Putar.** Media yang terdiri dari beberapa part tampil sebagai satu, dengan kotak
   **Daftar Putar** di bawahnya. Ketuk untuk memutar semua part berurutan.
+- **Album.** Playlist yang semua isinya gambar diam tampil sebagai satu album. Geser ke samping
+  untuk melihat gambar berikutnya.
 - **Zoom dan mode HD.** Gambar dan video bisa dicubit untuk diperbesar. Gambar asli dimuat saat
   diperbesar, atau lewat tombol **HD** di layar.
 - **Mode fokus.** Tahan layar untuk menyembunyikan semua tombol. Tahan lagi untuk memunculkannya.
@@ -163,7 +165,9 @@ Aturan kontribusi ada di [CONTRIBUTING.md](CONTRIBUTING.md).
   lewat paket `@expo-google-fonts/tiktok-sans`. Font ini dirilis dengan
   [lisensi SIL Open Font License 1.1 (OFL 1.1)](https://github.com/tiktok/TikTokSans).
   Lisensinya ada di [assets/TikTokSans-OFL.txt](assets/TikTokSans-OFL.txt).
-- **Ikon.** Ikon dari `@expo/vector-icons` (Ionicons dan MaterialCommunityIcons). Ikon ReelOFF
-  tidak diambil dari aplikasi TikTok.
+- **Ikon.** Ikon dari [Lucide](https://lucide.dev) (lisensi ISC, sebagian MIT dari Feather),
+  dirakit menjadi satu huruf ikon oleh [tools/ikon/bangun.py](tools/ikon/bangun.py). Lisensinya
+  ada di [assets/ikon/LISENSI.txt](assets/ikon/LISENSI.txt). Ikon ReelOFF tidak diambil dari
+  aplikasi TikTok.
 - ReelOFF adalah proyek pribadi dan tidak berafiliasi dengan TikTok atau OffReel.
 - Pakai hanya untuk konten yang memang boleh kamu akses.

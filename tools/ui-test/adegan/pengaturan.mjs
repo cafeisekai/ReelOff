@@ -42,7 +42,7 @@ export default async ({ open, shot }) => {
     await back();
 
     await row('Yang baru').click();
-    await page.getByText('Layar buram lebih cepat').waitFor();
+    await page.getByText('Ikon baru').waitFor();
     await shot(page, `pengaturan-yangbaru-${theme}`);
     await back();
 
@@ -86,6 +86,6 @@ export default async ({ open, shot }) => {
 
   // Versi baru pertama kali terbuka: "Yang baru" tampil sekali.
   const naik = await open({ files, storage: { '@reeloff_seen_version': '29000' } });
-  await naik.getByText('Layar buram lebih cepat').waitFor();
+  await naik.getByText('Ikon baru').waitFor();
   await naik.context().close();
 };

@@ -31,17 +31,13 @@ export default function VideoFeed({
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   // A pinch or a zoomed picture: the feed must not page while the picture is being moved.
   const [zoomLock, setZoomLock] = useState(false);
-  // The slide the user is on in the active album (read when downloading).
-  const slideRef = useRef(0);
-  const onSlideChange = useCallback((i) => {
-    slideRef.current = i;
-  }, []);
+  // Gambar yang sedang tampil di tiap album (dibaca saat mengunduh dan membagikan).
+  const slides = useRef({});
   // Seek di garis bawah, panel tagar, dan tampilan selama seek.
   const [seekLock, setSeekLock] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   useEffect(() => {
-    slideRef.current = 0;
     setZoomLock(false);
     setSeekLock(false);
   }, [activeVideoIndex]);
@@ -183,7 +179,9 @@ export default function VideoFeed({
         playlist={playlistProps}
         focusMode={focusMode}
         onToggleFocus={toggleFocus}
-        onSlideChange={onSlideChange}
+        onSlideChange={(i) => {
+          slides.current[item.id] = i;
+        }}
         onZoomLock={setZoomLock}
         onSeekLock={setSeekLock}
         onScrubbing={setScrubbing}
@@ -200,7 +198,6 @@ export default function VideoFeed({
       focusMode,
       toggleFocus,
       playlistProps,
-      onSlideChange,
     ]
   );
 
@@ -287,7 +284,7 @@ export default function VideoFeed({
           item={current}
           hidden={focusMode || scrubbing}
           bottom={railBottom(!!playlist && playlistCount(current) > 1)}
-          getSlideIndex={() => slideRef.current}
+          getSlideIndex={() => slides.current[current.id] || 0}
           getParts={playlist?.fetchParts}
           collectionName={collectionName}
           onRemove={onVideoDeleted}

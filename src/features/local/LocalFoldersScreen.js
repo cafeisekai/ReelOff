@@ -47,14 +47,14 @@ export default function LocalFoldersScreen() {
     <View style={styles.flex}>
       <Header title="Folder yang ditampilkan" onBack={back} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + SPACE.l }]}>
-        {root && !folders.length && <Empty icon="folder-open-outline" title="Belum ada folder" />}
+        {root && !folders.length && <Empty icon="folder-open" title="Belum ada folder" />}
         {folders.map((path) => (
           <Pressable
             key={path}
             accessibilityRole="button"
             onPress={() => open('localFolder', { path, name: baseName(path) })}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: c.input }]}>
-            <Icon name="folder-outline" size={24} color="muted" />
+            <Icon name="folder" size={24} color="muted" />
             <View style={styles.flex}>
               <Txt numberOfLines={1}>{baseName(path)}</Txt>
               <Txt kind="caption" color="muted" numberOfLines={2}>
@@ -62,7 +62,7 @@ export default function LocalFoldersScreen() {
               </Txt>
             </View>
             <IconButton
-              icon="close"
+              icon="x"
               size={20}
               color="muted"
               label={`Lepas folder ${baseName(path)}`}

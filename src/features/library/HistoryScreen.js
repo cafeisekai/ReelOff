@@ -55,7 +55,7 @@ export default function HistoryScreen() {
         </Txt>
       </View>
       <IconButton
-        icon="close"
+        icon="x"
         size={20}
         color="muted"
         label="Hapus dari riwayat"
@@ -72,7 +72,7 @@ export default function HistoryScreen() {
         right={
           !!list?.length && (
             <IconButton
-              icon="trash-outline"
+              icon="trash-2"
               size={22}
               label="Hapus semua riwayat"
               onPress={() => setConfirm(true)}
@@ -109,7 +109,7 @@ export default function HistoryScreen() {
         ListEmptyComponent={
           <Empty
             loading={!list}
-            icon="time-outline"
+            icon="clock"
             title={list && 'Belum ada riwayat'}
             text={list && 'Media yang tampil minimal 3 detik muncul di sini.'}
           />

@@ -45,7 +45,7 @@ export default function CollectionSaveSheet({ visible, item, onClose }) {
         creating ? (
           <NameForm action="Buat" onSubmit={submit} />
         ) : (
-          <SheetRow icon="add" title="Koleksi baru" onPress={() => setCreating(true)} />
+          <SheetRow icon="plus" title="Koleksi baru" onPress={() => setCreating(true)} />
         )
       }>
       {collections.map((c) => {
@@ -53,13 +53,13 @@ export default function CollectionSaveSheet({ visible, item, onClose }) {
         return (
           <SheetRow
             key={c.id}
-            icon={c.builtin ? 'heart' : 'bookmark'}
+            icon={c.builtin ? 'heart-isi' : 'bookmark-isi'}
             title={c.name}
             sub={`${c.keys.length} media`}
             onPress={() => toggle(c)}
             right={
               <Icon
-                name={checked ? 'checkmark-circle' : 'ellipse-outline'}
+                name={checked ? 'circle-check-isi' : 'circle'}
                 size={24}
                 color={checked ? 'accent' : 'muted'}
               />

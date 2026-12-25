@@ -69,6 +69,20 @@ export const items = [
       labels: [1 + (i % 2), 3 + (i % 2), 5 + (i % 3), 20 + (i % 12)],
     })
   ),
+  // Dua playlist berisi gambar saja: m037 (4 gambar) dan m041 (12 gambar).
+  ...[4, 12].flatMap((count) =>
+    Array.from({ length: count }, (_, i) =>
+      media(`Album ${count}.Part-${String(i + 1).padStart(2, '0')}.jpg`, {
+        kind: 'image',
+        series_id: `album-${count}`,
+        part_no: i + 1,
+        width: 1080,
+        height: 1920,
+        labels: [1, 6, 31],
+        created_at: 1_780_000_000,
+      })
+    )
+  ),
 ];
 export const syncPage = {
   head: 1,

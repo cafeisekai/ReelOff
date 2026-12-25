@@ -108,13 +108,10 @@ export default function SideButtons({
             <View style={styles.avatarRing}>
               <Avatar url={creators[0]?.avatarUrl} size={SIZE.avatar - 2} />
             </View>
-            <View style={styles.plus}>
-              <Icon name="add" size={16} color={OVER.white} />
-            </View>
           </Pressable>
           <RailButton
             label="Suka"
-            icon="heart"
+            icon="heart-isi"
             selected={liked}
             color={liked ? OVER.liked : OVER.white}
             size={40}
@@ -125,7 +122,7 @@ export default function SideButtons({
           />
           <RailButton
             label="Simpan"
-            icon="bookmark"
+            icon="bookmark-isi"
             selected={saved}
             color={saved ? OVER.saved : OVER.white}
             onPress={() => {
@@ -135,15 +132,15 @@ export default function SideButtons({
           />
           <RailButton
             label="Bagikan"
-            icon="arrow-redo"
+            icon="bagikan"
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              shareMedia(item);
+              shareMedia(item.images?.[slideOf(item)] || item);
             }}
           />
           <RailButton
             label="Menu"
-            icon="ellipsis-horizontal"
+            icon="ellipsis-isi"
             size={32}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -169,20 +166,20 @@ export default function SideButtons({
           <>
             {target.source !== 'local' && (
               <SheetRow
-                icon="download-outline"
+                icon="circle-arrow-down"
                 title="Unduh"
                 onPress={download}
                 right={busy ? <ActivityIndicator color={OVER.dim} /> : null}
               />
             )}
             <SheetRow
-              icon="information-circle-outline"
+              icon="info"
               title="Info file"
               onPress={() => setSheet({ name: 'info', item: target })}
             />
             {onRemove && (
               <SheetRow
-                icon={collectionName ? 'bookmark-outline' : 'eye-off-outline'}
+                icon={collectionName ? 'bookmark' : 'eye-off'}
                 title={collectionName ? 'Keluarkan dari koleksi' : 'Sembunyikan'}
                 sub={target.source === 'local' ? 'File di HP tidak dihapus' : undefined}
                 onPress={remove}
@@ -214,7 +211,7 @@ export default function SideButtons({
             {sheet.choice.options.map((o) => (
               <SheetRow
                 key={o.text}
-                icon="download-outline"
+                icon="circle-arrow-down"
                 title={o.text}
                 onPress={() => {
                   close();
@@ -260,7 +257,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   avatar: {
     width: SIZE.avatar,
-    height: SIZE.avatar + 10,
+    height: SIZE.avatar,
     alignItems: 'center',
     marginBottom: SPACE.s,
   },
@@ -271,16 +268,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: OVER.white,
     overflow: 'hidden',
-  },
-  plus: {
-    position: 'absolute',
-    bottom: 0,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: OVER.liked,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   info: { paddingHorizontal: SPACE.l, paddingVertical: SPACE.s },
   message: { paddingHorizontal: SPACE.l, paddingBottom: SPACE.s },

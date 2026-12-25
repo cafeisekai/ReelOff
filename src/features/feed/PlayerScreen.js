@@ -102,7 +102,7 @@ export default function PlayerScreen({ asset, items, startId, title, collectionI
           <View style={styles.row} pointerEvents="box-none">
             <View style={styles.side}>
               <IconButton
-                icon="arrow-back"
+                icon="arrow-left"
                 label="Kembali"
                 size={26}
                 color={OVER.white}

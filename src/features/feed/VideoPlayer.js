@@ -39,7 +39,7 @@ function PlayBadge() {
 
   return (
     <Animated.View style={[styles.playBadge, { opacity, transform: [{ scale }] }]}>
-      <Icon name="play" size={40} color={OVER.white} style={styles.playBadgeGlyph} />
+      <Icon name="play-isi" size={40} color={OVER.white} style={styles.playBadgeGlyph} />
     </Animated.View>
   );
 }
@@ -420,11 +420,7 @@ export default function VideoPlayer({
                     style={[styles.fitToggle, { bottom: railBottom(hasBox) + RAIL_HEIGHT }]}
                     hitSlop={8}
                     onPress={toggleFit}>
-                    <Icon
-                      name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
-                      size={18}
-                      color={OVER.white}
-                    />
+                    <Icon name="proportions" size={18} color={OVER.white} />
                   </Pressable>
                 )}
               </View>
@@ -440,7 +436,7 @@ export default function VideoPlayer({
             style={styles.chip}
             hitSlop={6}
             onPress={enterFullscreen}>
-            <Icon set="mci" name="phone-rotate-landscape" size={18} color={OVER.white} />
+            <Icon name="maximize" size={18} color={OVER.white} />
             <Txt kind="caption" weight={600} color={OVER.white}>
               Layar penuh
             </Txt>
@@ -496,7 +492,7 @@ export default function VideoPlayer({
 
       {playError && (
         <View style={styles.center} pointerEvents="none">
-          <Icon name="cloud-offline-outline" size={42} color={OVER.dim} />
+          <Icon name="cloud-off" size={42} color={OVER.dim} />
           <Txt kind="caption" color={OVER.dim} style={styles.errorText}>
             {isRemote
               ? 'Video gagal diputar.\nPeriksa internet, lalu segarkan.'

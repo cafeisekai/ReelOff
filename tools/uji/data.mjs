@@ -4,12 +4,15 @@ import assert from 'node:assert/strict';
 import {
   emptyDb,
   feedIds,
+  isAlbum,
   mergeOrder,
+  playList,
   seriesOf,
   syncDb,
   toFeedItem,
 } from '../../src/data/cloudData.js';
 import { snapshot } from '../../src/data/collections.js';
+import { albumCount, displayName, kindOf, playlistCount } from '../../src/data/items.js';
 
 const media = (id, extra = {}) => ({
   t: 'media',
@@ -101,3 +104,56 @@ assert.equal(rec.key, '006');
 assert.equal(rec.uri, undefined);
 assert.ok(rec.thumb.endsWith('/006_p.webp'));
 console.log('LULUS koleksi');
+
+// Playlist yang semua isinya gambar diam menjadi satu album.
+{
+  const pic = (id, no, extra) =>
+    media(id, {
+      name: `Set.Part-0${no}.jpg`,
+      kind: 'image',
+      file: `${id}.jpg`,
+      series_id: 'a',
+      part_no: no,
+      ...extra,
+    });
+  const make = (...rows) => ({
+    ...emptyDb(),
+    media: Object.fromEntries(rows.map((m) => [m.id, m])),
+  });
+  const album = make(pic('a2', 2), pic('a1', 1), pic('a3', 3));
+  const sets = seriesOf(album);
+  assert.ok(isAlbum(sets.get('a')));
+  assert.deepEqual(feedIds(album, sets), ['a1']);
+  const item = toFeedItem(album, album.media.a1, sets);
+  assert.equal(item.id, 'a1');
+  assert.deepEqual(
+    item.images.map((im) => im.id),
+    ['a1', 'a2', 'a3']
+  );
+  assert.ok(item.images.every((im) => im.uri.endsWith('_p.webp') && im.originalUri));
+  assert.equal(displayName(item), 'Set');
+  assert.equal(playlistCount(item), 0, 'album tidak punya kotak Daftar Putar');
+  assert.equal(albumCount(item), 3);
+  assert.equal(kindOf(item), 'album');
+  const other = toFeedItem(album, album.media.a2, sets);
+  assert.equal(other.images, undefined, 'gambar lain di album tetap tunggal');
+  assert.equal(playlistCount(other), 0);
+  assert.deepEqual(
+    playList(album, sets, [album.media.a1]).map((i) => i.id),
+    ['a1'],
+    'album tidak dibentangkan'
+  );
+
+  // Ada video atau GIF di dalamnya: tetap Daftar Putar.
+  for (const extra of [{ kind: 'video', file: 'b.mp4' }, { file: 'b.gif' }, { animated: 1 }]) {
+    const mixed = make(pic('a1', 1), pic('b', 2, extra));
+    const s = seriesOf(mixed);
+    const first = toFeedItem(mixed, mixed.media.a1, s);
+    assert.equal(first.images, undefined);
+    assert.equal(playlistCount(first), 2);
+    assert.equal(playList(mixed, s, [mixed.media.a1]).length, 2);
+  }
+  // Tinggal satu gambar: gambar biasa.
+  const left = seriesOf(album, new Set(['a1', 'a2']));
+  assert.equal(toFeedItem(album, album.media.a3, left).images, undefined);
+}

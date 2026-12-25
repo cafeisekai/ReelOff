@@ -30,7 +30,7 @@ export function useHeartBurst() {
         styles.heart,
         { left: pos.x - 45, top: pos.y - 45, opacity, transform: [{ scale }] },
       ]}>
-      <Icon name="heart" size={90} color={OVER.liked} />
+      <Icon name="heart-isi" size={90} color={OVER.liked} />
     </Animated.View>
   );
   return [burst, heart];

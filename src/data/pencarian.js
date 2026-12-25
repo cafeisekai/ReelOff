@@ -6,7 +6,7 @@
 //
 // Kunci pilihan label: 'l<id>' (label), 'd<jenis>' (Jenis), 'n<tipe>' (#uncategorized).
 
-import { LABEL_TYPES, mediaType, toFeedItem } from './cloudData.js';
+import { LABEL_TYPES, mediaType, playList } from './cloudData.js';
 import { displayName } from './items.js';
 
 export const GROUP_TYPES = ['dim', ...LABEL_TYPES];
@@ -272,4 +272,8 @@ export function selectedName(index, key) {
 
 /** Daftar putar dari hasil: urutan grid, playlist dibentangkan menjadi semua part-nya. */
 export const playItems = (db, series, results) =>
-  results.flatMap((u) => u.parts.map((p) => toFeedItem(db, p.m, series)));
+  playList(
+    db,
+    series,
+    results.map((u) => u.first)
+  );

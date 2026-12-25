@@ -97,9 +97,9 @@ export default async ({ open, shot }) => {
     const top = await nav(page);
     assert.equal(top.name, 'player');
     // Folder tiruan bernama "Contoh", jadi semua media cocok: 24 tunggal + 12 part playlist.
-    assert.equal(top.items.length, 36);
+    assert.equal(top.items.length, 38);
     assert.equal(top.startId, top.items[1].id);
-    assert.equal(top.title, 'Hasil · 25');
+    assert.equal(top.title, 'Hasil · 27');
     await page.context().close();
   }
 
