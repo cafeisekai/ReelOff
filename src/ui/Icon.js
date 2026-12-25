@@ -1,4 +1,4 @@
-import { createIconSet } from '@expo/vector-icons';
+import createIconSet from '@expo/vector-icons/createIconSet';
 
 import GLYPHS from './ikon.json';
 import { useTheme } from './theme';
