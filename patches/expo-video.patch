@@ -1,0 +1,24 @@
+diff --git a/android/src/main/java/expo/modules/video/utils/DataSourceUtils.kt b/android/src/main/java/expo/modules/video/utils/DataSourceUtils.kt
+index 7e213f77a03a743097b77f4398ed96ea8bd98927..88bc56c725fc8b1d20681d2e0130da4d43f0111c 100644
+--- a/android/src/main/java/expo/modules/video/utils/DataSourceUtils.kt
++++ b/android/src/main/java/expo/modules/video/utils/DataSourceUtils.kt
+@@ -14,10 +14,18 @@ import androidx.media3.exoplayer.source.MediaSource
+ import expo.modules.video.records.VideoSource
+ import okhttp3.OkHttpClient
+ 
++/** Kait ReelOFF: modul lain boleh membungkus sumber jaringan (mis. beberapa sambungan sekaligus). */
++@UnstableApi
++object PabrikSumber {
++  @Volatile
++  var bungkus: ((DataSource.Factory) -> DataSource.Factory)? = null
++}
++
+ @OptIn(UnstableApi::class)
+ fun buildBaseDataSourceFactory(context: Context, videoSource: VideoSource): DataSource.Factory {
+   return if (videoSource.uri?.scheme?.startsWith("http") == true) {
+-    buildOkHttpDataSourceFactory(context, videoSource)
++    val dasar = buildOkHttpDataSourceFactory(context, videoSource)
++    PabrikSumber.bungkus?.invoke(dasar) ?: dasar
+   } else {
+     DefaultDataSource.Factory(context)
+   }

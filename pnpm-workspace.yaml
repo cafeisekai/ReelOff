@@ -1,0 +1,2 @@
+patchedDependencies:
+  expo-video: patches/expo-video.patch

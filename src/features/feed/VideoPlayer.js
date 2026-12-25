@@ -22,6 +22,7 @@ import { chipTop } from './feedMath';
 import { CHIP_HEIGHT, FIT_TOGGLE, RAIL_HEIGHT, RAIL_WIDTH, SHADOW, railBottom } from './layout';
 import { useVideoGestures } from './useVideoGestures';
 import { playlistCount } from '../../data/items';
+import { prepareStream } from '../../data/network';
 import Icon from '../../ui/Icon';
 import Txt from '../../ui/Txt';
 import { OVER, RADIUS, SPACE } from '../../ui/tokens';
@@ -108,6 +109,8 @@ export default function VideoPlayer({
   // Video ReelOFF alamatnya tetap, jadi bagian yang sudah termuat disimpan di HP.
   const videoSource = asset.source === 'cloud' ? { uri: asset.uri, useCaching: true } : asset.uri;
 
+  // useState: sekali saja, sebelum pemutar memuat alamatnya.
+  const [stream] = useState(() => (isRemote ? prepareStream() : null));
   const player = useVideoPlayer(videoSource, (p) => {
     p.loop = !isPart;
     p.play();
@@ -116,7 +119,7 @@ export default function VideoPlayer({
     // need a deeper buffer so playback doesn't stutter on mobile data.
     p.bufferOptions = isRemote
       ? {
-          preferredForwardBufferDuration: 8,
+          preferredForwardBufferDuration: stream.bufferSeconds,
           minBufferForPlayback: 1.5,
           prioritizeTimeOverSizeThreshold: true,
         }

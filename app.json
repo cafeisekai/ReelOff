@@ -3,7 +3,7 @@
     "name": "ReelOFF",
     "slug": "reeloff",
     "scheme": "reeloff",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -34,7 +34,7 @@
         "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
       ],
       "package": "io.github.cafeisekai.reeloff",
-      "versionCode": 30100
+      "versionCode": 30200
     },
     "web": {
       "favicon": "./assets/favicon.png"

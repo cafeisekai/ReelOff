@@ -3,6 +3,13 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.2.0
+
+- Video diambil lewat 8 sambungan sekaligus (4 saat hemat data), karena Internet Archive membatasi
+  kecepatan per sambungan. Kodenya di `modules/reeloff-files` (`UnduhSejajar.kt`), dipasang lewat
+  kait kecil di `patches/expo-video.patch`. Bila gagal, video diputar dengan cara lama.
+- Video diunduh sampai 30 detik ke depan (8 detik saat hemat data).
+
 ## 3.1.0
 
 - Playlist yang semua isinya gambar diam tampil sebagai satu **album** yang digeser ke samping.
