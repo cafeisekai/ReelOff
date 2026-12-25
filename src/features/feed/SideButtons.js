@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { creatorTarget, sortCreators } from './feedMath';
-import { SHADOW } from './layout';
+import { AVATAR_BOX, RAIL_BUTTON, RAIL_WIDTH, SHADOW } from './layout';
 import { downloadMedia, shareMedia } from './mediaActions';
 import { displayName } from '../../data/items';
 import { useCollections } from '../../data/useCollections';
@@ -107,6 +107,9 @@ export default function SideButtons({
             style={styles.avatar}>
             <View style={styles.avatarRing}>
               <Avatar url={creators[0]?.avatarUrl} size={SIZE.avatar - 2} />
+            </View>
+            <View style={styles.plus}>
+              <Icon name="plus" size={16} color={OVER.white} />
             </View>
           </Pressable>
           <RailButton
@@ -244,20 +247,20 @@ const styles = StyleSheet.create({
   rail: {
     position: 'absolute',
     right: SPACE.xs,
-    width: SIZE.rail - SPACE.m,
+    width: RAIL_WIDTH,
     alignItems: 'center',
     gap: SPACE.m,
   },
   button: {
     minWidth: SIZE.touch + 8,
-    height: SIZE.touch + 4,
+    height: RAIL_BUTTON,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: { opacity: 0.6 },
   avatar: {
     width: SIZE.avatar,
-    height: SIZE.avatar,
+    height: AVATAR_BOX,
     alignItems: 'center',
     marginBottom: SPACE.s,
   },
@@ -268,6 +271,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: OVER.white,
     overflow: 'hidden',
+  },
+  plus: {
+    position: 'absolute',
+    bottom: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: OVER.liked,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   info: { paddingHorizontal: SPACE.l, paddingVertical: SPACE.s },
   message: { paddingHorizontal: SPACE.l, paddingBottom: SPACE.s },

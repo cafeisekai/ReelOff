@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 
 const files = `({hasAllFilesAccess:()=>true,list:async()=>[],moveFile:async()=>"",dirSize:async()=>187000000,canInstall:()=>true,openInstallSettings(){},installApk:async()=>{},setPrivacy(){}})`;
 const latest = {
-  version: '3.1.0',
-  versionCode: 30100,
-  apk: 'https://github.com/cafeisekai/ReelOff/releases/download/v3.1.0/ReelOFF-v3.1.0.apk',
+  version: '9.0.0',
+  versionCode: 90000,
+  apk: 'https://github.com/cafeisekai/ReelOff/releases/download/v9.0.0/ReelOFF-v9.0.0.apk',
   size: 21_000_000,
   sha256: 'a'.repeat(64),
   notes: ['Tampilan baru', 'Tab Lokal'],
@@ -59,12 +59,12 @@ export default async ({ open, shot }) => {
       r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: latest })
     );
     await row('Versi').click();
-    await page.getByText('ReelOFF 3.1.0').waitFor();
+    await page.getByText('ReelOFF 9.0.0').waitFor();
     await shot(page, `pengaturan-pembaruan-${theme}`);
     await page.getByText('Nanti', { exact: true }).click();
     await page.waitForTimeout(300);
     const later = await page.evaluate(() => localStorage.getItem('@reeloff_update_later'));
-    assert.equal(JSON.parse(later).versionCode, 30100);
+    assert.equal(JSON.parse(later).versionCode, 90000);
     await page.context().close();
   }
 

@@ -6,7 +6,13 @@ export const CAPTION_BOTTOM = 16; // jarak keterangan dari tepi bawah halaman
 export const PLAYLIST_BOX = SIZE.touch; // tinggi kotak Daftar Putar
 export const ALBUM_CAPTION_BOTTOM = 44; // album: di atas titik atau scrubber
 export const CHIP_HEIGHT = 36;
-export const RAIL_HEIGHT = 290; // tinggi tumpukan tombol kanan
+// Tombol kanan: foto kreator, lalu suka, simpan, bagikan, menu. Tingginya dihitung dari ukuran
+// yang sama dengan yang dipakai SideButtons, supaya tombol rasio di atasnya tidak menindih.
+export const RAIL_WIDTH = SIZE.rail - SPACE.m;
+export const RAIL_BUTTON = SIZE.touch + 4;
+export const AVATAR_BOX = SIZE.avatar + 10; // ditambah tanda +
+export const RAIL_HEIGHT = AVATAR_BOX + SPACE.s + 4 * (SPACE.m + RAIL_BUTTON);
+export const FIT_TOGGLE = 40;
 
 /** Jarak tombol kanan dari bawah: di atas kotak Daftar Putar bila ada. */
 export const railBottom = (hasPlaylist) =>
