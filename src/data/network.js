@@ -2,6 +2,7 @@ import * as Network from 'expo-network';
 import { useSyncExternalStore } from 'react';
 
 import { getPrefs, usePrefs } from './PrefsProvider';
+import ReeloffFiles from './files';
 
 // Jenis jaringan, untuk hemat data seluler.
 let cellular = false;
@@ -32,4 +33,21 @@ export const isSaving = () => getPrefs().dataSaver && cellular;
 export function useSaving() {
   const onCellular = useSyncExternalStore(onNetworkChange, isCellular);
   return usePrefs().prefs.dataSaver && onCellular;
+}
+
+/**
+ * Seberapa jauh video diunduh ke depan. Internet Archive membatasi kecepatan per sambungan (sekitar
+ * 0,1 MB/detik), jadi video diambil lewat beberapa sambungan sekaligus. Hemat data: jatahnya kecil,
+ * supaya video yang dilewati tidak banyak terunduh.
+ */
+export const STREAM = {
+  normal: { connections: 8, bufferSeconds: 30 },
+  saving: { connections: 4, bufferSeconds: 8 },
+};
+
+/** Dipanggil tepat sebelum pemutar dibuat; berlaku untuk video itu dan sesudahnya. */
+export function prepareStream() {
+  const plan = isSaving() ? STREAM.saving : STREAM.normal;
+  ReeloffFiles?.setConnections?.(plan.connections);
+  return plan;
 }

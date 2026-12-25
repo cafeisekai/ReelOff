@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  expo-video:
+    hash: 565da45b2395076e79e2f4c962b632a073c51a028ab7491d8d850d5813124605
+    path: patches/expo-video.patch
+
 importers:
 
   .:
@@ -67,7 +72,7 @@ importers:
         version: 29.0.18(expo@54.0.35(@babel/core@7.29.7)(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)(typescript@5.9.3))(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)
       expo-video:
         specifier: ~3.0.16
-        version: 3.0.16(expo@54.0.35(@babel/core@7.29.7)(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)(typescript@5.9.3))(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)
+        version: 3.0.16(patch_hash=565da45b2395076e79e2f4c962b632a073c51a028ab7491d8d850d5813124605)(expo@54.0.35(@babel/core@7.29.7)(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)(typescript@5.9.3))(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)
       react:
         specifier: 19.1.0
         version: 19.1.0
@@ -6236,7 +6241,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  expo-video@3.0.16(expo@54.0.35(@babel/core@7.29.7)(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)(typescript@5.9.3))(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0):
+  expo-video@3.0.16(patch_hash=565da45b2395076e79e2f4c962b632a073c51a028ab7491d8d850d5813124605)(expo@54.0.35(@babel/core@7.29.7)(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)(typescript@5.9.3))(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0):
     dependencies:
       expo: 54.0.35(@babel/core@7.29.7)(react-native@0.81.5(@babel/core@7.29.7)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
       react: 19.1.0

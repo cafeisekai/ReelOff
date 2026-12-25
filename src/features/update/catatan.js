@@ -1,8 +1,11 @@
 // Isi layar "Yang baru" untuk versi ini. Ditulis tangan saat merilis; tidak diambil dari internet.
 export default {
-  version: '3.1.0',
+  version: '3.2.0',
   items: [
-    ['Album gambar', 'Playlist berisi gambar saja kini digeser ke samping dalam satu halaman.'],
-    ['Ikon baru', 'Semua ikon kini satu gaya dan lebih jelas saat kecil.'],
+    [
+      'Video lebih lancar',
+      'Video diambil lewat beberapa sambungan sekaligus, jadi jarang tersendat.',
+    ],
+    ['Cadangan putar lebih panjang', 'Sampai 30 detik ke depan. Dengan hemat data, tetap 8 detik.'],
   ],
 };

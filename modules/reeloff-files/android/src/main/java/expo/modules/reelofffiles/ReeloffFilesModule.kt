@@ -35,6 +35,7 @@ class ReeloffFilesModule : Module() {
     Name("ReeloffFiles")
 
     OnCreate {
+      SumberSejajar.pasang()
       appContext.reactContext?.let { react ->
         cover = RecentsCover(react.applicationContext) { appContext.currentActivity }.also { it.register() }
       }
@@ -49,6 +50,11 @@ class ReeloffFilesModule : Module() {
 
     OnUserLeavesActivity {
       cover?.show(appContext.currentActivity)
+    }
+
+    // Sambungan bersamaan ke Internet Archive untuk video berikutnya; 1 = cara biasa.
+    Function("setConnections") { jumlah: Int ->
+      SumberSejajar.sambungan = jumlah.coerceIn(1, 12)
     }
 
     Function("hasAllFilesAccess") {
