@@ -8,9 +8,11 @@ import Icon, { KindIcon } from './Icon';
 import Txt from './Txt';
 import { useTheme } from './theme';
 import { OVER, RADIUS, SPACE } from './tokens';
-import { displayName, playlistCount, shortDate } from '../data/items';
+import { albumCount, displayName, kindOf, playlistCount, shortDate } from '../data/items';
 
-const isStack = (item) => playlistCount(item) > 0 || item.images?.length > 1;
+// Tanda isi lebih dari satu: album atau daftar putar.
+const stackIcon = (item) =>
+  albumCount(item) ? 'images' : playlistCount(item) ? 'list-video' : null;
 
 function Poster({ item, small, style }) {
   const uri = (small && item.thumbUri) || item.posterUri || item.thumbUri;
@@ -28,7 +30,7 @@ function Poster({ item, small, style }) {
 
 const Tick = ({ on, inline }) => (
   <View style={[styles.tick, on && styles.tickOn, inline && styles.tickInline]}>
-    {on && <Icon name="checkmark" size={14} color={OVER.white} />}
+    {on && <Icon name="check" size={14} color={OVER.white} />}
   </View>
 );
 
@@ -38,8 +40,13 @@ function Tile({ item, width, state }) {
   return (
     <View style={{ width, height: (width * 4) / 3, backgroundColor: c.input }}>
       <Poster item={item} small style={[StyleSheet.absoluteFill, state.missing && styles.gone]} />
-      {isStack(item) && (
-        <Icon name="copy" size={16} color={OVER.white} style={[styles.corner, styles.shadow]} />
+      {!!stackIcon(item) && (
+        <Icon
+          name={stackIcon(item)}
+          size={16}
+          color={OVER.white}
+          style={[styles.corner, styles.shadow]}
+        />
       )}
       <KindIcon
         type={item.type}
@@ -64,8 +71,13 @@ function Card({ item, width, state }) {
     <View style={[styles.card, { width, backgroundColor: c.card }]}>
       <View style={{ height: (width * 4) / 3, backgroundColor: c.input }}>
         <Poster item={item} style={[StyleSheet.absoluteFill, state.missing && styles.gone]} />
-        {isStack(item) && (
-          <Icon name="copy" size={18} color={OVER.white} style={[styles.corner, styles.shadow]} />
+        {!!stackIcon(item) && (
+          <Icon
+            name={stackIcon(item)}
+            size={18}
+            color={OVER.white}
+            style={[styles.corner, styles.shadow]}
+          />
         )}
         {state.selecting && (
           <View style={[StyleSheet.absoluteFill, state.selected && styles.selected]}>
@@ -87,7 +99,7 @@ function Card({ item, width, state }) {
               {shortDate(item.timestamp)}
             </Txt>
           </View>
-          {state.liked && <Icon name="heart" size={16} color="accent" />}
+          {state.liked && <Icon name="heart-isi" size={16} color="accent" />}
         </View>
       </View>
     </View>
@@ -98,9 +110,10 @@ function Card({ item, width, state }) {
 function Row({ item, state }) {
   const { c } = useTheme();
   const count = playlistCount(item);
+  const album = albumCount(item);
   const sub = [
     item.creators?.[0]?.name || item.channelName,
-    count ? `${count} media` : '',
+    count ? `${count} media` : album ? `${album} gambar` : '',
     shortDate(item.timestamp),
   ];
   return (
@@ -119,7 +132,7 @@ function Row({ item, state }) {
       {state.selecting ? (
         <Tick on={state.selected} inline />
       ) : (
-        <KindIcon type={item.type} size={18} color="muted" />
+        <KindIcon type={kindOf(item)} size={18} color="muted" />
       )}
     </View>
   );
@@ -223,7 +236,7 @@ export default function MediaGrid({
 /** Tombol ganti Grid / Daftar. Simpan pilihannya dengan setPref('view…'). */
 export const ViewToggle = ({ view, onChange, color }) => (
   <IconButton
-    icon={view === 'grid' ? 'list' : 'grid-outline'}
+    icon={view === 'grid' ? 'list' : 'layout-grid'}
     size={22}
     color={color}
     label={view === 'grid' ? 'Tampilkan sebagai daftar' : 'Tampilkan sebagai grid'}
@@ -234,7 +247,7 @@ export const ViewToggle = ({ view, onChange, color }) => (
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   shadow: { textShadowColor: OVER.textShadow, textShadowRadius: 4 },
-  corner: { position: 'absolute', top: 6, right: 6, transform: [{ scaleX: -1 }] },
+  corner: { position: 'absolute', top: 6, right: 6 },
   kind: { position: 'absolute', left: 6, bottom: 6 },
   gone: { opacity: 0.3 },
   selected: { backgroundColor: OVER.select },

@@ -144,17 +144,21 @@ export default function SettingsScreen({ onRestored }) {
 
         <Group title="Tampilan">
           {choiceRow('theme', 'contrast')}
-          {choiceRow('fit', 'scan')}
-          {choiceRow('speed', 'speedometer')}
+          {choiceRow('fit', 'proportions')}
+          {choiceRow('speed', 'gauge')}
         </Group>
 
         <Group title="Lokal">
-          <Row icon="albums" title="Folder yang ditampilkan" onPress={() => open('localFolders')} />
+          <Row
+            icon="folder-open"
+            title="Folder yang ditampilkan"
+            onPress={() => open('localFolders')}
+          />
         </Group>
 
         <Group title="Unduhan">
           <Row
-            icon="shield-checkmark"
+            icon="shield-check"
             title="Akses semua file"
             sub={access === false ? 'Tanpa ini, unduhan masuk ke galeri' : null}
             value={access == null ? '' : access ? 'Aktif' : 'Belum aktif'}
@@ -162,14 +166,14 @@ export default function SettingsScreen({ onRestored }) {
             onPress={openAllFilesSettings}
           />
           <Row
-            icon="folder"
+            icon="folder-down"
             title="Folder unduhan"
             sub={root.replace('/storage/emulated/0/', '')}
             onPress={chooseFolder}
             onLongPress={resetFolder}
           />
           <Row
-            icon="notifications"
+            icon="bell"
             title="Notifikasi progres"
             value={notify == null ? '' : notify ? 'Aktif' : 'Belum aktif'}
             active={notify}
@@ -179,17 +183,17 @@ export default function SettingsScreen({ onRestored }) {
 
         <Group title="Data dan penyimpanan">
           <Row
-            icon="cellular"
+            icon="signal"
             title="Hemat data seluler"
             sub="Unduhan menunggu Wi-Fi"
             toggle={prefs.dataSaver}
             onPress={toggleDataSaver}
           />
-          <Row icon="server" title="Penyimpanan dan cache" onPress={() => open('cache')} />
+          <Row icon="database" title="Penyimpanan dan cache" onPress={() => open('cache')} />
         </Group>
 
         <Group title="Privasi">
-          <Row icon="time" title="Riwayat tontonan" onPress={() => open('history')} />
+          <Row icon="clock" title="Riwayat tontonan" onPress={() => open('history')} />
           {choiceRow('recents', 'eye-off')}
         </Group>
 
@@ -210,7 +214,7 @@ export default function SettingsScreen({ onRestored }) {
 
         <Group title="Tentang">
           <Row
-            icon="information-circle"
+            icon="info"
             title="Versi"
             sub={check ? CHECK_TEXT[check] : 'Ketuk untuk cek pembaruan'}
             value={VERSION}
@@ -218,7 +222,7 @@ export default function SettingsScreen({ onRestored }) {
             onPress={checkUpdate}
           />
           <Row icon="sparkles" title="Yang baru" onPress={() => open('notes')} />
-          <Row icon="document-text" title="Lisensi dan kredit" onPress={() => open('licenses')} />
+          <Row icon="file-text" title="Lisensi dan kredit" onPress={() => open('licenses')} />
         </Group>
       </ScrollView>
 
@@ -261,7 +265,7 @@ export default function SettingsScreen({ onRestored }) {
           onPress={() => exportBackup(exportToFolder, 'Tersimpan di folder yang kamu pilih.')}
         />
         <SheetRow
-          icon="share-social"
+          icon="share-2"
           title="Bagikan atau Google Drive"
           onPress={() => exportBackup(exportViaShare, 'Pilih Drive di daftar yang muncul.')}
         />
@@ -271,7 +275,7 @@ export default function SettingsScreen({ onRestored }) {
         <Txt kind="caption" color="muted" style={styles.note}>
           Pengaturan dan koleksi di aplikasi ini akan diganti dengan isi cadangan.
         </Txt>
-        <SheetRow icon="document" title="Pilih file" onPress={importBackup} />
+        <SheetRow icon="file" title="Pilih file" onPress={importBackup} />
       </Sheet>
     </View>
   );

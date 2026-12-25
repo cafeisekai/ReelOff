@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 
 import { fitTags } from './feedMath';
 import { PLAYLIST_BOX, SHADOW } from './layout';
-import { displayName, hashtagsOf, playlistCount } from '../../data/items';
+import { displayName, hashtagsOf, kindOf, playlistCount } from '../../data/items';
 import { partLabel } from '../../data/playlist';
 import { useBack, useNav } from '../../shell/nav';
 import Icon, { KindIcon } from '../../ui/Icon';
@@ -151,7 +151,7 @@ export default function Caption({
         onLayout={(e) => !expanded && onHeight(e.nativeEvent.layout.height)}>
         <View style={styles.text} pointerEvents="box-none">
           <View style={styles.name} pointerEvents="none">
-            <KindIcon type={asset.type} size={18} color={OVER.white} style={SHADOW} />
+            <KindIcon type={kindOf(asset)} size={18} color={OVER.white} style={SHADOW} />
             <Txt kind="title" color={OVER.white} numberOfLines={1} style={[styles.shrink, SHADOW]}>
               {displayName(asset)}
             </Txt>
@@ -176,11 +176,11 @@ export default function Caption({
             accessibilityRole="button"
             style={styles.playlist}
             onPress={() => (playlist.onOpen ? playlist.onOpen(asset) : setPicking(true))}>
-            <Icon set="mci" name="playlist-play" size={22} color={OVER.white} />
+            <Icon name="list-video" size={22} color={OVER.white} />
             <Txt weight={600} color={OVER.white} numberOfLines={1} style={styles.playlistText}>
               Daftar Putar • {count} media
             </Txt>
-            <Icon name="chevron-forward" size={18} color={OVER.white} />
+            <Icon name="chevron-right" size={18} color={OVER.white} />
           </Pressable>
         )}
       </View>

@@ -101,7 +101,7 @@ export default function ZoomPicture({
         )}
         {previewFailed && (
           <View style={styles.center} pointerEvents="none">
-            <Icon name="image-outline" size={42} color={OVER.dim} />
+            <Icon name="image" size={42} color={OVER.dim} />
             <Txt kind="caption" color={OVER.dim} style={styles.errorText}>
               Gambar gagal dimuat.
             </Txt>

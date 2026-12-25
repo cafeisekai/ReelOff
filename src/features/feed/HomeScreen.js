@@ -28,7 +28,7 @@ function CloudFeed({ suspended, onFocusModeChange }) {
       <Empty loading title="Memuat daftar" />
     ) : (
       <Empty
-        icon={cloud.error ? 'cloud-offline-outline' : 'film-outline'}
+        icon={cloud.error ? 'cloud-off' : 'film'}
         title={cloud.error ? 'Gagal memuat' : 'Belum ada media'}
         text={cloud.error ? 'Periksa internet, lalu coba lagi.' : undefined}
         action="Muat ulang"

@@ -6,6 +6,7 @@
 //   width?, height?, size?, duration? (detik, lokal), timestamp? (md),
 //   dim?, labels: [{ id, type, name }], creators: [{ id, name, avatarUrl }],
 //   partBase?, partNo?, partStrong?, partTotal?,  // bagian dari daftar putar
+//   images?: [Item],  // album: playlist yang semua isinya gambar diam
 //   folderPath? (lokal)
 // }
 
@@ -22,6 +23,12 @@ export function displayName(item) {
 /** Jumlah isi daftar putar (0 bila bukan daftar putar). */
 export const playlistCount = (item) =>
   item?.partStrong && item.partTotal > 1 ? item.partTotal : 0;
+
+/** Jumlah gambar album (0 bila bukan album). */
+export const albumCount = (item) => (item?.images?.length > 1 ? item.images.length : 0);
+
+/** Jenis untuk KindIcon: seperti `type`, ditambah 'album'. */
+export const kindOf = (item) => (albumCount(item) ? 'album' : item.type);
 
 const ORDER = ['country', 'character', 'tag'];
 

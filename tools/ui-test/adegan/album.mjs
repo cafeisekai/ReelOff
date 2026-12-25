@@ -1,57 +1,43 @@
-// Album (carousel 2.0): titik untuk album pendek, scrubber untuk 9 gambar atau lebih. Server
-// tidak pernah mengirim album, jadi itemnya dibuat di sini dan dibuka lewat konteks navigasi.
+// Playlist berisi gambar saja tampil sebagai album: titik untuk album pendek, scrubber untuk
+// 9 gambar atau lebih. Datanya dari server tiruan (m037 = 4 gambar, m041 = 12 gambar).
 import assert from 'node:assert/strict';
 
-const FIND = `window.__nav = () => {
-  const root = document.getElementById('root');
-  const key = Object.keys(root).find((k) => k.startsWith('__reactContainer'));
-  const todo = [root[key].stateNode.current];
-  while (todo.length) {
-    const f = todo.pop();
-    if (f.memoizedProps?.value?.setHomeTab) return f.memoizedProps.value;
-    if (f.sibling) todo.push(f.sibling);
-    if (f.child) todo.push(f.child);
-  }
-};`;
-const album = (n) => {
-  const images = Array.from({ length: n }, (_, i) => {
-    const id = `m${String(i + 1).padStart(3, '0')}`;
-    const uri = `https://archive.org/download/tiruan/${id}_p.webp`;
-    return {
-      id: `g${i}`,
-      uri,
-      posterUri: uri,
-      thumbUri: uri,
-      filename: `Album ${i + 1}.jpg`,
-      width: 1080,
-      height: 1920,
-    };
-  });
-  return {
-    ...images[0],
-    id: `album-${n}`,
-    source: 'cloud',
-    kind: 'image',
-    type: 'image',
-    dim: '2D',
-    labels: [{ id: 1, type: 'country', name: 'Jepang' }],
-    creators: [],
-    images,
-  };
-};
-
 export default async ({ open, shot }) => {
-  const page = await open({ first: 'm001', init: FIND });
-  for (const n of [4, 12]) {
-    const item = album(n);
-    await page.evaluate(
-      (it) => window.__nav().open('player', { items: [it], startId: it.id, title: 'Album' }),
-      item
-    );
-    await page.waitForTimeout(900);
-    assert.ok(await page.getByText('Album 1', { exact: true }).isVisible());
+  for (const [first, n] of [
+    ['m037', 4],
+    ['m041', 12],
+  ]) {
+    const page = await open({ first });
+    const title = page.getByText(`Album ${n}`, { exact: true }).first();
+    await title.waitFor();
+    assert.equal(await page.getByText('Daftar Putar', { exact: false }).count(), 0);
     await shot(page, `album-${n}`);
-    await page.evaluate(() => window.__nav().back());
-    await page.waitForTimeout(300);
+
+    if (n < 9) continue;
+
+    // Loncat lewat scrubber, lalu menu Unduh harus menyebut gambar yang sedang tampil.
+    const pill = await page.getByText('1/12', { exact: true }).boundingBox();
+    await page.mouse.click(pill.x + 170, pill.y + pill.height / 2);
+    await page.waitForTimeout(900);
+    const at = Number((await page.getByText(/^\d+\/12$/).textContent()).split('/')[0]);
+    assert.ok(at > 1, 'scrubber memindahkan gambar');
+    await shot(page, 'album-geser');
+    await page.getByLabel('Menu', { exact: true }).click();
+    await page.getByText('Unduh', { exact: true }).click();
+    await page.getByText(`Slide ${at} dari 12`).waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, 'album-unduh');
   }
+
+  // Halaman kreator: satu ubin per album.
+  const page = await open({ first: 'm037' });
+  await page.getByLabel('Kreator', { exact: true }).first().click();
+  await page.getByText('Kreator Senja').first().waitFor();
+  await page.waitForTimeout(900);
+  assert.equal(await page.getByLabel('Album 4', { exact: true }).count(), 1);
+  assert.equal(await page.getByLabel('Album 12', { exact: true }).count(), 1);
+  await shot(page, 'album-kreator');
+  await page.getByLabel('Album 12', { exact: true }).click();
+  await page.waitForTimeout(900);
+  await shot(page, 'album-pemutar');
 };

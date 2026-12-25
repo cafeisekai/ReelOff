@@ -1,25 +1,20 @@
-import { Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import createIconSet from '@expo/vector-icons/createIconSet';
 
+import GLYPHS from './ikon.json';
 import { useTheme } from './theme';
 
-const SETS = { ion: Ionicons, mci: MaterialCommunityIcons, mi: MaterialIcons };
+// Lucide (lucide.dev) dalam satu huruf ikon; dibuat oleh tools/ikon/bangun.py.
+const Glyph = createIconSet(GLYPHS, 'ReeloffIkon', require('../../assets/ikon/ikon.ttf'));
 
-export const ICON_FONTS = {
-  ...Ionicons.font,
-  ...MaterialCommunityIcons.font,
-  ...MaterialIcons.font,
-};
+export const ICON_FONTS = Glyph.font;
 
-/** set: 'ion' (bawaan), 'mci', atau 'mi'. color: nama token tema atau nilai dari OVER. */
-export default function Icon({ set = 'ion', name, size = 24, color = 'text', style }) {
+/** name: nama Lucide, akhiran "-isi" = terisi. color: nama token tema atau nilai dari OVER. */
+export default function Icon({ name, size = 24, color = 'text', style }) {
   const { c } = useTheme();
-  const Set = SETS[set];
-  return <Set name={name} size={size} color={c[color] || color} style={style} />;
+  return <Glyph name={name} size={size} color={c[color] || color} style={style} />;
 }
 
-const KIND = { video: 'movie-open-play', gif: 'file-gif-box', image: 'image-outline' };
+const KIND = { video: 'play-isi', gif: 'image-play', image: 'image', album: 'images' };
 
-/** Ikon jenis media: 'video' | 'gif' | 'image' (lihat typeOfItem di data/items). */
-export const KindIcon = ({ type, ...rest }) => (
-  <Icon set="mci" name={KIND[type] || KIND.video} {...rest} />
-);
+/** Ikon jenis media: 'video' | 'gif' | 'image' (lihat typeOfItem di data/items), atau 'album'. */
+export const KindIcon = ({ type, ...rest }) => <Icon name={KIND[type] || KIND.video} {...rest} />;

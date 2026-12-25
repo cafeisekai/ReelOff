@@ -27,14 +27,14 @@ export default function CollectionScreen({ id }) {
           bottomSpace={bottom}
           empty={
             <Empty
-              icon="bookmark-outline"
+              icon="bookmark"
               title="Masih kosong"
               text="Tekan tombol simpan pada media untuk menaruhnya di sini."
             />
           }
         />
       ) : (
-        <Empty icon="bookmark-outline" title="Koleksi ini sudah dihapus" />
+        <Empty icon="bookmark" title="Koleksi ini sudah dihapus" />
       )}
     </View>
   );

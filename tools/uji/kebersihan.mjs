@@ -29,3 +29,23 @@ assert.deepEqual(
   find(/['"`]#[0-9a-f]{3,8}['"`]|rgba?\(/i, (f) => f === 'src/ui/tokens.js' || f.endsWith('.kt')),
   []
 );
+
+// Setiap nama ikon yang ditulis di layar ada di huruf ikon.
+{
+  const glyphs = JSON.parse(readFileSync(root + 'src/ui/ikon.json', 'utf8'));
+  const unknown = files
+    .filter((f) => f.endsWith('.js'))
+    .flatMap((f) => {
+      const text = readFileSync(root + f, 'utf8');
+      const used = [...text.matchAll(/(?:\bicon|<Icon[^>]*?\bname)=(?:"([^"]+)"|\{([^}]*)\})/g)];
+      return used
+        .flatMap((m) =>
+          m[1]
+            ? [m[1]]
+            : [...m[2].replace(/=== '[^']+'/g, '').matchAll(/'([^']+)'/g)].map((x) => x[1])
+        )
+        .filter((name) => !(name in glyphs) && name !== 'grid')
+        .map((name) => `${f}: ${name}`);
+    });
+  assert.deepEqual(unknown, []);
+}

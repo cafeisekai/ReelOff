@@ -50,11 +50,11 @@ export default function LocalFolderScreen({ path, name }) {
     [open, items, title]
   );
 
-  let empty = <Empty icon="folder-open-outline" title="Folder ini kosong" />;
+  let empty = <Empty icon="folder-open" title="Folder ini kosong" />;
   if (status === 'permission') {
     empty = (
       <Empty
-        icon="phone-portrait-outline"
+        icon="smartphone"
         title="Perlu izin"
         text="Izinkan ReelOFF membaca video dan gambar di HP."
         action="Beri izin"

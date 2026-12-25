@@ -15,7 +15,7 @@ Perhatian: repo ini **publik**. Jangan pernah memasukkan hal berikut:
 - alamat IP server
 - tangkapan layar pribadi
 - nama media sungguhan (pakai nama contoh seperti `contoh-1.mp4`)
-- ikon, logo, atau tombol milik TikTok. Pakai ikon dari `@expo/vector-icons`.
+- ikon, logo, atau tombol milik TikTok. Pakai ikon [Lucide](https://lucide.dev) lewat `tools/ikon/bangun.py`.
 
 ## Menyiapkan lingkungan
 

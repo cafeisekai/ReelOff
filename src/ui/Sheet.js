@@ -62,7 +62,7 @@ export default function Sheet({ visible, onClose, title, children, footer, scrol
               <Txt kind="title" numberOfLines={1} style={styles.title}>
                 {title}
               </Txt>
-              <IconButton icon="close" label="Tutup" onPress={onClose} style={styles.close} />
+              <IconButton icon="x" label="Tutup" onPress={onClose} style={styles.close} />
             </View>
           )}
           {scroll ? (
@@ -81,14 +81,14 @@ export default function Sheet({ visible, onClose, title, children, footer, scrol
 }
 
 /** Baris pilihan di dalam lembar. */
-export function SheetRow({ icon, set, title, sub, onPress, danger, checked, right }) {
+export function SheetRow({ icon, title, sub, onPress, danger, checked, right }) {
   const { c } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: c.input }]}>
-      {icon && <Icon set={set} name={icon} size={22} color={danger ? 'accent' : 'muted'} />}
+      {icon && <Icon name={icon} size={22} color={danger ? 'accent' : 'muted'} />}
       <View style={styles.rowText}>
         <Txt color={danger ? 'accent' : 'text'}>{title}</Txt>
         {sub && (
@@ -98,7 +98,7 @@ export function SheetRow({ icon, set, title, sub, onPress, danger, checked, righ
         )}
       </View>
       {right}
-      {checked && <Icon name="checkmark" size={22} color="accent" />}
+      {checked && <Icon name="check" size={22} color="accent" />}
     </Pressable>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { creatorTarget, sortCreators } from './feedMath';
-import { SHADOW } from './layout';
+import { AVATAR_BOX, RAIL_BUTTON, RAIL_WIDTH, SHADOW } from './layout';
 import { downloadMedia, shareMedia } from './mediaActions';
 import { displayName } from '../../data/items';
 import { useCollections } from '../../data/useCollections';
@@ -109,12 +109,12 @@ export default function SideButtons({
               <Avatar url={creators[0]?.avatarUrl} size={SIZE.avatar - 2} />
             </View>
             <View style={styles.plus}>
-              <Icon name="add" size={16} color={OVER.white} />
+              <Icon name="plus" size={16} color={OVER.white} />
             </View>
           </Pressable>
           <RailButton
             label="Suka"
-            icon="heart"
+            icon="heart-isi"
             selected={liked}
             color={liked ? OVER.liked : OVER.white}
             size={40}
@@ -125,7 +125,7 @@ export default function SideButtons({
           />
           <RailButton
             label="Simpan"
-            icon="bookmark"
+            icon="bookmark-isi"
             selected={saved}
             color={saved ? OVER.saved : OVER.white}
             onPress={() => {
@@ -135,15 +135,15 @@ export default function SideButtons({
           />
           <RailButton
             label="Bagikan"
-            icon="arrow-redo"
+            icon="bagikan"
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              shareMedia(item);
+              shareMedia(item.images?.[slideOf(item)] || item);
             }}
           />
           <RailButton
             label="Menu"
-            icon="ellipsis-horizontal"
+            icon="ellipsis-isi"
             size={32}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -169,20 +169,20 @@ export default function SideButtons({
           <>
             {target.source !== 'local' && (
               <SheetRow
-                icon="download-outline"
+                icon="circle-arrow-down"
                 title="Unduh"
                 onPress={download}
                 right={busy ? <ActivityIndicator color={OVER.dim} /> : null}
               />
             )}
             <SheetRow
-              icon="information-circle-outline"
+              icon="info"
               title="Info file"
               onPress={() => setSheet({ name: 'info', item: target })}
             />
             {onRemove && (
               <SheetRow
-                icon={collectionName ? 'bookmark-outline' : 'eye-off-outline'}
+                icon={collectionName ? 'bookmark' : 'eye-off'}
                 title={collectionName ? 'Keluarkan dari koleksi' : 'Sembunyikan'}
                 sub={target.source === 'local' ? 'File di HP tidak dihapus' : undefined}
                 onPress={remove}
@@ -214,7 +214,7 @@ export default function SideButtons({
             {sheet.choice.options.map((o) => (
               <SheetRow
                 key={o.text}
-                icon="download-outline"
+                icon="circle-arrow-down"
                 title={o.text}
                 onPress={() => {
                   close();
@@ -247,20 +247,20 @@ const styles = StyleSheet.create({
   rail: {
     position: 'absolute',
     right: SPACE.xs,
-    width: SIZE.rail - SPACE.m,
+    width: RAIL_WIDTH,
     alignItems: 'center',
     gap: SPACE.m,
   },
   button: {
     minWidth: SIZE.touch + 8,
-    height: SIZE.touch + 4,
+    height: RAIL_BUTTON,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: { opacity: 0.6 },
   avatar: {
     width: SIZE.avatar,
-    height: SIZE.avatar + 10,
+    height: AVATAR_BOX,
     alignItems: 'center',
     marginBottom: SPACE.s,
   },

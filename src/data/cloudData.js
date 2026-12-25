@@ -81,8 +81,43 @@ export const creatorsOf = (db, m) =>
     .sort(byName)
     .map(toCreator);
 
-/** Satu baris media menjadi item feed (bentuk yang sama dengan sumber lama). */
+const albums = new WeakMap(); // daftar part -> album atau bukan
+
+/** Playlist yang semua isinya gambar diam tampil sebagai satu album yang digeser ke samping. */
+export function isAlbum(parts) {
+  if (!parts || parts.length < 2) return false;
+  if (!albums.has(parts))
+    albums.set(
+      parts,
+      parts.every((m) => mediaType(m) === 'image')
+    );
+  return albums.get(parts);
+}
+
+/** Part yang diputar satu per satu: album cukup diwakili gambar pertamanya. */
+export const playedParts = (parts) => (isAlbum(parts) ? parts.slice(0, 1) : parts);
+
+/**
+ * Satu baris media menjadi item feed. Baris pertama sebuah album menjadi albumnya; gambar album
+ * yang lain (misalnya disukai sebelum menjadi album) tetap gambar tunggal.
+ */
 export function toFeedItem(db, m, series) {
+  const parts = m.part_no != null ? series?.get(m.series_id) : undefined;
+  if (!isAlbum(parts)) return toItem(db, m, parts);
+  const single = (p) => ({ ...toItem(db, p, parts), partStrong: false, partTotal: undefined });
+  if (parts[0].id !== m.id) return single(m);
+  const images = parts.map(single);
+  const labels = new Map(images.flatMap((im) => im.labels.map((l) => [l.id, l])));
+  const creators = new Map(images.flatMap((im) => im.creators.map((x) => [x.id, x])));
+  return {
+    ...images[0],
+    labels: [...labels.values()],
+    creators: [...creators.values()].sort(byName),
+    images,
+  };
+}
+
+function toItem(db, m, parts) {
   const stem = m.file.replace(/\.[^.]+$/, '');
   const poster = urlOf(db.base, m.item, `${stem}_p.webp`);
   const file = urlOf(db.base, m.item, m.file);
@@ -111,7 +146,7 @@ export function toFeedItem(db, m, series) {
     partBase: part ? m.series_id : undefined,
     partNo: part ? m.part_no : undefined,
     partStrong: !!part,
-    partTotal: part ? series?.get(m.series_id)?.length : undefined,
+    partTotal: part ? parts?.length : undefined,
   };
 }
 
@@ -159,9 +194,9 @@ export const DIMS = ['2D', '3D', 'Real'];
 
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
 
-/** Daftar putar dari baris media: playlist dibentangkan menjadi semua part-nya. */
+/** Daftar putar dari baris media: playlist dibentangkan menjadi semua part-nya, album tidak. */
 export function playList(db, series, results) {
   return results
-    .flatMap((m) => (m.part_no != null && series.get(m.series_id)) || [m])
+    .flatMap((m) => playedParts((m.part_no != null && series.get(m.series_id)) || [m]))
     .map((m) => toFeedItem(db, m, series));
 }

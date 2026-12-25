@@ -84,7 +84,7 @@ export default function SavedGrid({
     <View style={styles.flex}>
       {selected ? (
         <View style={styles.bar}>
-          <IconButton icon="close" label="Batal memilih" onPress={stop} />
+          <IconButton icon="x" label="Batal memilih" onPress={stop} />
           <Txt kind="title" style={styles.flex}>
             {picked.length} dipilih
           </Txt>

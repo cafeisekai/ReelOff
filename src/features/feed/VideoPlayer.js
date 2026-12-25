@@ -19,7 +19,7 @@ import { useHeartBurst } from './HeartBurst';
 import SeekBar, { SeekClock } from './SeekBar';
 import ZoomableView from './ZoomableView';
 import { chipTop } from './feedMath';
-import { CHIP_HEIGHT, RAIL_HEIGHT, SHADOW, railBottom } from './layout';
+import { CHIP_HEIGHT, FIT_TOGGLE, RAIL_HEIGHT, RAIL_WIDTH, SHADOW, railBottom } from './layout';
 import { useVideoGestures } from './useVideoGestures';
 import { playlistCount } from '../../data/items';
 import Icon from '../../ui/Icon';
@@ -39,7 +39,7 @@ function PlayBadge() {
 
   return (
     <Animated.View style={[styles.playBadge, { opacity, transform: [{ scale }] }]}>
-      <Icon name="play" size={40} color={OVER.white} style={styles.playBadgeGlyph} />
+      <Icon name="play-isi" size={40} color={OVER.white} style={styles.playBadgeGlyph} />
     </Animated.View>
   );
 }
@@ -417,14 +417,13 @@ export default function VideoPlayer({
                 {!isFullscreen && (
                   <Pressable
                     accessibilityLabel="Ganti rasio"
-                    style={[styles.fitToggle, { bottom: railBottom(hasBox) + RAIL_HEIGHT }]}
+                    style={[
+                      styles.fitToggle,
+                      { bottom: railBottom(hasBox) + RAIL_HEIGHT + SPACE.m },
+                    ]}
                     hitSlop={8}
                     onPress={toggleFit}>
-                    <Icon
-                      name={contentFit === 'cover' ? 'scan-outline' : 'expand-outline'}
-                      size={18}
-                      color={OVER.white}
-                    />
+                    <Icon name="proportions" size={22} color={OVER.white} />
                   </Pressable>
                 )}
               </View>
@@ -440,7 +439,7 @@ export default function VideoPlayer({
             style={styles.chip}
             hitSlop={6}
             onPress={enterFullscreen}>
-            <Icon set="mci" name="phone-rotate-landscape" size={18} color={OVER.white} />
+            <Icon name="maximize" size={18} color={OVER.white} />
             <Txt kind="caption" weight={600} color={OVER.white}>
               Layar penuh
             </Txt>
@@ -496,7 +495,7 @@ export default function VideoPlayer({
 
       {playError && (
         <View style={styles.center} pointerEvents="none">
-          <Icon name="cloud-offline-outline" size={42} color={OVER.dim} />
+          <Icon name="cloud-off" size={42} color={OVER.dim} />
           <Txt kind="caption" color={OVER.dim} style={styles.errorText}>
             {isRemote
               ? 'Video gagal diputar.\nPeriksa internet, lalu segarkan.'
@@ -561,10 +560,10 @@ const styles = StyleSheet.create({
   playBadgeGlyph: { marginLeft: 5 },
   fitToggle: {
     position: 'absolute',
-    right: 20,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    right: SPACE.xs + (RAIL_WIDTH - FIT_TOGGLE) / 2, // segaris dengan tombol kanan
+    width: FIT_TOGGLE,
+    height: FIT_TOGGLE,
+    borderRadius: FIT_TOGGLE / 2,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: OVER.chip,

@@ -53,6 +53,27 @@ export default async ({ open, shot }) => {
   assert.equal(await page.getByRole('tab', { name: 'Lokal' }).count(), 0);
   await page.context().close();
 
+  // Dijeda: tombol rasio di atas foto kreator, segaris, dan tidak menindihnya.
+  for (const [first, name] of [
+    ['m002', 'feed-jeda'],
+    ['m006', 'feed-jeda-daftar-putar'],
+  ]) {
+    page = await open({ first });
+    await wait(page, 800);
+    // Peramban kadang menahan putar otomatis: ketukan pertama memutar, berikutnya menjeda.
+    for (let i = 0; i < 3 && !(await page.getByLabel('Ganti rasio').count()); i++) {
+      await page.mouse.click(150, 340);
+      await wait(page, 1200);
+    }
+    const ratio = await page.getByLabel('Ganti rasio').boundingBox();
+    const photo = await page.getByRole('button', { name: 'Kreator' }).first().boundingBox();
+    const gap = photo.y - (ratio.y + ratio.height);
+    assert.ok(gap >= 8 && gap <= 20, `jarak ${gap}`);
+    assert.ok(Math.abs(ratio.x + ratio.width / 2 - photo.x - photo.width / 2) < 1, 'segaris');
+    await shot(page, name);
+    await page.context().close();
+  }
+
   // Suka memunculkan titik di Disukai; tagar dan foto kreator membuka layar.
   page = await open({ first: 'm002' });
   await wait(page);

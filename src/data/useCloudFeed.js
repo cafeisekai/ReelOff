@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { fetchSyncPage } from './cloudApi';
-import { emptyDb, feedIds, mergeOrder, seriesOf, syncDb, toFeedItem } from './cloudData';
+import { emptyDb, feedIds, isAlbum, mergeOrder, seriesOf, syncDb, toFeedItem } from './cloudData';
 import { toast } from '../ui/toast';
 
 const HIDDEN_KEY = '@reeloff_cloud_hidden';
@@ -122,13 +122,19 @@ export function useCloudFeed(enabled) {
 
   const partCount = useCallback((asset) => series.get(asset.partBase)?.length ?? null, [series]);
 
-  const hideItem = useCallback(async (id) => {
-    setHidden((prev) => {
-      const next = new Set(prev).add(id);
-      AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...next])).catch(() => {});
-      return next;
-    });
-  }, []);
+  const hideItem = useCallback(
+    async (id) => {
+      // Album disembunyikan utuh; kalau hanya gambar pertamanya, sisanya muncul lagi.
+      const parts = series.get(db?.media[id]?.series_id);
+      const ids = isAlbum(parts) && parts[0].id === id ? parts.map((m) => m.id) : [id];
+      setHidden((prev) => {
+        const next = new Set([...prev, ...ids]);
+        AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...next])).catch(() => {});
+        return next;
+      });
+    },
+    [db, series]
+  );
 
   return {
     items,

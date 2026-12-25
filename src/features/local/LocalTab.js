@@ -39,7 +39,7 @@ export default function LocalTab({ active, onFocusModeChange }) {
   } else if (local.status === 'permission') {
     body = (
       <Empty
-        icon="phone-portrait-outline"
+        icon="smartphone"
         title="Tonton media di HP"
         text="ReelOFF perlu izin untuk membaca video dan gambar di folder pilihanmu."
         action="Beri izin"
@@ -51,7 +51,7 @@ export default function LocalTab({ active, onFocusModeChange }) {
   } else {
     body = (
       <Empty
-        icon="folder-open-outline"
+        icon="folder-open"
         title="Belum ada media"
         text="Tidak ada video atau gambar di folder yang dipilih."
         action="Pilih folder"

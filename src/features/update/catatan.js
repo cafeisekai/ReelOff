@@ -1,8 +1,8 @@
 // Isi layar "Yang baru" untuk versi ini. Ditulis tangan saat merilis; tidak diambil dari internet.
 export default {
-  version: '3.0.1',
+  version: '3.1.0',
   items: [
-    ['Tampilan bertumpuk diperbaiki', 'Tab atas tidak lagi menembus layar lain.'],
-    ['Layar buram lebih cepat', 'Isi aplikasi ditutup lebih awal saat kamu membuka recent apps.'],
+    ['Album gambar', 'Playlist berisi gambar saja kini digeser ke samping dalam satu halaman.'],
+    ['Ikon baru', 'Semua ikon kini satu gaya dan lebih jelas saat kecil.'],
   ],
 };

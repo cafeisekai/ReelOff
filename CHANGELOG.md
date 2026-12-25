@@ -3,6 +3,14 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.1.0
+
+- Playlist yang semua isinya gambar diam tampil sebagai satu **album** yang digeser ke samping.
+- Unduh dan Bagikan di album memakai gambar yang sedang tampil. Sembunyikan berlaku untuk
+  seluruh album.
+- Tombol rasio saat video dijeda tidak lagi menindih foto kreator.
+- Semua ikon memakai satu gaya dari Lucide.
+
 ## 3.0.1
 
 - Tab atas di Beranda tidak lagi menembus layar lain (Pengaturan, Koleksi, Kreator, dan lainnya).

@@ -26,14 +26,14 @@ export function Button({ title, onPress, plain, disabled, style }) {
 }
 
 /** Keadaan kosong, memuat, atau gagal: ikon, judul, keterangan, dan paling banyak satu tombol. */
-export default function Empty({ icon, set, title, text, action, onAction, loading }) {
+export default function Empty({ icon, title, text, action, onAction, loading }) {
   const { c } = useTheme();
   return (
     <View style={styles.wrap}>
       {loading ? (
         <ActivityIndicator size="large" color={c.muted} />
       ) : (
-        icon && <Icon set={set} name={icon} size={56} color="muted" />
+        icon && <Icon name={icon} size={56} color="muted" />
       )}
       {title && (
         <Txt kind="title" style={styles.center}>

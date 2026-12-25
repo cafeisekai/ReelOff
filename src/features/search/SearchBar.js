@@ -13,7 +13,7 @@ export default function SearchBar({ text, onText, chips, onRemove, onClear, onBa
   const row = useRef(null);
   return (
     <View style={[styles.bar, !onMore && styles.noMore]}>
-      <IconButton icon="arrow-back" label="Kembali" onPress={onBack} />
+      <IconButton icon="arrow-left" label="Kembali" onPress={onBack} />
       <View style={[styles.box, { backgroundColor: c.input }]}>
         <ScrollView
           ref={row}
@@ -33,7 +33,7 @@ export default function SearchBar({ text, onText, chips, onRemove, onClear, onBa
                 <Txt kind="caption" weight={600}>
                   {chip.name}
                 </Txt>
-                <Icon name="close" size={14} color="muted" />
+                <Icon name="x" size={14} color="muted" />
               </View>
             </Pressable>
           ))}
@@ -53,7 +53,7 @@ export default function SearchBar({ text, onText, chips, onRemove, onClear, onBa
         </ScrollView>
         {(!!text || chips.length > 0) && (
           <IconButton
-            icon="close-circle"
+            icon="circle-x-isi"
             size={20}
             color="muted"
             label="Hapus teks"

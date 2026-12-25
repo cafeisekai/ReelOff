@@ -21,8 +21,7 @@ const CREDITS = [
 const LIBRARIES = [
   ['React Native dan React', 'MIT', 'https://github.com/facebook/react-native'],
   ['Expo dan modul Expo', 'MIT', 'https://github.com/expo/expo'],
-  ['Ikon Ionicons', 'MIT', 'https://github.com/ionic-team/ionicons'],
-  ['Ikon Material Design', 'Apache 2.0', 'https://pictogrammers.com/library/mdi/'],
+  ['Ikon Lucide', 'ISC, sebagian MIT (Feather)', 'https://lucide.dev/license'],
   ['noble-ciphers', 'MIT', 'https://github.com/paulmillr/noble-ciphers'],
   ['Async Storage', 'MIT', 'https://github.com/react-native-async-storage/async-storage'],
   ['Safe Area Context', 'MIT', 'https://github.com/AppAndFlow/react-native-safe-area-context'],
@@ -46,7 +45,7 @@ export default function LicensesScreen() {
           {text}
         </Txt>
       </View>
-      <Icon name="open-outline" size={18} color="muted" />
+      <Icon name="external-link" size={18} color="muted" />
     </Pressable>
   );
   const label = (text) => (

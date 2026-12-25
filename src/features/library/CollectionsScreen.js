@@ -62,7 +62,7 @@ export default function CollectionsScreen() {
               style={StyleSheet.absoluteFill}
             />
           ) : (
-            <Icon name={isNew ? 'add' : 'bookmark-outline'} size={grid ? 40 : 24} color="muted" />
+            <Icon name={isNew ? 'plus' : 'bookmark'} size={grid ? 40 : 24} color="muted" />
           )}
         </View>
         <View style={grid ? styles.cardText : styles.flex}>
@@ -126,7 +126,7 @@ export default function CollectionsScreen() {
         ) : (
           <>
             <SheetRow
-              icon="create-outline"
+              icon="square-pen"
               title="Ganti nama"
               onPress={() => setMenu({ id: menu.id, mode: 'rename' })}
             />
@@ -141,7 +141,7 @@ export default function CollectionsScreen() {
               />
             )}
             <SheetRow
-              icon="trash-outline"
+              icon="trash-2"
               title="Hapus koleksi"
               danger
               onPress={() => {

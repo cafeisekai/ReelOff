@@ -40,7 +40,7 @@ export default function FullscreenControls({
               accessibilityLabel="Keluar dari layar penuh"
               hitSlop={8}
               onPress={onExit}>
-              <Icon name="contract" size={20} color={OVER.white} />
+              <Icon name="minimize" size={20} color={OVER.white} />
             </Pressable>
           </Animated.View>
 
@@ -60,20 +60,20 @@ export default function FullscreenControls({
                   accessibilityLabel="Mundur 10 detik"
                   hitSlop={6}
                   onPress={() => onSkip(-10)}>
-                  <Icon set="mi" name="replay-10" size={26} color={OVER.white} />
+                  <Icon name="mundur-10" size={26} color={OVER.white} />
                 </Pressable>
                 <Pressable
                   style={styles.play}
                   accessibilityLabel={paused ? 'Putar' : 'Jeda'}
                   onPress={onTogglePlay}>
-                  <Icon name={paused ? 'play' : 'pause'} size={22} color={OVER.black} />
+                  <Icon name={paused ? 'play-isi' : 'pause-isi'} size={22} color={OVER.black} />
                 </Pressable>
                 <Pressable
                   style={styles.transportButton}
                   accessibilityLabel="Maju 10 detik"
                   hitSlop={6}
                   onPress={() => onSkip(10)}>
-                  <Icon set="mi" name="forward-10" size={26} color={OVER.white} />
+                  <Icon name="maju-10" size={26} color={OVER.white} />
                 </Pressable>
               </View>
 
