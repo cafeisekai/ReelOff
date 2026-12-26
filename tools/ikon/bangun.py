@@ -39,6 +39,7 @@ ISI = {
     "heart": (None, []),
     "pause": (None, []),
     "play": (None, []),
+    "video": (None, []),
 }
 
 # Buatan sendiri di atas kisi Lucide 24x24: (unsur SVG, tebal garis, diisi).

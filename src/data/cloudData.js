@@ -2,6 +2,7 @@
 // (tools/uji/data.mjs).
 
 export const AVATAR_BASE = 'https://api.cafeisekai.stream/v1/avatar';
+export const PHOTO_BASE = 'https://api.cafeisekai.stream/v1/photo';
 
 export const emptyDb = () => ({
   v: 1,
@@ -66,12 +67,52 @@ export const labelsOf = (db, m) =>
     .filter(Boolean)
     .map(({ id, type, name }) => ({ id, type, name }));
 
-/** Label kreator menjadi { id, name, avatarUrl }. */
-export const toCreator = (label) => ({
-  id: label.id,
-  name: label.name,
-  avatarUrl: label.avatar ? `${AVATAR_BASE}/${label.id}/${label.avatar}` : null,
-});
+const photoUrl = (id, size) => `${PHOTO_BASE}/${encodeURIComponent(id)}/${size}`;
+const listOf = (v) => (Array.isArray(v) ? v : []);
+const photosOf = (label) => listOf(label.person?.photos).filter((p) => p?.id);
+
+/**
+ * Label kreator (atau pemeran) menjadi { id, name, avatarUrl }. Tanpa foto kecil khusus, foto
+ * utamanya yang dipakai.
+ */
+export function toCreator(label) {
+  const main = photosOf(label)[0];
+  return {
+    id: label.id,
+    name: label.name,
+    avatarUrl: label.avatar
+      ? `${AVATAR_BASE}/${label.id}/${label.avatar}`
+      : main
+        ? photoUrl(main.id, 'kecil')
+        : null,
+  };
+}
+
+/** Nama lain (alias) sebuah label; hanya Pemeran dan Kreator yang memilikinya. */
+export const aliasOf = (label) =>
+  listOf(label?.person?.alias).filter((x) => typeof x === 'string' && x);
+
+/**
+ * Label Pemeran atau Kreator menjadi { id, name, avatarUrl, bio, alias, photos }. Server lama
+ * tidak mengirim `person`, jadi semua isinya boleh tidak ada. Foto pertama = foto utama. Alamat
+ * foto tidak pernah berganti isi, jadi aman disimpan di cache.
+ */
+export function toPerson(label) {
+  return {
+    ...toCreator(label),
+    bio: typeof label.person?.bio === 'string' ? label.person.bio.trim() : '',
+    alias: aliasOf(label),
+    photos: photosOf(label).map((p) => ({
+      id: p.id,
+      width: p.w || undefined,
+      height: p.h || undefined,
+      size: p.size || undefined,
+      small: photoUrl(p.id, 'kecil'),
+      medium: photoUrl(p.id, 'sedang'),
+      original: photoUrl(p.id, 'asli'),
+    })),
+  };
+}
 
 /** Kreator media, urut abjad. */
 export const creatorsOf = (db, m) =>

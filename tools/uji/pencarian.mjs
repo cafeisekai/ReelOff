@@ -167,7 +167,7 @@ assert.deepEqual(
   matchLabels(index, '#a', ['l3']).map((l) => l.name),
   ['Ana', 'Jepang', 'Real', 'warna']
 );
-assert.equal(selectedName(index, 'l1'), '#Jepang');
+assert.equal(selectedName(index, 'l1'), '🇯🇵 Jepang');
 assert.equal(selectedName(index, 'd2D'), '#2D');
 assert.equal(selectedName(index, 'nactor'), 'Tanpa kreator');
 

@@ -6,8 +6,9 @@
 //
 // Kunci pilihan label: 'l<id>' (label), 'd<jenis>' (Jenis), 'n<tipe>' (#uncategorized).
 
-import { LABEL_TYPES, mediaType, playList } from './cloudData.js';
+import { LABEL_TYPES, aliasOf, mediaType, playList } from './cloudData.js';
 import { displayName } from './items.js';
+import { labelText } from './negara.js';
 
 export const GROUP_TYPES = ['dim', ...LABEL_TYPES];
 // Di layar: character = "Pemeran", actor = "Kreator".
@@ -74,9 +75,12 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'bas
 /** Membangun indeks. `series` = seriesOf(db, hidden). */
 export function buildIndex(db, series, hidden = new Set()) {
   const entries = new Map();
-  const entry = (key, type, name) => {
+  const entry = (key, type, name, alias = []) => {
     let e = entries.get(key);
-    if (!e) entries.set(key, (e = { key, type, name, norm: normalize(name) }));
+    if (!e) {
+      const others = alias.map((a) => ({ name: a, norm: normalize(a) }));
+      entries.set(key, (e = { key, type, name, norm: normalize(name), others }));
+    }
     return e;
   };
   const folders = new Map();
@@ -98,7 +102,8 @@ export function buildIndex(db, series, hidden = new Set()) {
       if (!label || !LABEL_TYPES.includes(label.type)) continue;
       has.add(label.type);
       keys.push(`l${id}`);
-      labels.push(entry(`l${id}`, label.type, label.name).norm);
+      const e = entry(`l${id}`, label.type, label.name, aliasOf(label));
+      labels.push(e.norm, ...e.others.map((o) => o.norm));
     }
     for (const type of LABEL_TYPES) {
       if (has.has(type)) continue;
@@ -247,19 +252,33 @@ export function groupLabels(index, counts, keep = []) {
   })).filter((g) => g.items.length);
 }
 
-/** Label yang cocok dengan "#kata": yang diawali kata itu dulu, lalu yang memuatnya. */
+/**
+ * Label yang cocok dengan "#kata": yang diawali kata itu dulu, lalu yang memuatnya. Nama lain
+ * pemeran ikut dicocokkan; `alias` diisi bila hanya nama lain itu yang cocok.
+ */
 export function matchLabels(index, query, selected = []) {
   const term = normalize(query).trim().replace(/^#+/, '').trim();
   // #uncategorized hanya muncul bila namanya yang sedang diketik.
-  const fits = (e) => (e.key.startsWith('n') ? e.norm.startsWith(term) : e.norm.includes(term));
-  const rank = (e) => (e.key.startsWith('n') ? 2 : e.norm.startsWith(term) ? 0 : 1);
+  const other = (e) =>
+    e.norm.includes(term)
+      ? undefined
+      : e.others.find((o) => o.norm.startsWith(term)) ||
+        e.others.find((o) => o.norm.includes(term));
+  const fits = (e) =>
+    e.key.startsWith('n') ? e.norm.startsWith(term) : e.norm.includes(term) || !!other(e);
+  const rank = (e) => {
+    if (e.key.startsWith('n')) return 2;
+    return (other(e) || e).norm.startsWith(term) ? 0 : 1;
+  };
   return [...index.entries.values()]
     .filter((e) => index.counts.get(e.key) && !selected.includes(e.key) && fits(e))
     .sort((a, b) => rank(a) - rank(b) || a.order - b.order)
     .map((e) => ({
       key: e.key,
       name: e.name,
+      type: e.type,
       group: GROUP_TITLES[e.type],
+      alias: other(e)?.name,
       count: index.counts.get(e.key),
     }));
 }
@@ -267,7 +286,8 @@ export function matchLabels(index, query, selected = []) {
 /** Nama pilihan untuk chip di dalam kotak cari. */
 export function selectedName(index, key) {
   if (key.startsWith('n')) return `Tanpa ${(GROUP_TITLES[key.slice(1)] || '').toLowerCase()}`;
-  return `#${index.entries.get(key)?.name ?? key.slice(1)}`;
+  const e = index.entries.get(key);
+  return e ? labelText(e.type, e.name) : `#${key.slice(1)}`;
 }
 
 /** Daftar putar dari hasil: urutan grid, playlist dibentangkan menjadi semua part-nya. */

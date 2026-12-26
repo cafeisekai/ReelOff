@@ -65,17 +65,25 @@ export function toggled(set, id) {
  */
 export function creatorMedia(db, series, hidden, id) {
   const actorsOf = (m) => (m.labels || []).filter((l) => db.labels[l]?.type === 'actor');
+  return pick(db, series, hidden, (all) =>
+    id == null
+      ? all.every((p) => actorsOf(p).length === 0)
+      : all.some((p) => actorsOf(p).includes(id))
+  );
+}
+
+/** Media satu pemeran: aturan yang sama dengan halaman kreator. */
+export function personMedia(db, series, hidden, id) {
+  return pick(db, series, hidden, (all) => all.some((p) => (p.labels || []).includes(id)));
+}
+
+function pick(db, series, hidden, match) {
   const out = [];
   for (const m of Object.values(db.media)) {
     if (hidden.has(m.id)) continue;
     const parts = m.part_no != null ? series.get(m.series_id) : null;
     if (parts && parts[0].id !== m.id) continue;
-    const all = parts || [m];
-    const match =
-      id == null
-        ? all.every((p) => actorsOf(p).length === 0)
-        : all.some((p) => actorsOf(p).includes(id));
-    if (match) out.push(m);
+    if (match(parts || [m])) out.push(m);
   }
   return out.sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
 }

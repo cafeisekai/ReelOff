@@ -57,7 +57,7 @@ assert.deepEqual(
 assert.equal(creatorsOf(db, m([2]))[0].avatarUrl, null);
 assert.deepEqual(
   hashtagsOf(toFeedItem(db, m([3, 1, 5, 4]))).map((h) => h.text),
-  ['2D', 'Jepang', 'Pemeran A', 'Tag 1']
+  ['#2D', '🇯🇵 Jepang', '#Pemeran A', '#Tag 1']
 );
 assert.equal(displayName({ filename: 'Judul Bagus part 02.mp4', partNo: 2 }), 'Judul Bagus');
 assert.equal(displayName({ filename: 'Judul 2.mp4' }), 'Judul 2');

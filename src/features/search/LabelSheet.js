@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 
+import { labelText } from '../../data/negara';
 import { formatCount, groupLabels } from '../../data/pencarian';
 import { Button } from '../../ui/Empty';
 import Sheet, { SheetRow } from '../../ui/Sheet';
@@ -14,7 +15,7 @@ export default function LabelSheet({ visible, onClose, index, counts, selected, 
       visible
         ? groupLabels(index, counts, selected).flatMap((g) => [
             { key: g.type, title: g.title },
-            ...g.items,
+            ...g.items.map((l) => ({ ...l, type: g.type })),
           ])
         : [],
     [visible, index, counts, selected]
@@ -42,7 +43,7 @@ export default function LabelSheet({ visible, onClose, index, counts, selected, 
             </Txt>
           ) : (
             <SheetRow
-              title={`#${item.name}`}
+              title={labelText(item.type, item.name)}
               right={<Txt color="muted">{formatCount(item.count)}</Txt>}
               checked={selected.includes(item.key)}
               onPress={() => onToggle(item.key)}
