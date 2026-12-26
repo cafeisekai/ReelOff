@@ -44,7 +44,7 @@ export function Row({ icon, title, sub, value, active, toggle, onPress, onLongPr
         )}
       </View>
       {!!value && (
-        <Txt kind="caption" color={active ? 'on' : 'muted'} numberOfLines={1}>
+        <Txt kind="caption" color={active ? 'text' : 'muted'} numberOfLines={1}>
           {value}
         </Txt>
       )}

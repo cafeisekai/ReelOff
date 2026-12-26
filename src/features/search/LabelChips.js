@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import PersonRow from './PersonRow';
+import { labelText } from '../../data/negara';
 import { formatCount } from '../../data/pencarian';
 import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
@@ -22,8 +24,8 @@ function Chip({ text, count, onPress }) {
   );
 }
 
-/** Keadaan awal: chip label per kelompok, dipisah garis tipis. */
-export default function LabelChips({ groups, onPick, bottomSpace }) {
+/** Keadaan awal: label per kelompok, dipisah garis tipis. Pemeran berupa deretan foto. */
+export default function LabelChips({ groups, labels, onPick, onPerson, bottomSpace }) {
   const { c } = useTheme();
   const [all, setAll] = useState({});
   return (
@@ -34,17 +36,26 @@ export default function LabelChips({ groups, onPick, bottomSpace }) {
       {groups.map((group, i) => {
         const named = group.items.filter((l) => !l.key.startsWith('n'));
         const rest = group.items.filter((l) => l.key.startsWith('n'));
-        const cut = named.length > FIRST && !all[group.type];
+        const people = group.type === 'character';
+        const cut = !people && named.length > FIRST && !all[group.type];
         const chip = (l) => (
-          <Chip key={l.key} text={`#${l.name}`} count={l.count} onPress={() => onPick(l.key)} />
+          <Chip
+            key={l.key}
+            text={labelText(group.type, l.name)}
+            count={l.count}
+            onPress={() => onPick(l.key)}
+          />
         );
         return (
           <View
             key={group.type}
             style={[styles.group, i > 0 && { borderTopWidth: 1, borderTopColor: c.line }]}>
             <Txt weight={700}>{group.title}</Txt>
+            {people && named.length > 0 && (
+              <PersonRow people={named} labels={labels} onPick={onPerson} />
+            )}
             <View style={styles.wrap}>
-              {(cut ? named.slice(0, FIRST) : named).map(chip)}
+              {!people && (cut ? named.slice(0, FIRST) : named).map(chip)}
               {cut && (
                 <Chip
                   text="Lihat semua"

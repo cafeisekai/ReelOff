@@ -1,12 +1,17 @@
-import { FlatList, Pressable, StyleSheet } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { toPerson } from '../../data/cloudData';
+import { labelText } from '../../data/negara';
 import { formatCount } from '../../data/pencarian';
+import PersonAvatar from '../../ui/PersonAvatar';
 import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
 import { SIZE, SPACE } from '../../ui/tokens';
 
-/** Daftar label yang cocok saat kotak cari diawali #. */
-export default function LabelList({ labels, onPick, empty, bottomSpace }) {
+const isPerson = (l) => l.type === 'character' && l.key.startsWith('l');
+
+/** Daftar label yang cocok saat kotak cari diawali #. `all` = semua label (db.labels). */
+export default function LabelList({ labels, all, onPick, empty, bottomSpace }) {
   const { c } = useTheme();
   return (
     <FlatList
@@ -25,9 +30,21 @@ export default function LabelList({ labels, onPick, empty, bottomSpace }) {
             { borderBottomColor: c.line },
             pressed && { backgroundColor: c.input },
           ]}>
-          <Txt numberOfLines={1} style={styles.name}>
-            #{item.name}
-          </Txt>
+          {isPerson(item) && (
+            <PersonAvatar
+              name={item.name}
+              url={toPerson(all[item.key.slice(1)]).avatarUrl}
+              size={36}
+            />
+          )}
+          <View style={styles.name}>
+            <Txt numberOfLines={1}>{labelText(item.type, item.name)}</Txt>
+            {!!item.alias && (
+              <Txt kind="caption" color="muted" numberOfLines={1}>
+                Nama lain: {item.alias}
+              </Txt>
+            )}
+          </View>
           <Txt kind="caption" color="muted">
             {item.group} · {formatCount(item.count)}
           </Txt>

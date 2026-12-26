@@ -37,6 +37,15 @@ const still = (w, h, i) =>
     '-frames:v',
     '1',
   ]);
+const cutout = () =>
+  make('potongan.png', [
+    '-f',
+    'lavfi',
+    '-i',
+    "color=c=0xcb356b:s=600x600,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(hypot(X-300,Y-300),240),255,0)'",
+    '-frames:v',
+    '1',
+  ]);
 const clip = (w, h) =>
   make(`v${w}x${h}.webm`, [
     '-f',
@@ -139,6 +148,19 @@ async function open({
       body: still(256, 256, r.request().url().includes('/5/') ? 0 : 4),
     })
   );
+  // Foto pemeran: foto2 transparan (bentuk bulat di tengah), yang lain foto biasa.
+  page.photos = [];
+  await page.route('**/v1/photo/**', (r) => {
+    const [id, size] = r.request().url().split('/').slice(-2);
+    page.photos.push(`${id}/${size}`);
+    const body =
+      id === 'foto2' ? cutout() : id === 'foto3' ? still(960, 640, 5) : still(640, 960, 1);
+    return r.fulfill({
+      headers: cors,
+      contentType: id === 'foto2' ? 'image/png' : 'image/jpeg',
+      body,
+    });
+  });
   await page.route('https://archive.org/**', (r) => {
     const f = r.request().url().split('/').pop();
     const id = f.replace(/(_[pt])?\.[a-z0-9]+$/, '');

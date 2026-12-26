@@ -2,6 +2,7 @@
 // (tools/uji/data.mjs).
 
 export const AVATAR_BASE = 'https://api.cafeisekai.stream/v1/avatar';
+export const PHOTO_BASE = 'https://api.cafeisekai.stream/v1/photo';
 
 export const emptyDb = () => ({
   v: 1,
@@ -72,6 +73,38 @@ export const toCreator = (label) => ({
   name: label.name,
   avatarUrl: label.avatar ? `${AVATAR_BASE}/${label.id}/${label.avatar}` : null,
 });
+
+const photoUrl = (id, size) => `${PHOTO_BASE}/${encodeURIComponent(id)}/${size}`;
+const textList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+
+/** Nama lain (alias) sebuah label; hanya Pemeran yang memilikinya. */
+export const aliasOf = (label) => textList(label?.person?.alias);
+
+/**
+ * Label Pemeran menjadi { id, name, avatarUrl, bio, alias, photos }. Server lama tidak mengirim
+ * `person`, jadi semua isinya boleh tidak ada. Foto pertama = foto utama. Alamat foto tidak
+ * pernah berganti isi, jadi aman disimpan di cache.
+ */
+export function toPerson(label) {
+  const photos = (Array.isArray(label.person?.photos) ? label.person.photos : [])
+    .filter((p) => p?.id)
+    .map((p) => ({
+      id: p.id,
+      width: p.w || undefined,
+      height: p.h || undefined,
+      size: p.size || undefined,
+      small: photoUrl(p.id, 'kecil'),
+      medium: photoUrl(p.id, 'sedang'),
+      original: photoUrl(p.id, 'asli'),
+    }));
+  return {
+    ...toCreator(label),
+    avatarUrl: toCreator(label).avatarUrl || photos[0]?.small || null,
+    bio: typeof label.person?.bio === 'string' ? label.person.bio.trim() : '',
+    alias: aliasOf(label),
+    photos,
+  };
+}
 
 /** Kreator media, urut abjad. */
 export const creatorsOf = (db, m) =>

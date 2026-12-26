@@ -23,7 +23,7 @@ function Tag({ tag, onPress, shrink }) {
       hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
       style={shrink ? styles.shrink : null}>
       <Txt color={OVER.white} weight={600} numberOfLines={1} style={SHADOW}>
-        #{tag.text}
+        {tag.text}
       </Txt>
     </Pressable>
   );
@@ -53,7 +53,7 @@ function TagLine({ tags, onTag, onMore }) {
       <View style={styles.ruler} pointerEvents="none" aria-hidden>
         {tags.map((t) => (
           <View key={t.key} onLayout={measure(t.key)}>
-            <Txt weight={600}>#{t.text}</Txt>
+            <Txt weight={600}>{t.text}</Txt>
           </View>
         ))}
         <View onLayout={measure('more')}>
@@ -131,7 +131,8 @@ export default function Caption({
 
   const onTag = (tag) => {
     onExpand(false);
-    if (tag.folder !== undefined) open('localFolder', { path: tag.folder, name: tag.text });
+    if (tag.folder !== undefined) open('localFolder', { path: tag.folder, name: tag.name });
+    else if (tag.person !== undefined) open('person', { id: tag.person });
     else open('search', tag.filter);
   };
 

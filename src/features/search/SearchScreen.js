@@ -139,10 +139,20 @@ export default function SearchScreen({ labelId, dim, none }) {
       {!index ? (
         <Empty loading />
       ) : mode === 'chips' ? (
-        <LabelChips groups={index.groups} onPick={pick} bottomSpace={bottom} />
+        <LabelChips
+          groups={index.groups}
+          labels={db.labels}
+          onPick={pick}
+          onPerson={(id) => {
+            Keyboard.dismiss();
+            nav.open('person', { id });
+          }}
+          bottomSpace={bottom}
+        />
       ) : mode === 'labels' ? (
         <LabelList
           labels={matchLabels(index, query, selected)}
+          all={db.labels}
           onPick={pick}
           empty={empty}
           bottomSpace={bottom}

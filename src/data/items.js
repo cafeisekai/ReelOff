@@ -10,6 +10,7 @@
 //   folderPath? (lokal)
 // }
 
+import { labelText } from './negara.js';
 import { parsePart } from './playlist.js';
 
 /** Nama tanpa ekstensi dan tanpa nomor part. */
@@ -33,21 +34,35 @@ export const kindOf = (item) => (albumCount(item) ? 'album' : item.type);
 const ORDER = ['country', 'character', 'tag'];
 
 /**
- * Tagar di feed: jenis, negara, pemeran, tag. `filter` langsung dipakai untuk
- * open('search', filter). Kreator tidak ditulis (diwakili foto). Media lokal: nama foldernya.
+ * Tagar di feed: jenis, negara, pemeran, tag. `text` sudah lengkap dengan # atau bendera.
+ * `filter` langsung dipakai untuk open('search', filter); pemeran memakai `person` (id label)
+ * untuk open('person', { id }). Kreator tidak ditulis (diwakili foto). Media lokal: nama foldernya.
  */
 export function hashtagsOf(item) {
   if (item.source === 'local') {
     return item.channelName
-      ? [{ key: 'folder', text: item.channelName, folder: item.folderPath }]
+      ? [
+          {
+            key: 'folder',
+            text: `#${item.channelName}`,
+            name: item.channelName,
+            folder: item.folderPath,
+          },
+        ]
       : [];
   }
-  const out = item.dim ? [{ key: 'dim', text: item.dim, filter: { dim: item.dim } }] : [];
+  const out = item.dim ? [{ key: 'dim', text: `#${item.dim}`, filter: { dim: item.dim } }] : [];
   for (const type of ORDER) {
     (item.labels || [])
       .filter((l) => l.type === type)
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
-      .forEach((l) => out.push({ key: `l${l.id}`, text: l.name, filter: { labelId: l.id } }));
+      .forEach((l) =>
+        out.push({
+          key: `l${l.id}`,
+          text: labelText(l.type, l.name),
+          ...(type === 'character' ? { person: l.id } : { filter: { labelId: l.id } }),
+        })
+      );
   }
   return out;
 }

@@ -70,9 +70,9 @@ export default async ({ open, shot }) => {
     await page.getByRole('button', { name: 'Saring label' }).click();
     await page.getByText('Saring label', { exact: true }).waitFor();
     await shot(page, `pencarian-lembar-${theme}`);
-    await page.getByRole('button', { name: /^#Jepang/ }).click();
+    await page.getByRole('button', { name: /^🇯🇵 Jepang/ }).click();
     await page.getByRole('button', { name: 'Selesai' }).click();
-    await page.getByRole('button', { name: 'Hapus label #Jepang' }).waitFor();
+    await page.getByRole('button', { name: 'Hapus label 🇯🇵 Jepang' }).waitFor();
 
     await type('zzzz');
     await nothing.waitFor();
@@ -108,5 +108,5 @@ export default async ({ open, shot }) => {
   await nav(page, 'search', { none: 'actor' });
   await page.getByRole('button', { name: 'Hapus label Tanpa kreator' }).waitFor();
   await nav(page, 'search', { labelId: 1 });
-  await page.getByRole('button', { name: 'Hapus label #Jepang' }).waitFor();
+  await page.getByRole('button', { name: 'Hapus label 🇯🇵 Jepang' }).waitFor();
 };

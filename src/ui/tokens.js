@@ -11,7 +11,8 @@ export const DARK = {
   text: '#F5F5F5',
   muted: '#9A9A9A',
   accent: '#FF2B54',
-  on: '#2BB673',
+  on: '#FF2B54', // sakelar menyala, sama dengan aksen
+  photo: '#322F38', // latar foto pemeran (fotonya bisa transparan)
 };
 
 export const LIGHT = {
@@ -24,7 +25,8 @@ export const LIGHT = {
   text: '#111111',
   muted: '#6B6B6B',
   accent: '#FF2B54',
-  on: '#1E9E60',
+  on: '#FF2B54',
+  photo: '#ECE8F0',
 };
 
 // Feed dan pemutar selalu gelap, di kedua tema.

@@ -1,0 +1,125 @@
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { byKind, shuffled } from './pustaka';
+import { useData } from '../../data/DataProvider';
+import { usePrefs } from '../../data/PrefsProvider';
+import { playList, toFeedItem } from '../../data/cloudData';
+import { useCollections } from '../../data/useCollections';
+import { useNav } from '../../shell/nav';
+import Empty, { Button } from '../../ui/Empty';
+import Header from '../../ui/Header';
+import Icon from '../../ui/Icon';
+import MediaGrid, { ViewToggle } from '../../ui/MediaGrid';
+import Txt from '../../ui/Txt';
+import { useTheme } from '../../ui/theme';
+import { SIZE, SPACE } from '../../ui/tokens';
+
+const TABS = [
+  ['all', 'layout-grid', 'Semua'],
+  ['video', 'play-isi', 'Video'],
+  ['image', 'image', 'Gambar'],
+];
+
+/**
+ * Halaman kreator dan pemeran: `picture` di atas nama, `about` di bawahnya, jumlah media, tombol
+ * putar, lalu grid `media` (baris media dari server).
+ */
+export default function ProfilePage({ name, picture, about, media }) {
+  const { c } = useTheme();
+  const { bottom } = useSafeAreaInsets();
+  const { open, back } = useNav();
+  const { prefs, setPref } = usePrefs();
+  const { likedKeys } = useCollections();
+  const { db, series } = useData();
+  const [tab, setTab] = useState('all');
+
+  const shown = useMemo(() => byKind(media, tab), [media, tab]);
+  const items = useMemo(() => shown.map((m) => toFeedItem(db, m, series)), [db, series, shown]);
+  const videos = byKind(media, 'video').length;
+  const view = prefs.viewCreator;
+
+  // Daftar putar dibentangkan ke semua part-nya.
+  const play = (rows, startId) => {
+    const list = playList(db, series, rows);
+    if (list.length) open('player', { items: list, startId: startId || list[0].id, title: name });
+  };
+
+  const header = (
+    <View>
+      <View style={styles.top}>
+        {picture}
+        <Txt kind="display" numberOfLines={2} style={styles.center}>
+          {name}
+        </Txt>
+        {about}
+        <Txt kind="caption" color="muted">
+          {videos} video · {media.length - videos} gambar
+        </Txt>
+        <View style={styles.actions}>
+          <Button
+            title="Putar semua"
+            disabled={!media.length}
+            onPress={() => play(media)}
+            style={styles.action}
+          />
+          <Button
+            title="Acak"
+            plain
+            disabled={!media.length}
+            onPress={() => play(shuffled(media))}
+            style={styles.action}
+          />
+        </View>
+      </View>
+      <View style={[styles.tabs, { borderBottomColor: c.line }]}>
+        {TABS.map(([key, icon, text]) => (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityLabel={text}
+            accessibilityState={{ selected: tab === key }}
+            onPress={() => setTab(key)}
+            style={styles.tab}>
+            <Icon name={icon} size={24} color={tab === key ? 'text' : 'muted'} />
+            {tab === key && <View style={[styles.line, { backgroundColor: c.text }]} />}
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={[styles.flex, { backgroundColor: c.bg }]}>
+      <Header
+        onBack={back}
+        right={<ViewToggle view={view} onChange={(v) => setPref('viewCreator', v)} />}
+      />
+      {db ? (
+        <MediaGrid
+          items={items}
+          view={view}
+          likedKeys={likedKeys}
+          header={header}
+          empty={<Empty icon="images" title="Belum ada media" />}
+          bottomSpace={bottom}
+          onPress={(item) => play(shown, item.id)}
+        />
+      ) : (
+        <Empty loading />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { textAlign: 'center' },
+  top: { alignItems: 'center', gap: SPACE.s, paddingHorizontal: SPACE.xl, paddingBottom: SPACE.m },
+  actions: { flexDirection: 'row', gap: SPACE.s, alignSelf: 'stretch', marginTop: SPACE.s },
+  action: { flex: 1 },
+  tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: 1.5 },
+  tab: { flex: 1, height: SIZE.touch, alignItems: 'center', justifyContent: 'center' },
+  line: { position: 'absolute', bottom: 0, width: 48, height: 2 },
+});

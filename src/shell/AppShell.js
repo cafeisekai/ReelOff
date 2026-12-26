@@ -14,6 +14,8 @@ import CollectionsScreen from '../features/library/CollectionsScreen';
 import CreatorScreen from '../features/library/CreatorScreen';
 import HistoryRecorder from '../features/library/HistoryRecorder';
 import HistoryScreen from '../features/library/HistoryScreen';
+import PersonScreen from '../features/library/PersonScreen';
+import PhotoScreen from '../features/library/PhotoScreen';
 import LocalFolderScreen from '../features/local/LocalFolderScreen';
 import LocalFoldersScreen from '../features/local/LocalFoldersScreen';
 import { useLocal } from '../features/local/LocalProvider';
@@ -29,6 +31,8 @@ import { FeedTheme, useTheme } from '../ui/theme';
 const SCREENS = {
   search: SearchScreen,
   creator: CreatorScreen,
+  person: PersonScreen,
+  photo: PhotoScreen,
   playlist: PlayerScreen,
   player: PlayerScreen,
   collection: CollectionScreen,

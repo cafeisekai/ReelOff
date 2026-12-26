@@ -10,6 +10,7 @@ const ActiveContext = createContext(true);
  * useNav():
  *   open('search', { labelId } | { dim } | { none: 'actor' } | {})
  *   open('creator', { id })            id null = "Tanpa kreator"
+ *   open('person', { id })             open('photo', { photo, name })   (foto pemeran)
  *   open('playlist', { asset })        semua part dari asset
  *   open('player', { items, startId, title, collectionId? })
  *   open('collection', { id })         open('history')   open('localFolder', { path, name })

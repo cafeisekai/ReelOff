@@ -1,9 +1,28 @@
 // Data tiruan untuk potret. Tidak ada nama media sungguhan di sini.
-const label = (id, type, name, avatar = null) => ({ t: 'label', id, type, name, avatar, rev: 1 });
+const label = (id, type, name, avatar = null, person = null) => ({
+  t: 'label',
+  id,
+  type,
+  name,
+  avatar,
+  person,
+  rev: 1,
+});
+const photo = (id, w, h) => ({ id, w, h, size: 3_812_345, type: 'image/png' });
+const PEOPLE = 'Citra Dewi Eka Fitri Gita Hana Intan'.split(' ');
 export const labels = [
   label(1, 'country', 'Jepang'),
   label(2, 'country', 'Indonesia'),
-  label(3, 'character', 'Pemeran A'),
+  label(8, 'country', 'Inggris'),
+  label(9, 'country', 'Narnia'),
+  label(3, 'character', 'Pemeran A', 'cccccccccccccccc', {
+    bio: 'Penari dan penyanyi panggung.\nSering tampil di festival musim panas.',
+    alias: ['Lala', 'Lili'],
+    photos: [photo('foto1', 2400, 3600), photo('foto2', 1200, 1200), photo('foto3', 3600, 2400)],
+  }),
+  ...PEOPLE.map((name, i) =>
+    label(10 + i, 'character', name, i % 3 === 1 ? null : `dddddddddddddd${10 + i}`)
+  ),
   label(4, 'character', 'Pemeran B'),
   label(5, 'actor', 'Studio Awan', 'aaaaaaaaaaaaaaaa'),
   label(6, 'actor', 'Kreator Senja', 'bbbbbbbbbbbbbbbb'),
@@ -48,7 +67,7 @@ export const items = [
   media('Tagar Panjang Sekali.mp4', {
     labels: [1, 2, 3, 4, 5, 6, ...labels.filter((l) => l.type === 'tag').map((l) => l.id)],
   }),
-  media('Tanpa Kreator.mp4', { labels: [22], dim: 'Real' }),
+  media('Tanpa Kreator.mp4', { labels: [8, 9, 22], dim: 'Real' }),
   ...Array.from({ length: 12 }, (_, i) =>
     media(`Serial Contoh part ${i + 1}.mp4`, { series_id: 's1', part_no: i + 1, labels: [1, 5] })
   ),
@@ -66,7 +85,7 @@ export const items = [
       dim: ['2D', '3D', 'Real'][i % 3],
       width: i % 2 ? 1080 : 1920,
       height: i % 2 ? 1920 : 1080,
-      labels: [1 + (i % 2), 3 + (i % 2), 5 + (i % 3), 20 + (i % 12)],
+      labels: [1 + (i % 2), 3 + (i % 2), 5 + (i % 3), 10 + (i % 7), 20 + (i % 12)],
     })
   ),
   // Dua playlist berisi gambar saja: m037 (4 gambar) dan m041 (12 gambar).

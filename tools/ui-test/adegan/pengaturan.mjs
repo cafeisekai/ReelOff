@@ -1,6 +1,8 @@
 // Pengaturan dan layar turunannya, terang dan gelap.
 import assert from 'node:assert/strict';
 
+import catatan from '../../../src/features/update/catatan.js';
+
 const files = `({hasAllFilesAccess:()=>true,list:async()=>[],moveFile:async()=>"",dirSize:async()=>187000000,canInstall:()=>true,openInstallSettings(){},installApk:async()=>{},setPrivacy(){}})`;
 const latest = {
   version: '9.0.0',
@@ -42,7 +44,7 @@ export default async ({ open, shot }) => {
     await back();
 
     await row('Yang baru').click();
-    await page.getByText('Ikon baru').waitFor();
+    await page.getByText(catatan.items[0][0]).waitFor();
     await shot(page, `pengaturan-yangbaru-${theme}`);
     await back();
 
@@ -86,6 +88,6 @@ export default async ({ open, shot }) => {
 
   // Versi baru pertama kali terbuka: "Yang baru" tampil sekali.
   const naik = await open({ files, storage: { '@reeloff_seen_version': '29000' } });
-  await naik.getByText('Ikon baru').waitFor();
+  await naik.getByText(catatan.items[0][0]).waitFor();
   await naik.context().close();
 };
