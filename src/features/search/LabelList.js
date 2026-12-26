@@ -8,7 +8,7 @@ import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
 import { SIZE, SPACE } from '../../ui/tokens';
 
-const isPerson = (l) => l.type === 'character' && l.key.startsWith('l');
+const hasPhoto = (l) => ['character', 'actor'].includes(l.type) && l.key.startsWith('l');
 
 /** Daftar label yang cocok saat kotak cari diawali #. `all` = semua label (db.labels). */
 export default function LabelList({ labels, all, onPick, empty, bottomSpace }) {
@@ -30,11 +30,12 @@ export default function LabelList({ labels, all, onPick, empty, bottomSpace }) {
             { borderBottomColor: c.line },
             pressed && { backgroundColor: c.input },
           ]}>
-          {isPerson(item) && (
+          {hasPhoto(item) && (
             <PersonAvatar
               name={item.name}
               url={toPerson(all[item.key.slice(1)]).avatarUrl}
               size={36}
+              square={item.type === 'actor'}
             />
           )}
           <View style={styles.name}>

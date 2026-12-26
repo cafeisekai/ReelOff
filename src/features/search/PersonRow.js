@@ -9,11 +9,14 @@ import { SPACE } from '../../ui/tokens';
 const PHOTO = 64;
 const CELL = 80;
 
-/** Deretan foto pemeran yang digeser ke samping. `people` = label { key, name, count }. */
-export default function PersonRow({ people, labels, onPick }) {
+/**
+ * Deretan foto pemeran (bulat) atau kreator (kotak) yang digeser ke samping.
+ * `people` = label { key, name, count }.
+ */
+export default function PersonRow({ people, labels, square, onPick }) {
   return (
     <FlatList
-      testID="deretan-pemeran"
+      testID={square ? 'deretan-kreator' : 'deretan-pemeran'}
       horizontal
       data={people}
       keyExtractor={(p) => p.key}
@@ -30,7 +33,12 @@ export default function PersonRow({ people, labels, onPick }) {
             accessibilityLabel={`${item.name}, ${item.count} media`}
             onPress={() => onPick(label.id)}
             style={({ pressed }) => [styles.cell, pressed && styles.pressed]}>
-            <PersonAvatar name={item.name} url={toPerson(label).avatarUrl} size={PHOTO} />
+            <PersonAvatar
+              name={item.name}
+              url={toPerson(label).avatarUrl}
+              size={PHOTO}
+              square={square}
+            />
             <Txt kind="caption" weight={600} numberOfLines={1} style={styles.text}>
               {item.name}
             </Txt>

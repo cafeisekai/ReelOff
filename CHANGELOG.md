@@ -7,7 +7,9 @@ Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis 
 
 - Halaman Pemeran: foto besar, nama lain, bio, jumlah media, dan semua medianya. Ketuk foto untuk
   melihat ukuran aslinya. Dibuka dari Pencarian atau dari nama pemeran di keterangan video.
-- Pencarian: Pemeran berupa deretan foto bulat. Nama lain pemeran ikut dicari.
+- Halaman Kreator memakai tata letak yang sama: foto, nama lain, dan bio.
+- Pencarian: Pemeran berupa deretan foto bulat, Kreator berupa deretan kotak dengan ikon video.
+  Nama lain keduanya ikut dicari.
 - Bendera di depan nama negara, dikenali dari namanya tanpa internet (`src/data/negara.js`).
 - Sakelar di Pengaturan memakai warna aksen, bukan hijau.
 - Isian `person` dari server boleh tidak ada, jadi tetap jalan dengan server lama.

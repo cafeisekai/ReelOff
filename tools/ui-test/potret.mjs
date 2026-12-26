@@ -154,7 +154,11 @@ async function open({
     const [id, size] = r.request().url().split('/').slice(-2);
     page.photos.push(`${id}/${size}`);
     const body =
-      id === 'foto2' ? cutout() : id === 'foto3' ? still(960, 640, 5) : still(640, 960, 1);
+      id === 'foto2'
+        ? cutout()
+        : ['foto3', 'foto4'].includes(id)
+          ? still(960, 640, 5)
+          : still(640, 960, 1);
     return r.fulfill({
       headers: cors,
       contentType: id === 'foto2' ? 'image/png' : 'image/jpeg',

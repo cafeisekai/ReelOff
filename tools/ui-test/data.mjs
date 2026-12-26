@@ -25,7 +25,11 @@ export const labels = [
   ),
   label(4, 'character', 'Pemeran B'),
   label(5, 'actor', 'Studio Awan', 'aaaaaaaaaaaaaaaa'),
-  label(6, 'actor', 'Kreator Senja', 'bbbbbbbbbbbbbbbb'),
+  label(6, 'actor', 'Kreator Senja', 'bbbbbbbbbbbbbbbb', {
+    bio: 'Video pendek tentang kota dan laut.',
+    alias: ['Senja Studio'],
+    photos: [photo('foto4', 3600, 2400), photo('foto2', 1200, 1200)],
+  }),
   label(7, 'actor', 'Tanpa Foto'),
   ...'Pantai Kota Hujan Malam Musik Tari Lucu Santai Hutan Gunung Kereta Kucing'
     .split(' ')

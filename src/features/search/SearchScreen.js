@@ -143,9 +143,9 @@ export default function SearchScreen({ labelId, dim, none }) {
           groups={index.groups}
           labels={db.labels}
           onPick={pick}
-          onPerson={(id) => {
+          onOpen={(screen, id) => {
             Keyboard.dismiss();
-            nav.open('person', { id });
+            nav.open(screen, { id });
           }}
           bottomSpace={bottom}
         />

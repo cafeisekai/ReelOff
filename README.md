@@ -74,9 +74,10 @@ Catatan: riwayat tontonan tidak ikut dalam file cadangan.
   media dari feed tidak pernah menghapus file di HP.
 - **Disukai dan Koleksi.** Suka disimpan di HP dan tetap ada setelah aplikasi ditutup. Koleksi bisa
   dibuat, diganti namanya, diurutkan, dan dihapus. Satu media boleh masuk beberapa koleksi.
-- **Kreator.** Ketuk foto kreator untuk membuka halamannya, berisi grid 3 kolom. Media tanpa kreator
-  ada di halaman **Tanpa kreator**.
-- **Pemeran.** Di Pencarian, pemeran tampil sebagai deretan foto. Halamannya berisi foto, nama lain,
+- **Kreator.** Ketuk foto kreator untuk membuka halamannya, berisi foto, nama lain, bio, dan semua
+  medianya. Media tanpa kreator ada di halaman **Tanpa kreator**.
+- **Pemeran.** Di Pencarian, pemeran tampil sebagai deretan foto bulat dan kreator sebagai deretan
+  kotak. Halaman pemeran berisi foto, nama lain,
   bio, dan semua medianya. Ketuk foto untuk melihat ukuran aslinya.
 - **Unduhan.** Layar khusus yang dikelompokkan menjadi **Berjalan**, **Menunggu**, **Selesai**, dan
   **Gagal**. Setiap unduhan bisa dijeda, dilanjutkan, dibatalkan, atau diulang.

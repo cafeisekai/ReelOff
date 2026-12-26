@@ -2,7 +2,7 @@
 export default {
   version: '3.3.0',
   items: [
-    ['Halaman Pemeran', 'Foto, bio, nama lain, dan semua media satu pemeran di satu halaman.'],
+    ['Halaman Pemeran dan Kreator', 'Foto, bio, nama lain, dan semua medianya di satu halaman.'],
     ['Bendera negara', 'Nama negara kini diawali benderanya.'],
   ],
 };

@@ -139,3 +139,32 @@ assert.deepEqual(hashtagsOf(toFeedItem(db, db.media.a, series)), [
   { key: 'l1', text: '🇯🇵 Jepang', filter: { labelId: 1 } },
   { key: 'l12', text: '#Rara', person: 12 },
 ]);
+
+// Kreator punya isian yang sama. Foto bulat di feed memakai avatar, atau foto utamanya.
+{
+  const studio = { ...rara, id: 20, type: 'actor', name: 'Studio' };
+  assert.equal(toPerson(studio).photos.length, 2);
+  const one = applyPage(emptyDb(), {
+    base: 'https://contoh',
+    next: { rev: 1, id: '' },
+    items: [
+      studio,
+      { ...studio, id: 21, name: 'Tanpa Avatar', avatar: null },
+      { t: 'label', id: 22, type: 'actor', name: 'Lama', avatar: 'ab', person: null },
+      { t: 'label', id: 23, type: 'actor', name: 'Kosong' },
+      { t: 'media', ...media('a', 'satu.mp4', [20, 21, 22, 23]) },
+    ],
+  });
+  assert.deepEqual(
+    toFeedItem(one, one.media.a).creators.map((x) => [x.name, x.avatarUrl?.split('/v1/')[1]]),
+    [
+      ['Kosong', undefined],
+      ['Lama', 'avatar/22/ab'],
+      ['Studio', 'avatar/20/0011223344556677'],
+      ['Tanpa Avatar', 'photo/9f2c/kecil'],
+    ]
+  );
+  const all = buildIndex(one, seriesOf(one));
+  assert.equal(search(all, { query: 'lili' }).results.length, 1);
+  assert.equal(matchLabels(all, '#lili')[0].type, 'actor');
+}

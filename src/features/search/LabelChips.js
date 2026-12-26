@@ -9,6 +9,7 @@ import { useTheme } from '../../ui/theme';
 import { RADIUS, SIZE, SPACE } from '../../ui/tokens';
 
 const FIRST = 30;
+const PAGES = { character: 'person', actor: 'creator' }; // jenis label -> layar
 
 function Chip({ text, count, onPress }) {
   const { c } = useTheme();
@@ -24,8 +25,8 @@ function Chip({ text, count, onPress }) {
   );
 }
 
-/** Keadaan awal: label per kelompok, dipisah garis tipis. Pemeran berupa deretan foto. */
-export default function LabelChips({ groups, labels, onPick, onPerson, bottomSpace }) {
+/** Keadaan awal: label per kelompok, dipisah garis tipis. Pemeran dan Kreator berupa deretan foto. */
+export default function LabelChips({ groups, labels, onPick, onOpen, bottomSpace }) {
   const { c } = useTheme();
   const [all, setAll] = useState({});
   return (
@@ -36,7 +37,7 @@ export default function LabelChips({ groups, labels, onPick, onPerson, bottomSpa
       {groups.map((group, i) => {
         const named = group.items.filter((l) => !l.key.startsWith('n'));
         const rest = group.items.filter((l) => l.key.startsWith('n'));
-        const people = group.type === 'character';
+        const people = PAGES[group.type];
         const cut = !people && named.length > FIRST && !all[group.type];
         const chip = (l) => (
           <Chip
@@ -52,7 +53,12 @@ export default function LabelChips({ groups, labels, onPick, onPerson, bottomSpa
             style={[styles.group, i > 0 && { borderTopWidth: 1, borderTopColor: c.line }]}>
             <Txt weight={700}>{group.title}</Txt>
             {people && named.length > 0 && (
-              <PersonRow people={named} labels={labels} onPick={onPerson} />
+              <PersonRow
+                people={named}
+                labels={labels}
+                square={people === 'creator'}
+                onPick={(id) => onOpen(people, id)}
+              />
             )}
             <View style={styles.wrap}>
               {!people && (cut ? named.slice(0, FIRST) : named).map(chip)}
