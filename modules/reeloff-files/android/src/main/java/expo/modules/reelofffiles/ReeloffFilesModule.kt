@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -119,7 +120,25 @@ class ReeloffFilesModule : Module() {
     }
 
     AsyncFunction("installApk") { path: String, sha256: String, promise: Promise ->
-      installer().install(plainPath(path), sha256, promise)
+      installer().install(plainPath(path), sha256) { code, message ->
+        if (code == null) promise.resolve(null) else promise.reject(code, message ?: code, null)
+      }
+    }
+
+    // Ditolak dengan kode yang sama seperti installApk, tanpa memasang.
+    AsyncFunction("checkApk") { path: String, sha256: String ->
+      try {
+        installer().verify(File(plainPath(path)), sha256)
+      } catch (e: Refused) {
+        throw CodedException(e.code, e.message, null)
+      }
+    }
+
+    AsyncFunction("tidyInstalls") { installer().tidy() }
+
+    // Penyedia file milik expo-file-system.
+    AsyncFunction("openApk") { path: String ->
+      installer().openSystem(plainPath(path), "${context.packageName}.FileSystemFileProvider")
     }
 
     Function("canInstall") {

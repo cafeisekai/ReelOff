@@ -86,6 +86,31 @@ export default async ({ open, shot }) => {
   await shot(hemat, 'pengaturan-pembaruan-seluler');
   await hemat.context().close();
 
+  // Dicegah Play Protect dua kali: file tetap ada, "Pasang lagi" tidak mengunduh ulang.
+  const gagal = await open({
+    files: files.replace(
+      'installApk:async()=>{}',
+      `checkApk:async()=>{},tidyInstalls:async()=>{},openApk:async()=>{window.__sistem=1},installApk:async()=>{await new Promise((r)=>setTimeout(r,1200));throw Object.assign(new Error('x'),{code:'BLOCKED'})}`
+    ),
+  });
+  await gagal.evaluate((n) => (window.__ukuranApk = n), latest.size);
+  await gagal.route('https://github.com/**', (r) =>
+    r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: latest })
+  );
+  await gagal.getByRole('tab', { name: 'Pengaturan', exact: true }).click();
+  await gagal.getByRole('button', { name: 'Versi', exact: true }).click();
+  await gagal.getByText('Perbarui', { exact: true }).click();
+  await gagal.getByText('Memasang…', { exact: false }).waitFor();
+  await shot(gagal, 'pengaturan-pembaruan-memasang');
+  await gagal.getByText('Berkasnya masih tersimpan', { exact: false }).waitFor();
+  await gagal.getByText('Pasang lagi', { exact: true }).click();
+  await gagal.getByText('Pasang lewat pemasang sistem').waitFor();
+  await shot(gagal, 'pengaturan-pembaruan-gagal');
+  await gagal.getByText('Pasang lewat pemasang sistem').click();
+  await gagal.waitForFunction(() => window.__sistem === 1);
+  assert.equal(await gagal.evaluate(() => window.__unduh), 1);
+  await gagal.context().close();
+
   // Versi baru pertama kali terbuka: "Yang baru" tampil sekali.
   const naik = await open({ files, storage: { '@reeloff_seen_version': '29000' } });
   await naik.getByText(catatan.items[0][0]).waitFor();

@@ -13,6 +13,12 @@ Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis 
   cache HP (paling banyak 512 MB, ikut tombol Kosongkan).
 - HD juga ada untuk gambar besar di tab Lokal, dan foto Pemeran dan Kreator memakai cara yang sama.
 - Uji di emulator mencocokkan piksel layar dengan file 8K dan 16K (`tools/uji-perangkat`).
+- APK pembaruan disimpan sampai versi baru benar-benar terpasang (`src/features/update/alur.js`).
+  Bila dicegah Play Protect, dibatalkan, atau aplikasi tertutup, cukup tekan Pasang lagi. Sesudah dua
+  kali gagal ada pilihan pemasang bawaan sistem. Sebelumnya setiap kegagalan menghapus APK.
+- Unduhan pembaruan bisa dijeda dan dilanjutkan, juga setelah aplikasi ditutup.
+- `SudahDiperbarui.kt` membuang APK begitu versi baru terpasang. Sesi pemasangan yang tertinggal
+  dibuang saat aplikasi dibuka, dan APK yang tidak jadi dipasang dibuang setelah tujuh hari.
 
 ## 3.3.0
 

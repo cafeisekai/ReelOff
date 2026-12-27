@@ -10,43 +10,70 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
-import expo.modules.kotlin.Promise
+import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 
-private class Refused(val code: String, message: String) : Exception(message)
+class Refused(val code: String, message: String) : Exception(message)
 
-// Memeriksa APK pembaruan lalu memasangnya lewat PackageInstaller.
+/** Null = terpasang; selain itu kode kegagalan (lihat src/features/update/alur.js) dan pesannya. */
+typealias Hasil = (code: String?, message: String?) -> Unit
+
+/**
+ * Memeriksa APK pembaruan lalu memasangnya lewat PackageInstaller. File APK tidak pernah dihapus
+ * di sini: pemindaian Play Protect bisa menggagalkan pemasangan, dan file yang sama dipakai lagi.
+ */
 class ApkInstaller(private val context: Context, private val activity: () -> Activity?) {
   // Nama acak: aplikasi lain tidak bisa memalsukan status di Android lama.
   private val action = "${context.packageName}.INSTALL.${UUID.randomUUID()}"
-  private var pending: Promise? = null
+  private var pending: Hasil? = null
   private var sessionId = -1
+  private val installer get() = context.packageManager.packageInstaller
   private var receiver: BroadcastReceiver? = null
 
-  fun install(path: String, sha256: String, promise: Promise) {
-    synchronized(this) {
-      pending?.reject("CANCELLED", "Diganti pemasangan baru", null)
-      pending = promise
-      abandon()
-    }
+  /** Boleh dipanggil lagi selama yang lama masih menunggu; yang lama dilepas. */
+  fun install(path: String, sha256: String, hasil: Hasil) {
+    val lama = synchronized(this) { pending.also { pending = hasil; sessionId = -1 } }
+    lama?.invoke("REPLACED", "Diganti pemasangan baru")
     Thread {
       try {
         val apk = File(path)
-        try {
-          verify(apk, sha256)
-        } catch (e: Refused) {
-          apk.delete()
-          throw e
-        }
-        commit(apk, promise)
+        verify(apk, sha256)
+        tidy(semua = true)
+        commit(apk, hasil)
       } catch (e: Refused) {
-        finish(promise, e.code, e.message)
+        finish(hasil, e.code, e.message)
       } catch (e: Exception) {
-        finish(promise, "FAILED", e.message)
+        finish(hasil, if (e.message.orEmpty().contains("space", true)) "STORAGE" else "FAILED", e.message)
       }
     }.start()
+  }
+
+  /**
+   * Membuang sesi pemasangan yang tertinggal; tiap sesi menyimpan satu salinan APK. Saat aplikasi
+   * baru dibuka, sesi yang sudah diserahkan ke sistem kurang dari sejam lalu dibiarkan, karena
+   * mungkin masih dipindai.
+   */
+  fun tidy(semua: Boolean = false) {
+    val jam = System.currentTimeMillis() - 3_600_000
+    for (s in installer.mySessions) {
+      val berjalan = Build.VERSION.SDK_INT >= 30 && s.isCommitted && s.createdMillis > jam
+      if (!semua && berjalan) continue
+      try {
+        installer.abandonSession(s.sessionId)
+      } catch (_: Exception) {
+        // sudah selesai atau hilang
+      }
+    }
+  }
+
+  /** Pemasang bawaan sistem, cadangan bila cara biasa gagal terus. */
+  fun openSystem(path: String, authority: String) {
+    val uri = FileProvider.getUriForFile(context, authority, File(path))
+    val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(view)
   }
 
   fun dispose() {
@@ -57,26 +84,17 @@ class ApkInstaller(private val context: Context, private val activity: () -> Act
     }
   }
 
-  private fun finish(promise: Promise, code: String?, message: String? = null) {
+  private fun finish(hasil: Hasil, code: String?, message: String? = null) {
     synchronized(this) {
-      if (pending !== promise) return
+      if (pending !== hasil) return
       pending = null
     }
-    if (code == null) promise.resolve(null) else promise.reject(code, message ?: code, null)
+    hasil(code, message)
   }
 
-  private fun abandon() {
-    if (sessionId < 0) return
-    try {
-      context.packageManager.packageInstaller.abandonSession(sessionId)
-    } catch (_: Exception) {
-      // sudah selesai atau hilang
-    }
-    sessionId = -1
-  }
-
-  private fun verify(apk: File, sha256: String) {
-    if (!apk.isFile) throw Refused("FAILED", "File pembaruan tidak ada")
+  /** Melempar [Refused] bila APK tidak boleh menggantikan aplikasi ini. */
+  fun verify(apk: File, sha256: String) {
+    if (!apk.isFile) throw Refused("MISSING", "File pembaruan tidak ada")
     val digest = MessageDigest.getInstance("SHA-256")
     apk.inputStream().use { input ->
       val buffer = ByteArray(1 shl 16)
@@ -91,7 +109,7 @@ class ApkInstaller(private val context: Context, private val activity: () -> Act
 
     val pm = context.packageManager
     val next = pm.getPackageArchiveInfo(apk.absolutePath, signatureFlags())
-      ?: throw Refused("FAILED", "APK tidak bisa dibaca")
+      ?: throw Refused("UNREADABLE", "APK tidak bisa dibaca")
     if (next.packageName != context.packageName) throw Refused("PACKAGE", "Nama paket berbeda")
     val current = pm.getPackageInfo(context.packageName, signatureFlags())
     if (versionOf(next) <= versionOf(current)) throw Refused("VERSION", "Versi tidak lebih baru")
@@ -122,8 +140,7 @@ class ApkInstaller(private val context: Context, private val activity: () -> Act
     return (modern ?: info.signatures)?.map { it.toCharsString() }?.toSet() ?: emptySet()
   }
 
-  private fun commit(apk: File, promise: Promise) {
-    val installer = context.packageManager.packageInstaller
+  private fun commit(apk: File, hasil: Hasil) {
     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
     params.setAppPackageName(context.packageName)
     params.setSize(apk.length())
@@ -132,7 +149,7 @@ class ApkInstaller(private val context: Context, private val activity: () -> Act
     }
     val id = installer.createSession(params)
     synchronized(this) {
-      if (pending !== promise) {
+      if (pending !== hasil) {
         installer.abandonSession(id)
         return
       }
@@ -152,7 +169,12 @@ class ApkInstaller(private val context: Context, private val activity: () -> Act
         session.commit(PendingIntent.getBroadcast(context, id, status, flags).intentSender)
       }
     } catch (e: Exception) {
-      synchronized(this) { abandon() }
+      // Hanya sesi sendiri: percobaan yang lebih baru mungkin sudah berjalan.
+      try {
+        installer.abandonSession(id)
+      } catch (_: Exception) {
+        // sudah hilang
+      }
       throw e
     }
   }
@@ -172,7 +194,7 @@ class ApkInstaller(private val context: Context, private val activity: () -> Act
   }
 
   private fun onStatus(intent: Intent) {
-    val promise = synchronized(this) {
+    val hasil = synchronized(this) {
       if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != sessionId) return
       pending
     } ?: return
@@ -191,13 +213,15 @@ class ApkInstaller(private val context: Context, private val activity: () -> Act
             context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
           }
         } catch (e: Exception) {
-          finish(promise, "FAILED", e.message)
+          finish(hasil, "FAILED", e.message)
         }
       }
       // Saat memperbarui diri sendiri proses biasanya sudah mati sebelum sampai di sini.
-      PackageInstaller.STATUS_SUCCESS -> finish(promise, null)
-      PackageInstaller.STATUS_FAILURE_ABORTED -> finish(promise, "CANCELLED", message)
-      else -> finish(promise, "FAILED", message)
+      PackageInstaller.STATUS_SUCCESS -> finish(hasil, null)
+      PackageInstaller.STATUS_FAILURE_ABORTED -> finish(hasil, "CANCELLED", message)
+      PackageInstaller.STATUS_FAILURE_BLOCKED -> finish(hasil, "BLOCKED", message)
+      PackageInstaller.STATUS_FAILURE_STORAGE -> finish(hasil, "STORAGE", message)
+      else -> finish(hasil, "FAILED", message)
     }
   }
 }

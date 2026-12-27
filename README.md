@@ -129,6 +129,7 @@ Catatan: riwayat tontonan tidak ikut dalam file cadangan.
 | Koleksi kosong setelah pindah dari 2.0  | Ulangi **Impor** dengan file `.reeloff` dari 2.0                                                      |
 | Isi video masih terlihat di recent apps | Di Pengaturan, pilih **Kosong** pada layar di recent apps (Android 13 ke atas)                        |
 | Pembaruan tidak muncul                  | Cek manual di Pengaturan → Tentang. Tanpa internet, pembaruan tidak dicek otomatis                    |
+| Pemasangan dicegah Play Protect         | Tekan **Pasang lagi**. APK masih tersimpan, jadi tidak diunduh ulang                                  |
 | Pemasangan pembaruan diminta izin       | Izinkan **Pasang aplikasi tidak dikenal** untuk ReelOFF                                               |
 | Memori atau cache terasa penuh          | Pengaturan → Penyimpanan dan cache → **Kosongkan**. Koleksi, riwayat, dan unduhan tidak ikut terhapus |
 | Semua tombol hilang                     | Itu mode fokus. Tahan layar di kiri atau tengah untuk memunculkannya lagi                             |

@@ -74,9 +74,14 @@ const MESSAGES = {
   PACKAGE: 'Berkas itu bukan ReelOFF, jadi tidak dipasang.',
   VERSION: 'Versi di berkas tidak cocok, jadi tidak dipasang.',
   SIGNATURE: 'Berkas itu tidak berasal dari pembuat ReelOFF, jadi tidak dipasang.',
-  CANCELLED: 'Pemasangan dibatalkan.',
-  FAILED: 'Pembaruan gagal dipasang. Periksa ruang penyimpanan lalu coba lagi.',
-  DOWNLOAD: 'Unduhan gagal. Periksa internet lalu coba lagi.',
+  UNREADABLE: 'Berkas pembaruan tidak bisa dibaca. Coba unduh lagi.',
+  CANCELLED: 'Pemasangan dibatalkan atau dihentikan Play Protect.',
+  BLOCKED: 'Pemasangan dicegah oleh HP, biasanya oleh Play Protect.',
+  STORAGE: 'Ruang penyimpanan HP kurang. Kosongkan dulu, lalu pasang lagi.',
+  FAILED: 'Pembaruan gagal dipasang.',
+  DOWNLOAD: 'Unduhan terputus. Yang sudah terunduh tidak diulang.',
+  MISSING: 'Berkas pembaruan sudah tidak ada. Unduh lagi.',
+  NO_INSTALLER: 'Pemasang sistem tidak bisa dibuka.',
 };
 
 export const errorMessage = (code) => MESSAGES[code] || MESSAGES.FAILED;

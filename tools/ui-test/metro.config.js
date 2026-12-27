@@ -7,7 +7,7 @@ const config = getDefaultConfig(__dirname);
 const t = (f) => path.join(__dirname, 'tools/ui-test/tiruan', f);
 const MOCK = {
   'expo-file-system': t('file-system.js'),
-  'expo-file-system/legacy': t('kosong.js'),
+  'expo-file-system/legacy': t('legacy.js'),
   'expo-media-library': t('kosong.js'),
   'expo-notifications': t('kosong.js'),
   'expo-secure-store': t('kosong.js'),

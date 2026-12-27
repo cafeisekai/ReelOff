@@ -13,6 +13,7 @@ export function onOffer(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+// null = tampilkan lagi yang sudah ada.
 const offer = (info) => listeners.forEach((l) => l(info));
 
 async function fetchLatest() {
@@ -33,9 +34,16 @@ async function fetchLatest() {
   }
 }
 
-/** Saat aplikasi dibuka: diam saja bila gagal. */
-export async function autoCheck() {
+/**
+ * Saat aplikasi dibuka: diam saja bila gagal. `state` = keadaan alur pembaruan; APK yang sudah
+ * terunduh ditawarkan lagi tanpa bertanya ke server.
+ */
+export async function autoCheck(state) {
   try {
+    if (state?.step === 'ready' || state?.step === 'failed') {
+      const saved = JSON.parse((await AsyncStorage.getItem(SNOOZE_KEY)) || 'null');
+      if (!isSnoozed(saved, state.info.versionCode)) offer(null);
+    }
     if (!shouldCheck(Number(await AsyncStorage.getItem(CHECKED_KEY)))) return;
     const latest = await fetchLatest();
     if (!isNewer(latest, VERSION_CODE)) return;
