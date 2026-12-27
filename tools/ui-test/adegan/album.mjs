@@ -34,6 +34,8 @@ export default async ({ open, shot }) => {
   await page.getByLabel('Kreator', { exact: true }).first().click();
   await page.getByText('Kreator Senja').first().waitFor();
   await page.waitForTimeout(900);
+  await page.getByRole('tab', { name: 'Gambar', exact: true }).click();
+  await page.waitForTimeout(400);
   assert.equal(await page.getByLabel('Album 4', { exact: true }).count(), 1);
   assert.equal(await page.getByLabel('Album 12', { exact: true }).count(), 1);
   await shot(page, 'album-kreator');
