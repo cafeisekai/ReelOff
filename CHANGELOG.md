@@ -3,6 +3,17 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.4.0
+
+- Tombol HD menampilkan file asli pada resolusi sebenarnya, sampai 16K ke atas. Hanya bagian yang
+  terlihat yang dibaca (`KanvasGambar.kt`), jadi memori HP tetap hemat. Sebelumnya gambar di atas
+  4096 piksel atau 16 megapiksel dikecilkan ke ukuran layar.
+- Zoom berhenti tepat di 1:1 menurut ukuran file sebenarnya, dengan ukuran, persen, dan tombol 1:1.
+- File asli diunduh lewat beberapa sambungan sekaligus, dilanjutkan bila terputus, dan disimpan di
+  cache HP (paling banyak 512 MB, ikut tombol Kosongkan).
+- HD juga ada untuk gambar besar di tab Lokal, dan foto Pemeran dan Kreator memakai cara yang sama.
+- Uji di emulator mencocokkan piksel layar dengan file 8K dan 16K (`tools/uji-perangkat`).
+
 ## 3.3.0
 
 - Halaman Pemeran: foto besar, nama lain, bio, jumlah media, dan semua medianya. Ketuk foto untuk

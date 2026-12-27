@@ -67,7 +67,9 @@ class KanvasGambar(context: Context, private val grafis: Boolean = true) : View(
   private var sisiMaks = 4096
   private var skalaLalu = 0.0
   private var sibuk = false
+  private var tepat = false // satu piksel gambar = satu piksel layar
   private val cat = Paint(Paint.FILTER_BITMAP_FLAG)
+  private val catTepat = Paint().apply { isFilterBitmap = false }
   private val keLayar = Matrix()
   private val balik = Matrix()
   private val kotakF = RectF()
@@ -203,6 +205,10 @@ class KanvasGambar(context: Context, private val grafis: Boolean = true) : View(
     val f = pas(b.lebar, b.tinggi, width, height, penuh)
     val rasio = 1.0 / (f * skala)
     val cuplikan = HitungGambar.cuplikan(rasio)
+    if ((abs(rasio - 1) < 0.001) != tepat) {
+      tepat = !tepat
+      invalidate()
+    }
     if (cuplikan >= d.cuplikan) {
       if (bagian != null && rasio > d.cuplikan) lepasBagian()
       diminta = null
@@ -295,7 +301,9 @@ class KanvasGambar(context: Context, private val grafis: Boolean = true) : View(
     canvas.restore()
   }
 
-  private fun gambar(canvas: Canvas, p: Petak) = canvas.drawBitmap(p.gambar, null as Rect?, p.tujuan, cat)
+  /** Pada 1:1 piksel ditampilkan apa adanya; selain itu dihaluskan. */
+  private fun gambar(canvas: Canvas, p: Petak) =
+    canvas.drawBitmap(p.gambar, null as Rect?, p.tujuan, if (tepat && p.cuplikan == 1) catTepat else cat)
 
   // ---------- memori ----------
 

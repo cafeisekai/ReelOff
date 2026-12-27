@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef } from 'react';
 import { Animated, PanResponder, PixelRatio, StyleSheet, View } from 'react-native';
 
-import { zoomLimit } from './zoomMath';
+import { alignToPixel, fitScale, snapToPixel, zoomLimit } from './zoomMath';
 
 const MIN_SCALE = 0.75; // a little rubber band below 1; it springs back on release
 const ZOOMED = 1.05; // above this the picture counts as zoomed in
@@ -22,14 +22,22 @@ const middle = (t) => ({ x: (t[0].pageX + t[1].pageX) / 2, y: (t[0].pageY + t[1]
  * `resetKey` changing (a new page, the item leaving the screen) puts it back to normal.
  * Taps still reach the children: only two-finger gestures, and one-finger drags while
  * zoomed, are taken over.
+ *
+ * `exact` = `natural` is the real file on screen: zooming then stops at exactly 1:1, and near it
+ * the picture is lined up with the pixels of the screen. `onZoom(percent, zoomed)` reports the
+ * zoom while it changes (100 = 1:1). The ref offers zoomTo(scale), or zoomTo('pixel') for 1:1.
  */
 export default function ZoomableView({
+  ref,
   children,
   onLockChange,
   onScale,
   resetKey,
   style,
   natural,
+  cover,
+  exact,
+  onZoom,
 }) {
   const scale = useRef(new Animated.Value(1)).current;
   const tx = useRef(new Animated.Value(0)).current;
@@ -50,8 +58,8 @@ export default function ZoomableView({
   }).current;
   const lockCb = useRef(onLockChange);
   lockCb.current = onLockChange;
-  const naturalRef = useRef(natural);
-  naturalRef.current = natural;
+  const latest = useRef(null);
+  latest.current = { natural, cover, exact, onZoom };
   const scaleCb = useRef(onScale);
   scaleCb.current = onScale;
 
@@ -61,10 +69,27 @@ export default function ZoomableView({
     lockCb.current?.(value);
   };
 
+  const fit = () => {
+    const { natural: n, cover: full } = latest.current;
+    return fitScale(n?.w, n?.h, st.w, st.h, PixelRatio.get(), full);
+  };
+  const report = () => latest.current.onZoom?.(Math.round(st.s * fit() * 100), st.s > ZOOMED);
+
+  const measure = (then) =>
+    box.current?.measureInWindow((x, y, w, h) => {
+      st.ox = x + w / 2;
+      st.oy = y + h / 2;
+      st.w = w;
+      st.h = h;
+      st.measured = true;
+      then?.();
+    });
+
   const apply = (s, x, y) => {
     st.s = s;
     st.x = x;
     st.y = y;
+    report();
     scale.setValue(s);
     tx.setValue(x);
     ty.setValue(y);
@@ -90,6 +115,39 @@ export default function ZoomableView({
     };
   };
 
+  const animate = (s, x, y, duration) => {
+    st.s = s;
+    st.x = x;
+    st.y = y;
+    report();
+    const to = (value, toValue) =>
+      Animated.timing(value, { toValue, duration, useNativeDriver: true });
+    Animated.parallel([to(scale, s), to(tx, x), to(ty, y)]).start();
+  };
+
+  // Hampir 1:1 menjadi 1:1 tepat, dengan tepi gambar di batas piksel layar.
+  const toPixel = (s, x, y) => {
+    const f = fit();
+    if (!latest.current.exact || !(f > 0)) return [s, x, y];
+    const sc = snapToPixel(s, f);
+    if (sc !== 1 / f) return [s, x, y];
+    const d = PixelRatio.get();
+    const { w, h } = latest.current.natural;
+    const [lx, ly] = limit(sc, (x * sc) / s, (y * sc) / s);
+    return [sc, alignToPixel(lx, st.ox, w / d, d), alignToPixel(ly, st.oy, h / d, d)];
+  };
+
+  useImperativeHandle(ref, () => ({
+    zoomTo: (target) =>
+      measure(() => {
+        const f = fit();
+        const s = target === 'pixel' ? (f > 0 ? 1 / f : 1) : target;
+        if (s <= ZOOMED) animate(1, 0, 0, 220);
+        else animate(...toPixel(s, ...limit(s, (st.x * s) / st.s, (st.y * s) / st.s)), 260);
+        lock(s > ZOOMED);
+      }),
+  }));
+
   const settle = () => {
     scaleCb.current?.(st.s);
     if (st.s <= ZOOMED) {
@@ -101,8 +159,11 @@ export default function ZoomableView({
         Animated.timing(tx, { toValue: 0, duration: 140, useNativeDriver: true }),
         Animated.timing(ty, { toValue: 0, duration: 140, useNativeDriver: true }),
       ]).start();
+      report();
       lock(false);
     } else {
+      const [s, x, y] = toPixel(st.s, st.x, st.y);
+      if (s !== st.s || x !== st.x || y !== st.y) animate(s, x, y, 90);
       lock(true);
     }
   };
@@ -126,13 +187,7 @@ export default function ZoomableView({
         ty.stopAnimation();
         rebase(e.nativeEvent.touches);
         if (e.nativeEvent.touches.length >= 2) lock(true);
-        box.current?.measureInWindow((x, y, w, h) => {
-          st.ox = x + w / 2;
-          st.oy = y + h / 2;
-          st.w = w;
-          st.h = h;
-          st.measured = true;
-        });
+        measure();
       },
       onPanResponderMove: (e) => {
         const t = e.nativeEvent.touches;
@@ -143,13 +198,7 @@ export default function ZoomableView({
         if (mode === 2) {
           if (!st.measured || b.d < 1) return;
           // How far to zoom depends on the picture: far enough to reach its real pixels.
-          const max = zoomLimit(
-            naturalRef.current?.w,
-            naturalRef.current?.h,
-            st.w,
-            st.h,
-            PixelRatio.get()
-          );
+          const max = zoomLimit(fit(), latest.current.exact);
           const s = clampTo((b.s * distance(t)) / b.d, MIN_SCALE, max);
           // The point of the picture that was under the fingers stays under them.
           const fx = (b.c.x - st.ox - b.x) / b.s;
@@ -173,6 +222,12 @@ export default function ZoomableView({
     lock(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
+
+  // Batas dan persennya berganti begitu versi asli tampil.
+  useEffect(() => {
+    measure(report);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [natural?.w, natural?.h, cover, exact]);
 
   return (
     <View

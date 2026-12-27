@@ -86,7 +86,8 @@ Catatan: riwayat tontonan tidak ikut dalam file cadangan.
 - **Album.** Playlist yang semua isinya gambar diam tampil sebagai satu album. Geser ke samping
   untuk melihat gambar berikutnya.
 - **Zoom dan mode HD.** Gambar dan video bisa dicubit untuk diperbesar. Gambar asli dimuat saat
-  diperbesar, atau lewat tombol **HD** di layar.
+  diperbesar, atau lewat tombol **HD** di layar, pada resolusi sebenarnya sampai 16K ke atas. Zoom
+  berhenti di 1:1 (satu piksel gambar = satu piksel layar); tombol **1:1** langsung ke sana.
 - **Mode fokus.** Tahan layar untuk menyembunyikan semua tombol. Tahan lagi untuk memunculkannya.
 - **Pengaturan.** Tema (ikut HP, Terang, atau Gelap; feed selalu gelap), Rasio (Asli atau Penuh),
   kecepatan tahan (1,5x atau 2x), hemat data seluler, penyimpanan dan cache, riwayat tontonan,
