@@ -75,12 +75,12 @@ class SumberSejajar(private val biasa: DataSource.Factory) : BaseDataSource(true
 
   companion object {
     private const val AGEN = "ReelOFF (Android)"
-    private val klien by lazy { UnduhSejajar.klienSejajar() }
+    val klien by lazy { UnduhSejajar.klienSejajar() }
 
     /** Sambungan per video; 0 atau 1 = cara biasa. Diubah dari JS. */
     @Volatile var sambungan = 0
 
-    private fun milikIa(uri: Uri) =
+    fun milikIa(uri: Uri) =
       uri.scheme == "https" && (uri.host == "archive.org" || uri.host?.endsWith(".archive.org") == true)
 
     fun pasang() {

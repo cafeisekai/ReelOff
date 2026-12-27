@@ -23,6 +23,8 @@ const LIMITS = [
 ];
 // Nama folder cache gambar bawaan Glide (dipakai expo-image).
 const IMAGE_CACHE = 'image_manager_disk_cache';
+// File gambar asli dari tombol HD (SimpananGambar.kt).
+const ORIGINAL_CACHE = 'gambar-asli';
 
 function videoSize() {
   try {
@@ -37,7 +39,8 @@ async function imageSize() {
     const cache = decodeURIComponent(
       (Paths.cache.uri || Paths.cache).replace(/^file:\/\//, '')
     ).replace(/\/$/, '');
-    return await Files.dirSize(`${cache}/${IMAGE_CACHE}`);
+    const parts = [IMAGE_CACHE, ORIGINAL_CACHE].map((name) => Files.dirSize(`${cache}/${name}`));
+    return (await Promise.all(parts)).reduce((a, b) => a + b, 0);
   } catch (_) {
     return null;
   }
@@ -87,6 +90,7 @@ export default function CacheScreen() {
         await withoutPlayers(clearVideoCacheAsync);
         await Image.clearDiskCache();
         await Image.clearMemoryCache();
+        await Files?.clearOriginals?.();
       },
       'Cache sudah dikosongkan.',
       'Cache tidak bisa dikosongkan. Coba lagi.'

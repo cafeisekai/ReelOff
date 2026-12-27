@@ -1,11 +1,11 @@
-// Cek pembaruan otomatis, lembar pembaruan, dan "Yang baru" setelah versi baru terpasang.
+// Lembar pembaruan, dan "Yang baru" setelah versi baru terpasang. Alurnya ada di alur.js.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Legacy from 'expo-file-system/legacy';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
 import { SNOOZE_KEY, autoCheck, onOffer } from './cek';
 import { errorMessage, formatSize, justUpdated, snooze } from './logika';
+import { flow, startFlow, subscribe } from './pembaruan';
 import { VERSION_CODE } from './versi';
 import Files from '../../data/files';
 import { isSaving } from '../../data/network';
@@ -17,33 +17,23 @@ import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACE } from '../../ui/tokens';
 
 const SEEN_KEY = '@reeloff_seen_version';
-const folder = () => `${Legacy.cacheDirectory}pembaruan`;
-const remove = (uri) => Legacy.deleteAsync(uri, { idempotent: true }).catch(() => {});
-const plainPath = (uri) => decodeURIComponent(uri.replace(/^file:\/\//, ''));
+const PLAY_PROTECT =
+  'Bila Play Protect muncul, pilih pindai atau tetap pasang. Kalau gagal, tekan Pasang lagi; tidak perlu mengunduh ulang.';
 
-/** step: 'offer' | 'cellular' | 'download' | 'permission' | 'install' | 'error' */
 export default function UpdateHost() {
   const { open } = useNav();
   const { c } = useTheme();
-  const [info, setInfo] = useState(null);
+  const state = useSyncExternalStore(subscribe, () => flow.state);
   const [visible, setVisible] = useState(false);
-  const [step, setStep] = useState('offer');
-  const [progress, setProgress] = useState(0);
-  const [error, setError] = useState('');
-  const job = useRef(null); // { task, cancelled, uri }
-  const busy = useRef(false);
+  const [cellular, setCellular] = useState(false); // bertanya dulu sebelum memakai data seluler
 
   useEffect(() => {
-    const off = onOffer((latest) => {
-      // Unduhan yang sedang berjalan tidak diganti.
-      if (!busy.current) {
-        setInfo(latest);
-        setStep('offer');
-        setProgress(0);
-      }
-      setVisible(true);
+    const off = onOffer(async (latest) => {
+      await startFlow();
+      if (latest) await flow.offer(latest);
+      if (flow.state.info) setVisible(true);
     });
-    autoCheck();
+    startFlow().then(() => autoCheck(flow.state));
     return off;
   }, []);
 
@@ -52,93 +42,48 @@ export default function UpdateHost() {
       const seen = await AsyncStorage.getItem(SEEN_KEY);
       if (seen === String(VERSION_CODE)) return;
       await AsyncStorage.setItem(SEEN_KEY, String(VERSION_CODE));
-      if (!justUpdated(seen, VERSION_CODE)) return;
-      remove(folder());
-      open('notes');
+      if (justUpdated(seen, VERSION_CODE)) open('notes');
     })().catch(() => {});
   }, [open]);
 
-  const fail = useCallback(async (code) => {
-    busy.current = false;
-    if (job.current) await remove(job.current.uri);
-    job.current = null;
-    setError(errorMessage(code));
-    setStep('error');
-  }, []);
-
-  const install = useCallback(async () => {
-    const current = job.current;
-    if (!current) return;
-    if (Files && !Files.canInstall()) return setStep('permission');
-    setStep('install');
-    try {
-      await Files.installApk(plainPath(current.uri), info.sha256);
-      busy.current = false;
-    } catch (e) {
-      await fail(e?.code);
-    }
-  }, [info, fail]);
-
   // Kembali dari layar izin sistem: lanjutkan sendiri.
   useEffect(() => {
-    if (step !== 'permission') return undefined;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && Files?.canInstall()) install();
+    if (!state.needsPermission) return undefined;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') flow.resume();
     });
     return () => sub.remove();
-  }, [step, install]);
+  }, [state.needsPermission]);
 
-  const download = async () => {
-    busy.current = true;
-    setStep('download');
-    setProgress(0);
-    const uri = `${folder()}/ReelOFF-${info.version}.apk`;
-    const current = { uri, cancelled: false, task: null };
-    job.current = current;
-    try {
-      await remove(folder());
-      await Legacy.makeDirectoryAsync(folder(), { intermediates: true });
-      if (current.cancelled) return;
-      current.task = Legacy.createDownloadResumable(info.apk, uri, {}, (p) =>
-        setProgress(Math.min(1, p.totalBytesWritten / info.size))
-      );
-      const res = await current.task.downloadAsync();
-      if (current.cancelled) return;
-      if (res?.status !== 200) return await fail('DOWNLOAD');
-    } catch (_) {
-      if (!current.cancelled) await fail('DOWNLOAD');
-      return;
-    }
-    await install();
-  };
+  const { info, received, error, needsPermission } = state;
+  if (!info || state.step === 'none') return null;
 
-  const cancel = async () => {
-    const current = job.current;
-    job.current = null;
-    busy.current = false;
+  const hide = () => {
     setVisible(false);
-    if (!current) return;
-    current.cancelled = true;
-    await current.task?.cancelAsync().catch(() => {});
-    await remove(current.uri);
+    setCellular(false);
+    if (needsPermission) flow.dismiss();
   };
-
   const later = () => {
-    setVisible(false);
+    hide();
     AsyncStorage.setItem(SNOOZE_KEY, JSON.stringify(snooze(info.versionCode))).catch(() => {});
   };
-
-  if (!info) return null;
-  const working = step === 'download' || step === 'install';
-  const close = () => {
-    if (working) return; // hanya lewat tombol Batal
-    if (step === 'offer' || step === 'cellular') later();
-    else if (step === 'permission') cancel();
-    else setVisible(false);
+  const download = () => {
+    setCellular(false);
+    flow.download();
   };
+  const step = needsPermission ? 'permission' : cellular ? 'cellular' : state.step;
+  const percent = Math.min(100, Math.floor((received / info.size) * 100));
+  const working = step === 'download' || step === 'install';
+
+  const para = (text, color = 'text') => (
+    <Txt weight={400} color={color}>
+      {text}
+    </Txt>
+  );
+  const problem = !!error && para(errorMessage(error), 'accent');
 
   return (
-    <Sheet visible={visible} onClose={close}>
+    <Sheet visible={visible} onClose={working ? hide : later}>
       <View style={styles.body}>
         <Txt kind="title">{`ReelOFF ${info.version}`}</Txt>
         <Txt kind="caption" color="muted">
@@ -151,10 +96,11 @@ export default function UpdateHost() {
               {info.notes.map((note) => (
                 <Txt key={note} weight={400}>{`•  ${note}`}</Txt>
               ))}
+              {problem}
             </View>
             <Button
-              title="Perbarui"
-              onPress={() => (isSaving() ? setStep('cellular') : download())}
+              title={percent > 0 ? `Lanjutkan unduhan (${percent}%)` : 'Perbarui'}
+              onPress={() => (isSaving() ? setCellular(true) : download())}
             />
             <Button title="Nanti" plain onPress={later} />
           </>
@@ -162,48 +108,78 @@ export default function UpdateHost() {
 
         {step === 'cellular' && (
           <>
-            <Txt weight={400} style={styles.notes}>
-              {`Kamu memakai data seluler. Unduh ${formatSize(info.size)} sekarang?`}
-            </Txt>
+            <View style={styles.notes}>
+              {para(
+                `Kamu memakai data seluler. Unduh ${formatSize(info.size - received)} sekarang?`
+              )}
+            </View>
             <Button title="Unduh sekarang" onPress={download} />
             <Button title="Nanti" plain onPress={later} />
           </>
         )}
 
-        {working && (
+        {step === 'download' && (
           <>
             <View style={[styles.track, { backgroundColor: c.input }]}>
-              <View
-                style={[
-                  styles.fill,
-                  { backgroundColor: c.accent, width: `${Math.round(progress * 100)}%` },
-                ]}
-              />
+              <View style={[styles.fill, { backgroundColor: c.accent, width: `${percent}%` }]} />
             </View>
             <Txt kind="caption" color="muted" style={styles.status}>
-              {step === 'install' ? 'Memasang…' : `Mengunduh ${Math.round(progress * 100)}%`}
+              {`Mengunduh ${percent}%`}
             </Txt>
-            {step === 'download' && <Button title="Batal" plain onPress={cancel} />}
+            <Button title="Jeda" plain onPress={() => flow.pause()} />
           </>
         )}
 
         {step === 'permission' && (
           <>
-            <Txt weight={400} style={styles.notes}>
-              Izinkan ReelOFF memasang aplikasi, supaya pembaruan ini bisa dipasang.
-            </Txt>
+            <View style={styles.notes}>
+              {para(
+                'Izinkan ReelOFF memasang aplikasi, lalu kembali ke sini. Pemasangan berlanjut sendiri.'
+              )}
+            </View>
             <Button title="Buka izin" onPress={() => Files?.openInstallSettings()} />
-            <Button title="Batal" plain onPress={cancel} />
+            <Button title="Nanti" plain onPress={later} />
           </>
         )}
 
-        {step === 'error' && (
+        {step === 'ready' && (
           <>
-            <Txt weight={400} style={styles.notes}>
-              {error}
-            </Txt>
-            <Button title="Coba lagi" onPress={download} />
-            <Button title="Tutup" plain onPress={() => setVisible(false)} />
+            <View style={styles.notes}>
+              {para('Sudah diunduh dan diperiksa.')}
+              {para(PLAY_PROTECT, 'muted')}
+            </View>
+            <Button title="Pasang" onPress={() => flow.install()} />
+            <Button title="Nanti" plain onPress={later} />
+          </>
+        )}
+
+        {step === 'install' && (
+          <>
+            <View style={styles.notes}>
+              {para('Memasang… Aplikasi akan tertutup sendiri bila berhasil.')}
+              {para(PLAY_PROTECT, 'muted')}
+            </View>
+            <Button title="Pasang lagi" plain onPress={() => flow.install()} />
+            <Button title="Sembunyikan" plain onPress={hide} />
+          </>
+        )}
+
+        {step === 'failed' && (
+          <>
+            <View style={styles.notes}>
+              {problem}
+              {para('Berkasnya masih tersimpan, tidak perlu diunduh ulang.')}
+              {para(PLAY_PROTECT, 'muted')}
+            </View>
+            <Button title="Pasang lagi" onPress={() => flow.install()} />
+            {state.failures >= 2 && (
+              <Button
+                title="Pasang lewat pemasang sistem"
+                plain
+                onPress={() => flow.openSystem()}
+              />
+            )}
+            <Button title="Nanti" plain onPress={later} />
           </>
         )}
       </View>

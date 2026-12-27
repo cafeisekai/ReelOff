@@ -1,14 +1,17 @@
 // Two quality levels for pictures.
 //
-// "Preview" is what the feed shows: the 1600 px copy made by the VPS (`uri`).
-// "Original" is what the HD button (and zooming in) loads: the file itself (`originalUri`).
-// A picture too big to decode whole (a photo of 48 megapixels would need nearly 200 MB of
-// memory) is left to the image library to scale down (`fullDecode: false`).
+// "Preview" is what the feed shows: the 1600 px copy made by the VPS, or a picture on the phone
+// scaled down to the screen.
+// "Original" is the file itself, at its real resolution, up to 16K and beyond. It is loaded by
+// the HD button, or by zooming in. On Android only the visible part is decoded (OriginalImage).
 //
 // Pure functions, tested with Node.
 
-export const ORIGINAL_LONG = 4096;
-export const ORIGINAL_PIXELS = 16_000_000;
+export const PREVIEW_LONG = 1600;
+// Batas cadangan (tanpa pembaca per bagian): lebih besar dari ini dikecilkan, supaya memori aman.
+export const WHOLE_LONG = 4096;
+export const WHOLE_PIXELS = 16_000_000;
+const LOCAL_BETTER = 2048;
 
 /** Largest size within `longMax` on the long side and `pixelMax` in area, never upscaled. */
 export function fitWithin(w, h, longMax, pixelMax = Infinity) {
@@ -21,26 +24,26 @@ export function fitWithin(w, h, longMax, pixelMax = Infinity) {
   };
 }
 
+const onPhone = (uri) => /^(file|content):/.test(uri || '');
+
 /** What the feed loads. */
 export function previewFor(img) {
-  return { uri: img.uri, w: img.width, h: img.height, resized: !!img.originalUri };
+  const fit = fitWithin(img.width, img.height, PREVIEW_LONG);
+  return { uri: img.uri, w: fit?.w, h: fit?.h };
 }
 
 /** What "original" loads. */
-export function originalFor(img) {
-  const fit = fitWithin(img.width, img.height, ORIGINAL_LONG, ORIGINAL_PIXELS);
-  return {
-    uri: img.originalUri || img.uri,
-    w: img.width,
-    h: img.height,
-    resized: false,
-    fullDecode: !fit || !fit.scaled,
-  };
-}
+export const originalFor = (img) => ({
+  uri: img.originalUri || img.uri,
+  w: img.width,
+  h: img.height,
+});
 
-/** True when "original" would show something different from the preview (so HD is worth offering). */
-export const hasBetterOriginal = (img) => {
-  const p = previewFor(img);
-  const o = originalFor(img);
-  return o.uri !== p.uri || o.fullDecode !== (p.resized ? true : o.fullDecode);
-};
+/** Aman dimuat utuh ke memori? */
+export const fitsWhole = (w, h) => !fitWithin(w, h, WHOLE_LONG, WHOLE_PIXELS)?.scaled;
+
+/** True when "original" would show more than the preview (so HD is worth offering). */
+export const hasBetterOriginal = (img) =>
+  img.originalUri
+    ? img.originalUri !== img.uri
+    : onPhone(img.uri) && Math.max(img.width || 0, img.height || 0) > LOCAL_BETTER;

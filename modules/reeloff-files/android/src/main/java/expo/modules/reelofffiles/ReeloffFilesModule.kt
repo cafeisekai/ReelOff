@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -55,6 +56,18 @@ class ReeloffFilesModule : Module() {
     // Sambungan bersamaan ke Internet Archive untuk video berikutnya; 1 = cara biasa.
     Function("setConnections") { jumlah: Int ->
       SumberSejajar.sambungan = jumlah.coerceIn(1, 12)
+    }
+
+    // Gambar asli (sampai 16K ke atas) yang dibaca per bagian.
+    View(GambarAsliView::class) {
+      Events("onReady", "onProgress", "onBusy", "onFailed")
+      Prop("uri") { view: GambarAsliView, uri: String? -> view.setAlamat(uri) }
+      Prop("fit") { view: GambarAsliView, fit: String? -> view.setPenuh(fit == "cover") }
+      OnViewDestroys { view: GambarAsliView -> view.lepas() }
+    }
+
+    AsyncFunction("clearOriginals") Coroutine { ->
+      withContext(Dispatchers.IO) { GambarAsliView.simpanan(context).kosongkan() }
     }
 
     Function("hasAllFilesAccess") {
@@ -107,7 +120,25 @@ class ReeloffFilesModule : Module() {
     }
 
     AsyncFunction("installApk") { path: String, sha256: String, promise: Promise ->
-      installer().install(plainPath(path), sha256, promise)
+      installer().install(plainPath(path), sha256) { code, message ->
+        if (code == null) promise.resolve(null) else promise.reject(code, message ?: code, null)
+      }
+    }
+
+    // Ditolak dengan kode yang sama seperti installApk, tanpa memasang.
+    AsyncFunction("checkApk") { path: String, sha256: String ->
+      try {
+        installer().verify(File(plainPath(path)), sha256)
+      } catch (e: Refused) {
+        throw CodedException(e.code, e.message, null)
+      }
+    }
+
+    AsyncFunction("tidyInstalls") { installer().tidy() }
+
+    // Penyedia file milik expo-file-system.
+    AsyncFunction("openApk") { path: String ->
+      installer().openSystem(plainPath(path), "${context.packageName}.FileSystemFileProvider")
     }
 
     Function("canInstall") {

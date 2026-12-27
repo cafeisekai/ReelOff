@@ -86,7 +86,8 @@ Catatan: riwayat tontonan tidak ikut dalam file cadangan.
 - **Album.** Playlist yang semua isinya gambar diam tampil sebagai satu album. Geser ke samping
   untuk melihat gambar berikutnya.
 - **Zoom dan mode HD.** Gambar dan video bisa dicubit untuk diperbesar. Gambar asli dimuat saat
-  diperbesar, atau lewat tombol **HD** di layar.
+  diperbesar, atau lewat tombol **HD** di layar, pada resolusi sebenarnya sampai 16K ke atas. Zoom
+  berhenti di 1:1 (satu piksel gambar = satu piksel layar); tombol **1:1** langsung ke sana.
 - **Mode fokus.** Tahan layar untuk menyembunyikan semua tombol. Tahan lagi untuk memunculkannya.
 - **Pengaturan.** Tema (ikut HP, Terang, atau Gelap; feed selalu gelap), Rasio (Asli atau Penuh),
   kecepatan tahan (1,5x atau 2x), hemat data seluler, penyimpanan dan cache, riwayat tontonan,
@@ -128,6 +129,7 @@ Catatan: riwayat tontonan tidak ikut dalam file cadangan.
 | Koleksi kosong setelah pindah dari 2.0  | Ulangi **Impor** dengan file `.reeloff` dari 2.0                                                      |
 | Isi video masih terlihat di recent apps | Di Pengaturan, pilih **Kosong** pada layar di recent apps (Android 13 ke atas)                        |
 | Pembaruan tidak muncul                  | Cek manual di Pengaturan → Tentang. Tanpa internet, pembaruan tidak dicek otomatis                    |
+| Pemasangan dicegah Play Protect         | Tekan **Pasang lagi**. APK masih tersimpan, jadi tidak diunduh ulang                                  |
 | Pemasangan pembaruan diminta izin       | Izinkan **Pasang aplikasi tidak dikenal** untuk ReelOFF                                               |
 | Memori atau cache terasa penuh          | Pengaturan → Penyimpanan dan cache → **Kosongkan**. Koleksi, riwayat, dan unduhan tidak ikut terhapus |
 | Semua tombol hilang                     | Itu mode fokus. Tahan layar di kiri atau tengah untuk memunculkannya lagi                             |
