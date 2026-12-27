@@ -60,6 +60,13 @@ class UjiPemasang {
 
   private fun sesi() = konteks.packageManager.packageInstaller.mySessions.size
 
+  /** Sistem membuang sesi di latar, jadi ditunggu sebentar. */
+  private fun sesiHabis() {
+    val batas = System.currentTimeMillis() + 10_000
+    while (sesi() > 0 && System.currentTimeMillis() < batas) Thread.sleep(200)
+    assertEquals(0, sesi())
+  }
+
   @Test fun dibatalkanLaluDiulang() {
     repeat(2) {
       pasang()
@@ -76,10 +83,7 @@ class UjiPemasang {
     Thread.sleep(3000)
     assertTrue("Sesi menumpuk: ${sesi()}", sesi() <= 1)
     pemasang.tidy(semua = true)
-    // Sistem membuang sesi yang sudah diserahkan di latar.
-    val batas = System.currentTimeMillis() + 10_000
-    while (sesi() > 0 && System.currentTimeMillis() < batas) Thread.sleep(200)
-    assertEquals(0, sesi())
+    sesiHabis()
   }
 
   @Test fun sesiLamaDibuang() {
@@ -92,7 +96,7 @@ class UjiPemasang {
     }
     assertEquals(3, sesi())
     pemasang.tidy()
-    assertEquals(0, sesi())
+    sesiHabis()
   }
 
   @Test fun fileRusakDitolak() {

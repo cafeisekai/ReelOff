@@ -15,6 +15,8 @@ const tiruan = {
     delete files[from];
   },
   createDownloadResumable: (url, uri, _, onProgress) => {
+    // Unduhan media tidak pernah selesai di sini, seperti sebelumnya.
+    if (!uri.includes('/pembaruan/')) return kosong.createDownloadResumable(url, uri);
     const run = async () => {
       window.__unduh = (window.__unduh || 0) + 1;
       files[uri] = window.__ukuranApk;
