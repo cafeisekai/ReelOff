@@ -76,6 +76,9 @@ class UjiPemasang {
     Thread.sleep(3000)
     assertTrue("Sesi menumpuk: ${sesi()}", sesi() <= 1)
     pemasang.tidy(semua = true)
+    // Sistem membuang sesi yang sudah diserahkan di latar.
+    val batas = System.currentTimeMillis() + 10_000
+    while (sesi() > 0 && System.currentTimeMillis() < batas) Thread.sleep(200)
     assertEquals(0, sesi())
   }
 

@@ -57,6 +57,8 @@ menulis kode warna sendiri.
    dienkripsi dengan AES-256-GCM dan diawali kode `RLOFF1`.
 8. **Pembaruan dalam aplikasi.** Aplikasi membaca `latest.json` dari GitHub Releases, mengunduh APK,
    memeriksa SHA-256, nama paket, versi, dan tanda tangan, lalu memasangnya.
+   APK disimpan sampai versi baru terbukti terpasang (`alur.js`), lalu dibuang oleh
+   `SudahDiperbarui.kt`.
 
 Logika seperti saring, urutkan, versi, dan jam ditulis sebagai fungsi murni. Fungsi itu diuji dengan
 Node, misalnya lewat `pnpm test` (berkasnya di `tools/uji/`).
