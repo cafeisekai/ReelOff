@@ -57,6 +57,18 @@ class ReeloffFilesModule : Module() {
       SumberSejajar.sambungan = jumlah.coerceIn(1, 12)
     }
 
+    // Gambar asli (sampai 16K ke atas) yang dibaca per bagian.
+    View(GambarAsliView::class) {
+      Events("onReady", "onProgress", "onBusy", "onFailed")
+      Prop("uri") { view: GambarAsliView, uri: String? -> view.setAlamat(uri) }
+      Prop("fit") { view: GambarAsliView, fit: String? -> view.setPenuh(fit == "cover") }
+      OnViewDestroys { view: GambarAsliView -> view.lepas() }
+    }
+
+    AsyncFunction("clearOriginals") Coroutine { ->
+      withContext(Dispatchers.IO) { GambarAsliView.simpanan(context).kosongkan() }
+    }
+
     Function("hasAllFilesAccess") {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Environment.isExternalStorageManager()

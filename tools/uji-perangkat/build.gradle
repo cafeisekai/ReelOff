@@ -1,0 +1,48 @@
+// Proyek kecil untuk menguji kode Android ReelOFF yang tidak bergantung pada React Native di
+// emulator atau HP, tanpa membangun seluruh aplikasi. Lihat README.md di folder ini.
+plugins {
+  id 'com.android.application' version '8.11.0'
+  id 'org.jetbrains.kotlin.android' version '2.1.20'
+}
+
+def modul = file('../../modules/reeloff-files/android/src')
+
+android {
+  namespace 'uji.gambar'
+  compileSdk 36
+  defaultConfig {
+    applicationId 'uji.gambar'
+    minSdk 24
+    targetSdk 36
+    testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+}
+
+// Hanya berkas yang tidak memakai Expo atau Media3.
+def salin = tasks.register('salinSumber', Copy) {
+  from("$modul/main/java") {
+    include '**/HitungGambar.kt', '**/PembacaGambar.kt', '**/KanvasGambar.kt'
+    include '**/UnduhSejajar.kt', '**/SimpananGambar.kt'
+  }
+  into layout.buildDirectory.dir('sumber/main')
+}
+def salinUji = tasks.register('salinUji', Copy) {
+  from("$modul/test/java")
+  into layout.buildDirectory.dir('sumber/test')
+}
+android.sourceSets.main.java.srcDir layout.buildDirectory.dir('sumber/main')
+android.sourceSets.test.java.srcDir layout.buildDirectory.dir('sumber/test')
+tasks.named('preBuild') { dependsOn salin, salinUji }
+
+dependencies {
+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+  testImplementation 'junit:junit:4.13.2'
+  androidTestImplementation 'androidx.test:runner:1.6.2'
+  androidTestImplementation 'androidx.test:core:1.6.1'
+  androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

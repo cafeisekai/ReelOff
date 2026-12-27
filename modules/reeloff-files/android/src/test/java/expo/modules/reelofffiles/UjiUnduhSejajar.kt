@@ -17,7 +17,7 @@ import kotlin.concurrent.thread
 import kotlin.random.Random
 
 /** Server kecil yang meniru IA: tiap sambungan dibatasi kecepatannya, dan bisa dibuat rewel. */
-private class Server(val isi: ByteArray, val laju: Int = 0) {
+internal class Server(val isi: ByteArray, val laju: Int = 0) {
   val soket = ServerSocket(0)
   val alamat = "http://127.0.0.1:${soket.localPort}/video.mp4"
   val rentang: MutableList<Pair<Long, Long>> = Collections.synchronizedList(mutableListOf())
