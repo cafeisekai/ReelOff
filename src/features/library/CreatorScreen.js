@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import LabelProfile from './LabelProfile';
-import { creatorMedia } from './pustaka';
+import { castOf, creatorMedia } from './pustaka';
 import { useData } from '../../data/DataProvider';
 import Avatar from '../../ui/Avatar';
 
@@ -12,12 +12,14 @@ export default function CreatorScreen({ id = null }) {
     () => (db ? creatorMedia(db, series, hidden, id) : []),
     [db, series, hidden, id]
   );
+  const cast = useMemo(() => (db ? castOf(db, series, media) : []), [db, series, media]);
   const label = id == null ? null : db?.labels[id];
   return (
     <LabelProfile
       label={label}
       name={id == null ? 'Tanpa kreator' : label?.name || 'Kreator'}
       media={media}
+      cast={cast}
       square
       picture={id == null ? <Avatar size={96} /> : null}
     />

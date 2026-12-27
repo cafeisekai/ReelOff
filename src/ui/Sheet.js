@@ -15,6 +15,7 @@ import { IconButton } from './Header';
 import Icon from './Icon';
 import Txt from './Txt';
 import { useTheme } from './theme';
+import { ToastHost } from './toast';
 import { OVER, RADIUS, SIZE, SPACE } from './tokens';
 
 /** Lembar bawah. Isi yang panjang bisa digulir (matikan dengan scroll={false}). */
@@ -76,6 +77,7 @@ export default function Sheet({ visible, onClose, title, children, footer, scrol
           <View style={{ height: bottom + SPACE.s }} />
         </Animated.View>
       </KeyboardAvoidingView>
+      <ToastHost />
     </Modal>
   );
 }

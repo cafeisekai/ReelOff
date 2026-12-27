@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { fitTags } from './feedMath';
 import { PLAYLIST_BOX, SHADOW } from './layout';
@@ -9,6 +9,7 @@ import { partLabel } from '../../data/playlist';
 import { useBack, useNav } from '../../shell/nav';
 import Icon, { KindIcon } from '../../ui/Icon';
 import Sheet, { SheetRow } from '../../ui/Sheet';
+import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
 import { OVER, SIZE, SPACE } from '../../ui/tokens';
 
@@ -93,7 +94,7 @@ function PartSheet({ asset, playlist, visible, onClose }) {
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Daftar Putar">
-      {!parts && <ActivityIndicator style={styles.spinner} color={OVER.dim} />}
+      {!parts && <Spinner style={styles.spinner} color={OVER.dim} />}
       {parts?.map((p) => (
         <SheetRow
           key={p.id}

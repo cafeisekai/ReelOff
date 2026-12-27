@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import ConfirmSheet from './ConfirmSheet';
 import { clearHistory, deleteHistory, useHistory } from './historyStore';
 import { playable, resolveRecords } from './pustaka';
 import { useResolve } from '../../data/DataProvider';
@@ -11,12 +10,14 @@ import { usePrefs } from '../../data/PrefsProvider';
 import { displayName } from '../../data/items';
 import { groupByDay, timeOfDay } from '../../data/riwayat';
 import { useNav } from '../../shell/nav';
+import ConfirmSheet from '../../ui/ConfirmSheet';
 import Empty from '../../ui/Empty';
 import Header, { IconButton } from '../../ui/Header';
+import Toggle from '../../ui/Toggle';
 import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
 import { toast } from '../../ui/toast';
-import { OVER, RADIUS, SIZE, SPACE } from '../../ui/tokens';
+import { RADIUS, SIZE, SPACE } from '../../ui/tokens';
 
 export default function HistoryScreen() {
   const { c } = useTheme();
@@ -80,21 +81,20 @@ export default function HistoryScreen() {
           )
         }
       />
-      <View style={[styles.switchRow, { borderBottomColor: c.line }]}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel="Catat riwayat"
+        accessibilityState={{ checked: prefs.history }}
+        onPress={() => setPref('history', !prefs.history)}
+        style={[styles.switchRow, { borderBottomColor: c.line }]}>
         <View style={styles.flex}>
           <Txt>Catat riwayat</Txt>
           <Txt kind="caption" color="muted">
             {prefs.history ? 'Hanya tersimpan di HP ini' : 'Mati. Tontonan baru tidak dicatat'}
           </Txt>
         </View>
-        <Switch
-          accessibilityLabel="Catat riwayat"
-          value={prefs.history}
-          onValueChange={(v) => setPref('history', v)}
-          trackColor={{ true: c.on, false: c.line }}
-          thumbColor={OVER.white}
-        />
-      </View>
+        <Toggle value={prefs.history} />
+      </Pressable>
       <SectionList
         sections={sections}
         keyExtractor={(r) => r.key}

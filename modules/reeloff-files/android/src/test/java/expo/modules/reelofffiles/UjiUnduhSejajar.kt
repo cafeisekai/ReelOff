@@ -17,12 +17,14 @@ import kotlin.concurrent.thread
 import kotlin.random.Random
 
 /** Server kecil yang meniru IA: tiap sambungan dibatasi kecepatannya, dan bisa dibuat rewel. */
-internal class Server(val isi: ByteArray, val laju: Int = 0) {
+internal class Server(val isi: ByteArray, val laju: Int = 0, val jeda: Long = 0) {
+  val macet = AtomicInteger() // sekian balasan berikutnya diam di tengah tanpa putus
   val soket = ServerSocket(0)
   val alamat = "http://127.0.0.1:${soket.localPort}/video.mp4"
   val rentang: MutableList<Pair<Long, Long>> = Collections.synchronizedList(mutableListOf())
   val kini = AtomicInteger()
   val puncak = AtomicInteger()
+  val dialihkan = AtomicInteger()
   @Volatile var tanpaRentang = false
   @Volatile var alih = false
   val putus = AtomicInteger() // sekian balasan berikutnya diputus di tengah
@@ -45,7 +47,9 @@ internal class Server(val isi: ByteArray, val laju: Int = 0) {
         if (b.isEmpty()) break
         Regex("(?i)range: bytes=(\\d+)-(\\d+)").find(b)?.let { dari = it.groupValues[1].toLong(); sampai = minOf(sampai, it.groupValues[2].toLong()) }
       }
+      if (jeda > 0) Thread.sleep(jeda)
       if (alih && jalur == "/video.mp4") {
+        dialihkan.incrementAndGet()
         keluar.write("HTTP/1.1 302 Found\r\nLocation: /asli.mp4\r\nContent-Length: 0\r\n\r\n".toByteArray())
         continue
       }
@@ -62,7 +66,9 @@ internal class Server(val isi: ByteArray, val laju: Int = 0) {
         val potong = dari > 0 && putus.getAndUpdate { maxOf(0, it - 1) } > 0
         var i = dari.toInt()
         val ujung = if (potong) i + n / 2 else i + n
+        val diam = dari > 0 && macet.getAndUpdate { maxOf(0, it - 1) } > 0
         while (i < ujung) {
+          if (diam && i > dari + n / 2) Thread.sleep(8000)
           val k = minOf(8192, ujung - i)
           keluar.write(isi, i, k)
           i += k
@@ -82,6 +88,7 @@ class UjiUnduhSejajar {
   private val klien = UnduhSejajar.klienSejajar()
 
   @Before fun awal() { server = Server(isi) }
+
   @After fun akhir() { server.soket.close() }
 
   private fun unduh(mulai: Long = 0, panjang: Long = -1, jumlah: Int = 8, s: Server = server) =
@@ -130,6 +137,29 @@ class UjiUnduhSejajar {
       assertTrue(u.buka())
       assertArrayEquals(isi, u.habiskan())
     }
+  }
+
+  @Test fun sambungan_macet_tidak_menahan_pemutar() {
+    val pelan = Server(isi, 2_000_000)
+    pelan.macet.set(2)
+    unduh(s = pelan).use { u ->
+      val t = System.nanoTime()
+      assertTrue(u.buka())
+      assertArrayEquals(isi, u.habiskan())
+      val detik = (System.nanoTime() - t) / 1e9
+      assertTrue("$detik detik; menunggu yang macet = 8 detik", detik < 6)
+    }
+  }
+
+  @Test fun pembukaan_kedua_tidak_lewat_pengalihan() {
+    server.alih = true
+    unduh().use { it.buka(); it.habiskan() }
+    val lama = server.dialihkan.get()
+    unduh(1_000_000).use { u ->
+      assertTrue(u.buka())
+      assertArrayEquals(isi.copyOfRange(1_000_000, isi.size), u.habiskan())
+    }
+    assertEquals(lama, server.dialihkan.get())
   }
 
   @Test fun berhenti_mengunduh_saat_pemutar_tidak_membaca() {

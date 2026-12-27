@@ -15,7 +15,7 @@ import java.io.IOException
  * sumber biasa milik expo-video. Dipasang lewat kait [PabrikSumber] (patches/expo-video).
  */
 @OptIn(UnstableApi::class)
-class SumberSejajar(private val biasa: DataSource.Factory) : BaseDataSource(true) {
+class SumberSejajar(private val biasa: DataSource.Factory, private val khusus: Int = 0) : BaseDataSource(true) {
   private var sejajar: UnduhSejajar? = null
   private var cadangan: DataSource? = null
   private var alamat: Uri? = null
@@ -34,8 +34,8 @@ class SumberSejajar(private val biasa: DataSource.Factory) : BaseDataSource(true
   }
 
   private fun bukaSejajar(spec: DataSpec): UnduhSejajar? {
-    val jumlah = sambungan
-    val kecil = spec.length != C.LENGTH_UNSET.toLong() && spec.length < UnduhSejajar.UKURAN_MAKS
+    val jumlah = if (khusus > 0) khusus else sambungan
+    val kecil = spec.length != C.LENGTH_UNSET.toLong() && spec.length < 512 * 1024
     if (jumlah < 2 || kecil || spec.httpMethod != DataSpec.HTTP_METHOD_GET || !milikIa(spec.uri)) return null
     val u = UnduhSejajar(klien, spec.uri.toString(), mapOf("User-Agent" to AGEN), spec.position, spec.length, jumlah)
     try {

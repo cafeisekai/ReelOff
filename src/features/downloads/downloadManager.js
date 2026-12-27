@@ -1,12 +1,10 @@
-/* global AbortController */
 // The download manager: a queue of downloads that keeps going while the screen is closed,
 // shows its progress in the app and in a notification, and saves into the user's folder
 // (Video and Gambar inside it) or, without folder access, into the gallery.
 //
-// How a file is fetched (blocks, several connections, retries) is in downloadEngine.js; this
-// file connects it to the phone: files, notifications, the list of downloads on screen.
+// How a file is fetched (several connections, retries, resuming) is in UnduhFile.kt; this file
+// decides what runs, and keeps the list on screen and the notification up to date.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { File } from 'expo-file-system';
 import * as Legacy from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
 import * as Network from 'expo-network';
@@ -14,8 +12,7 @@ import * as Notifications from 'expo-notifications';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { canRelease, deservesDot } from './antrian';
-import { downloadFile } from './downloadEngine';
+import { canRelease, deservesDot, isOffline } from './antrian';
 import {
   SpeedMeter,
   connectionsFor,
@@ -34,13 +31,11 @@ import {
 } from './downloadSettings';
 import { markDot } from '../../data/dots';
 import Files from '../../data/files';
-import { isSaving } from '../../data/network';
+import { isSaving, isTurbo } from '../../data/network';
 import { PREFS, readPref } from '../../data/prefs';
 
 const STORE_KEY = '@reeloff_downloads_v1';
 const CHANNEL = 'downloads';
-const PROGRESS_ID = 'reeloff-downloads';
-const MAX_FILES = 3; // files downloading at the same time
 const KEEP_FINISHED = 20;
 const ASKED_KEY = '@reeloff_notifications_asked';
 
@@ -49,11 +44,10 @@ let loading = null;
 let notifyOn = false;
 let channelReady = false;
 const listeners = new Set();
-const runtime = new Map(); // file key -> { control, stop }
+const runtime = new Map(); // file key -> { stop, connections }
 const meters = new Map(); // job id -> SpeedMeter
 let snapshot = { jobs, active: false, fraction: 0, speed: 0, running: 0 };
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fileUri = (path) => (path.startsWith('file://') ? path : `file://${path}`);
 const isLive = (s) => s === 'queued' || s === 'running';
 // Belum selesai: tidak ikut terhapus. 'waiting' = menunggu Wi-Fi (hemat data).
@@ -103,8 +97,11 @@ export const useDownloads = () => useSyncExternalStore(subscribe, getSnapshot);
 
 let saveTimer = null;
 function persist() {
-  if (saveTimer) return;
-  saveTimer = setTimeout(async () => {
+  // Di latar, timer React Native berhenti: simpan sekarang.
+  const wait = AppState.currentState === 'active' ? 1500 : 0;
+  if (saveTimer && wait) return;
+  clearTimeout(saveTimer);
+  const save = async () => {
     saveTimer = null;
     const keep = [];
     let finished = 0;
@@ -117,7 +114,9 @@ function persist() {
     } catch (_) {
       /* the list is a convenience */
     }
-  }, 1500);
+  };
+  if (wait) saveTimer = setTimeout(save, wait);
+  else save();
 }
 
 /** Loads the list saved last time; what was running is shown as paused (the app was closed). */
@@ -143,7 +142,8 @@ async function load() {
 /** Menjalankan unduhan "Menunggu Wi-Fi" bila jaringannya sudah boleh. */
 export async function releaseWaiting() {
   await initDownloads();
-  if (!jobs.some((j) => j.status === 'waiting')) return;
+  const ready = (j) => j.status === 'waiting' || (j.status === 'error' && j.offline);
+  if (!jobs.some(ready)) return;
   try {
     // Dibaca langsung: saat aplikasi baru dibuka, setelan di layar belum tentu siap.
     const dataSaver = readPref('dataSaver', await AsyncStorage.getItem(PREFS.dataSaver.key));
@@ -151,7 +151,7 @@ export async function releaseWaiting() {
   } catch (_) {
     return; // jaringan tidak diketahui: tetap menunggu
   }
-  jobs.filter((j) => j.status === 'waiting').forEach((j) => resumeJob(j.id));
+  jobs.filter(ready).forEach((j) => resumeJob(j.id));
 }
 
 // ------------------------------------------------------------------------- notifications
@@ -181,11 +181,9 @@ async function ensureChannel() {
 let lastNotify = 0;
 let wasActive = false;
 async function notify(force = false) {
-  if (!notifyOn) return;
   const now = Date.now();
   if (!force && now - lastNotify < 1000) return;
   lastNotify = now;
-  await ensureChannel();
   try {
     const live = jobs.filter((j) => isLive(j.status));
     if (live.length) {
@@ -194,19 +192,17 @@ async function notify(force = false) {
       const done = live.reduce((n, j) => n + j.files.filter((f) => f.status === 'done').length, 0);
       const pct = Math.floor(snapshot.fraction * 100);
       const speed = formatSpeed(snapshot.speed);
-      await Notifications.scheduleNotificationAsync({
-        identifier: PROGRESS_ID,
-        content: {
-          title: `Mengunduh ${done}/${files} file · ${pct}%`,
-          body: [live[0].title, speed].filter(Boolean).join(' · '),
-          sticky: true,
-          priority: Notifications.AndroidNotificationPriority.LOW,
-        },
-        trigger: { channelId: CHANNEL },
-      });
+      // Juga menjaga aplikasi tetap bekerja di latar (LayananUnduh.kt).
+      Files?.downloadNotice?.(
+        `Mengunduh ${done}/${files} file · ${pct}%`,
+        [live[0].title, speed].filter(Boolean).join(' · '),
+        pct
+      );
     } else if (wasActive) {
       wasActive = false;
-      await Notifications.dismissNotificationAsync(PROGRESS_ID);
+      Files?.endDownloadNotice?.();
+      if (!notifyOn) return;
+      await ensureChannel();
       const last = [...jobs].sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0))[0];
       if (last && last.status === 'done') {
         await Notifications.scheduleNotificationAsync({
@@ -251,8 +247,9 @@ async function pickName(dir, filename) {
 }
 
 /**
- * Where a file goes, decided when it starts. It is always downloaded into the app's cache;
- * with folder access it is then moved to the chosen folder, without it saved to the gallery.
+ * Where a file goes, decided when it starts. With folder access it is written next to its final
+ * place under a hidden name and only renamed at the end, so it is never copied; without it, it
+ * goes through the app's cache into the gallery.
  */
 async function resolveTarget(file) {
   if (file.target) return file.target; // kept on resume: same name, same place
@@ -261,10 +258,12 @@ async function resolveTarget(file) {
   const ext = (file.filename.match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0];
   let name = safeName(file.filename);
   let final = null;
+  let hidden = null;
   if (await folderAccess()) {
     const dir = `${root}/${subfolderFor(file.kind)}`;
     name = await pickName(dir, file.filename);
     final = `${dir}/${name}`;
+    hidden = `${dir}/.${name}.unduhan`;
   }
   // Galeri memakai nama file sementara apa adanya, jadi beri nama aslinya.
   const full = name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
@@ -272,7 +271,7 @@ async function resolveTarget(file) {
     mode: final ? 'folder' : 'gallery',
     name,
     final,
-    tmp: `${base}/${encodeURIComponent(full)}`,
+    tmp: hidden || `${base}/${encodeURIComponent(full)}`,
   };
   return file.target;
 }
@@ -282,146 +281,77 @@ const partDir = (file) => `${cacheDir()}/${file.key.replace(/[^\w-]/g, '_')}`;
 async function cleanupFile(file) {
   await Legacy.deleteAsync(fileUri(partDir(file)), { idempotent: true }).catch(() => {});
   if (file.target?.tmp) {
-    await Legacy.deleteAsync(fileUri(file.target.tmp), { idempotent: true }).catch(() => {});
+    await Files?.discardDownload?.(file.target.tmp).catch(() => {});
   }
 }
 
 // ------------------------------------------------------------------------- one file
-async function probe(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: controller.signal });
-    const range = res.headers.get('content-range');
-    const total = Number((range || '').split('/')[1]) || 0;
-    if (res.status === 206 && total) return { total, ranges: true };
-    return { total: Number(res.headers.get('content-length')) || 0, ranges: false };
-  } finally {
-    clearTimeout(timer);
-    controller.abort(); // only the headers were wanted: do not let the body come
-  }
-}
-
-async function request({ url, headers, path, onBytes, onStart }) {
-  await Legacy.deleteAsync(fileUri(path), { idempotent: true }).catch(() => {});
-  const task = Legacy.createDownloadResumable(url, fileUri(path), { headers }, (p) =>
-    onBytes(p.totalBytesWritten)
-  );
-  const off = onStart(() => {
-    // Cancelling makes downloadAsync() resolve with nothing, so the caller sees "aborted".
-    Promise.resolve()
-      .then(() => task.cancelAsync())
-      .catch(() => {});
-  });
-  try {
-    const res = await task.downloadAsync();
-    if (!res) return { status: 0, aborted: true };
-    return { status: res.status };
-  } finally {
-    off();
-  }
-}
-
-async function assemble(file, parts) {
-  const out = new File(fileUri(file.target.tmp));
-  if (out.exists) out.delete();
-  out.create();
-  const handle = out.open();
-  try {
-    for (const part of parts) handle.writeBytes(await new File(fileUri(part)).bytes());
-  } finally {
-    handle.close();
-  }
-}
+// Kemajuan dari pengunduh Android (UnduhFile.kt), per file.
+const progress = new Map(); // file key -> (bytes, total) => void
+Files?.addListener?.('onDownload', ({ id, bytes, total }) => progress.get(id)?.(bytes, total));
 
 async function finishFile(file) {
   const t = file.target;
   if (t.mode === 'folder') {
-    await Files.moveFile(fileUri(t.tmp), t.final);
+    await Files.moveFile(t.tmp, t.final);
   } else {
-    await MediaLibrary.saveToLibraryAsync(fileUri(t.tmp));
-    await Legacy.deleteAsync(fileUri(t.tmp), { idempotent: true }).catch(() => {});
+    await MediaLibrary.saveToLibraryAsync(t.tmp);
   }
-  await Legacy.deleteAsync(fileUri(partDir(file)), { idempotent: true }).catch(() => {});
+  await cleanupFile(file);
 }
 
 function jobBytes(job) {
   return job.files.reduce((n, f) => n + (f.bytes || 0), 0);
 }
 
-async function runFile(job, file) {
+async function runFile(job, file, connections) {
   file.status = 'running';
   file.error = null;
   job.status = 'running';
   job.error = null;
+  job.offline = false;
   if (!meters.has(job.id)) meters.set(job.id, new SpeedMeter());
-  const rt = { control: {}, stop: null };
+  const rt = { stop: null, connections };
   runtime.set(file.key, rt);
   emit(true);
   try {
+    if (file.state) {
+      // Potongan dari versi 3.4 ke bawah: bentuknya lain, jadi dibuang.
+      await cleanupFile(file);
+      file.state = undefined;
+      file.target = undefined;
+      file.bytes = 0;
+    }
     const target = await resolveTarget(file);
-    await ensureDirPath(partDir(file));
-    const deps = {
-      probe,
-      fetchBlock: ({ url, block, part, onBytes, onStart }) =>
-        request({
-          url,
-          headers: { Range: `bytes=${block.start}-${block.end}` },
-          path: part,
-          onBytes,
-          onStart,
-        }).then(async (res) => {
-          // A server that ignores Range sends the whole file with 200: not a usable block.
-          if (res.status === 200 && block.start > 0) return { status: 0 };
-          if (res.status !== 206 && res.status !== 200) {
-            await Legacy.deleteAsync(fileUri(part), { idempotent: true }).catch(() => {});
-          }
-          return res;
-        }),
-      fetchWhole: ({ url, onBytes, onStart }) =>
-        request({ url, headers: {}, path: target.tmp, onBytes, onStart }),
-      assemble: (parts) => assemble(file, parts),
-      partPath: (i) => `${partDir(file)}/p${i}`,
-      refreshUrl: async () => null, // tautan Internet Archive tidak kedaluwarsa
-      saveState: (state) => {
-        file.state = state;
-        persist();
-      },
-      shouldStop: () => rt.stop,
-      onProgress: (bytes, total) => {
-        file.bytes = bytes;
-        if (total) file.total = total;
-        const meter = meters.get(job.id);
-        meter?.add(jobBytes(job));
-        emit();
-        notify();
-      },
-      sleep,
-    };
-    const result = await downloadFile(
-      {
-        url: file.uri,
-        size: file.size,
-        state: file.state,
-        control: rt.control,
-        connections: connectionsFor(file.size || file.state?.total),
-      },
-      deps
-    );
-    if (result.status === 'done') {
+    if (target.mode === 'gallery') await ensureDirPath(partDir(file));
+    progress.set(file.key, (bytes, total) => {
+      if (rt.stop) Files.stopDownload(file.key); // dihentikan tepat saat dimulai
+      file.bytes = bytes;
+      if (total) file.total = total;
+      meters.get(job.id)?.add(jobBytes(job));
+      emit();
+      notify();
+    });
+    const result = rt.stop
+      ? 'stopped'
+      : await Files.download(file.key, file.uri, target.tmp, connections);
+    if (result === 'done') {
+      file.bytes = file.total || file.bytes;
       await finishFile(file);
       file.status = 'done';
-      file.bytes = file.total || file.bytes;
-    } else if (result.status === 'paused') {
-      file.status = 'paused';
-    } else {
+    } else if (rt.stop === 'cancel') {
       file.status = 'cancelled';
       await cleanupFile(file);
+    } else {
+      file.status = 'paused';
     }
   } catch (e) {
     file.status = 'error';
     file.error = e?.message || String(e);
+    // Internet putus: dilanjutkan sendiri saat tersambung lagi.
+    if (isOffline(file.error)) job.offline = true;
   } finally {
+    progress.delete(file.key);
     runtime.delete(file.key);
     settleJob(job);
     persist();
@@ -429,6 +359,14 @@ async function runFile(job, file) {
     notify(true);
     pump();
   }
+}
+
+/** Menghentikan file yang sedang berjalan; `runFile` yang menetapkan keadaan akhirnya. */
+function stopFile(file, how) {
+  const rt = runtime.get(file.key);
+  if (!rt) return;
+  rt.stop = how;
+  Files.stopDownload(file.key);
 }
 
 function settleJob(job) {
@@ -448,16 +386,14 @@ function settleJob(job) {
 }
 
 function pump() {
-  let running = 0;
-  for (const job of jobs) for (const f of job.files) if (f.status === 'running') running += 1;
   // Oldest job first, so what was asked first finishes first.
   for (const job of [...jobs].reverse()) {
     for (const file of job.files) {
-      if (running >= MAX_FILES) return;
-      if (file.status === 'queued') {
-        running += 1;
-        runFile(job, file);
-      }
+      if (file.status !== 'queued') continue;
+      const running = [...runtime.values()].map((r) => r.connections);
+      const connections = connectionsFor(file.size || file.total, running, isTurbo());
+      if (!connections) return;
+      runFile(job, file, connections);
     }
   }
 }
@@ -524,11 +460,7 @@ export function pauseJob(id) {
   if (!job) return;
   for (const f of job.files) {
     if (f.status === 'queued') f.status = 'paused';
-    const rt = runtime.get(f.key);
-    if (f.status === 'running' && rt) {
-      rt.stop = 'pause';
-      rt.control.abort?.();
-    }
+    if (f.status === 'running') stopFile(f, 'pause');
   }
   if (!job.files.some((f) => f.status === 'running')) settleJob(job);
   persist();
@@ -554,11 +486,8 @@ export async function cancelJob(id) {
   if (!job) return;
   job.userCancelled = true;
   for (const f of job.files) {
-    const rt = runtime.get(f.key);
-    if (f.status === 'running' && rt) {
-      rt.stop = 'cancel';
-      rt.control.abort?.();
-    } else if (!['done', 'cancelled'].includes(f.status)) {
+    if (f.status === 'running') stopFile(f, 'cancel');
+    else if (!['done', 'cancelled'].includes(f.status)) {
       f.status = 'cancelled';
       await cleanupFile(f);
     }

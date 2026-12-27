@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Dot from '../ui/Dot';
 import Icon from '../ui/Icon';
+import Spinner from '../ui/Spinner';
 import Txt from '../ui/Txt';
 import { useTheme } from '../ui/theme';
 import { OVER, SIZE } from '../ui/tokens';
@@ -41,7 +42,7 @@ export default function BottomNav({ tab, onTab, onRefresh, refreshing, dots }) {
               }}>
               <View style={[styles.center, { backgroundColor: dark ? OVER.white : OVER.black }]}>
                 {refreshing ? (
-                  <ActivityIndicator size="small" color={dark ? OVER.black : OVER.white} />
+                  <Spinner color={dark ? OVER.black : OVER.white} />
                 ) : (
                   <Icon name="refresh-cw" size={22} color={dark ? OVER.black : OVER.white} />
                 )}

@@ -48,6 +48,8 @@ export default function SearchBar({ text, onText, chips, onRemove, onClear, onBa
             returnKeyType="search"
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             selectionColor={c.accent}
+            cursorColor={c.accent}
+            selectionHandleColor={c.accent}
             style={[styles.input, { color: c.text }]}
           />
         </ScrollView>

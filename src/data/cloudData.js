@@ -183,6 +183,7 @@ function toItem(db, m, parts) {
     width: m.width || undefined,
     height: m.height || undefined,
     size: m.size || undefined,
+    duration: m.duration_ms ? m.duration_ms / 1000 : undefined,
     timestamp: m.created_at ? m.created_at * 1000 : undefined,
     partBase: part ? m.series_id : undefined,
     partNo: part ? m.part_no : undefined,

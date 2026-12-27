@@ -20,6 +20,8 @@ export default function NameForm({ initial = '', action, onSubmit }) {
         placeholder="Nama koleksi"
         placeholderTextColor={c.muted}
         selectionColor={c.accent}
+        cursorColor={c.accent}
+        selectionHandleColor={c.accent}
         maxLength={MAX_NAME}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         autoFocus

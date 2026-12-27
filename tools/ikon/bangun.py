@@ -27,7 +27,7 @@ circle-arrow-down circle-play clock cloud-download cloud-off cloud-upload contra
 ellipsis-vertical external-link eye-off file file-text film folder folder-down folder-open
 gauge heart house image image-play images info layout-grid list list-video minimize maximize
 plus proportions refresh-cw rotate-cw search settings share-2 shield-check signal smartphone sparkles
-square-pen trash-2 x
+square-pen trash-2 users x zap
 """.split()
 
 # Versi terisi: bentuk yang diisi, lalu garis yang dilubangi supaya isinya tetap terbaca.

@@ -8,6 +8,7 @@ import VideoItem from './VideoItem';
 import { railBottom } from './layout';
 import { getActiveMedia, setActiveMedia } from '../../data/activeMedia';
 import { playlistCount } from '../../data/items';
+import { setCalm } from '../../data/network';
 import { usePlayersAllowed } from '../../data/playerGate';
 import { nextPart } from '../../data/playlist';
 import { useCollections } from '../../data/useCollections';
@@ -112,6 +113,19 @@ export default function VideoFeed({
     };
   }, [live]);
 
+  // Video yang ditonton didahulukan. Begitu cadangannya cukup (atau yang tampil gambar), awal video
+  // berikutnya diambil, supaya geseran berikutnya langsung tampil.
+  const [calmId, setCalmId] = useState(null);
+  const liveId = live?.id;
+  const onCalm = useCallback((calm) => setCalmId(calm ? liveId : null), [liveId]);
+  const playsRemote = live?.kind === 'video' && live.source === 'cloud';
+  const calm = !!live && (!playsRemote || calmId === liveId);
+  useEffect(() => {
+    if (!liveId) return undefined;
+    setCalm(calm, videos.slice(activeVideoIndex + 1, activeVideoIndex + 4));
+    return () => setCalm(true);
+  }, [liveId, calm, videos, activeVideoIndex]);
+
   // ---- Playlist (inside the playlist screen): jump to another part ---------
   // All parts are in the list there, so playing a part is just scrolling to it.
   const playPart = useCallback(
@@ -184,6 +198,7 @@ export default function VideoFeed({
         }}
         onZoomLock={setZoomLock}
         onSeekLock={setSeekLock}
+        onCalm={onCalm}
         onScrubbing={setScrubbing}
         onPanel={setPanelOpen}
       />
@@ -198,6 +213,7 @@ export default function VideoFeed({
       focusMode,
       toggleFocus,
       playlistProps,
+      onCalm,
     ]
   );
 

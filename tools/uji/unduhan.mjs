@@ -75,3 +75,32 @@ const byName = {
 assert.equal(A.findLocal([byName, byUri], path), byUri);
 assert.equal(A.findLocal([byName], path), byName);
 assert.equal(A.findLocal([{ ...byName, folderPath: '/lain' }], path), null);
+
+// Pembagian sambungan: video besar memakai hampir semuanya, gambar kecil jalan berdampingan.
+{
+  const {
+    connectionsFor: of,
+    MAX_CONNECTIONS,
+    MAX_FILES,
+  } = await import('../../src/features/downloads/downloadPlan.js');
+  const MB = 1024 * 1024;
+  const fill = (size) => {
+    const running = [];
+    for (let n = of(size, running); n; n = of(size, running)) running.push(n);
+    return running;
+  };
+  assert.deepEqual(fill(900 * MB), [10, 2]);
+  assert.deepEqual(fill(MB), [2, 2, 2, 2, 2, 2]);
+  assert.equal(of(900 * MB, [], true), 20);
+  for (const size of [0, MB, 5 * MB, 90 * MB]) {
+    const running = fill(size);
+    assert.ok(running.length <= MAX_FILES && running.reduce((a, b) => a + b) <= MAX_CONNECTIONS);
+  }
+}
+
+// Hanya gangguan jaringan yang dilanjutkan sendiri.
+for (const e of ['Sambungan jaringan terputus', 'Unable to resolve host "archive.org"', 'timeout'])
+  assert.equal(A.isOffline(e), true);
+for (const e of ['Gagal mengunduh (HTTP 404)', 'Penyimpanan HP penuh', undefined])
+  assert.equal(A.isOffline(e), false);
+assert.equal(A.failureText('Penyimpanan HP penuh'), 'Gagal · penyimpanan HP penuh');

@@ -1,12 +1,20 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Button } from '../../ui/Empty';
-import Sheet from '../../ui/Sheet';
-import Txt from '../../ui/Txt';
-import { SPACE } from '../../ui/tokens';
+import { Button } from './Empty';
+import Sheet from './Sheet';
+import Txt from './Txt';
+import { SPACE } from './tokens';
 
-/** Lembar tanya sebelum menghapus sesuatu. */
-export default function ConfirmSheet({ visible, title, text, action, onConfirm, onClose }) {
+/** Lembar tanya atau kabar. `cancel={null}` = hanya satu tombol. */
+export default function ConfirmSheet({
+  visible,
+  title,
+  text,
+  action,
+  cancel = 'Batal',
+  onConfirm,
+  onClose,
+}) {
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
       <View style={styles.body}>
@@ -17,10 +25,10 @@ export default function ConfirmSheet({ visible, title, text, action, onConfirm, 
           title={action}
           onPress={() => {
             onClose();
-            onConfirm();
+            onConfirm?.();
           }}
         />
-        <Button title="Batal" plain onPress={onClose} />
+        {cancel && <Button title={cancel} plain onPress={onClose} />}
       </View>
     </Sheet>
   );

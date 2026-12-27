@@ -1,12 +1,13 @@
 // Isi layar "Yang baru" untuk versi ini. Ditulis tangan saat merilis; tidak diambil dari internet.
 export default {
-  version: '3.4.0',
+  version: '3.5.0',
   items: [
-    ['HD resolusi asli', 'Gambar 8K dan 16K kini tampil utuh pikselnya, dan tetap hemat memori.'],
-    ['Zoom sampai 1:1', 'Batas zoom mengikuti ukuran gambar. Ketuk 1:1 untuk langsung ke sana.'],
+    ['Video lebih cepat mulai', 'Video berikutnya sudah disiapkan sebelum kamu menggeser.'],
     [
-      'Pembaruan tak perlu diulang',
-      'Bila Play Protect mencegah, tekan Pasang lagi tanpa mengunduh.',
+      'Unduhan lebih kencang',
+      'Tetap jalan saat layar mati, dan lanjut sendiri bila internet putus.',
     ],
+    ['Mode turbo', 'Nyalakan di Pengaturan bila kuota bukan masalah.'],
+    ['Pemeran di halaman Kreator', 'Lihat siapa saja yang tampil di media seorang kreator.'],
   ],
 };

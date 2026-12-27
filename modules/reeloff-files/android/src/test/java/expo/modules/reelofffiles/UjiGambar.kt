@@ -105,7 +105,7 @@ class UjiGambar {
     } catch (_: IOException) {
     }
     val separuh = folder.listFiles()!!.single().length()
-    assertTrue("$separuh", separuh in 500_000..1_600_000)
+    assertTrue("$separuh", separuh in 500_000L until isi.size)
     s.matiSetelah = Long.MAX_VALUE
     s.rentang.clear()
     assertArrayEquals(isi, simpanan.ambil(s.alamat, 4).readBytes())

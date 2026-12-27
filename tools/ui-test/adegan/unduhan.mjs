@@ -1,7 +1,7 @@
 // Layar Unduhan: kosong dan berisi keempat kelompok, terang dan gelap.
 import assert from 'node:assert/strict';
 
-const files = `({hasAllFilesAccess:()=>true,list:async()=>[],moveFile:async()=>"",dirSize:async()=>187000000,canInstall:()=>true,openInstallSettings(){},installApk:async()=>{},setPrivacy(){}})`;
+const files = `({hasAllFilesAccess:()=>true,list:async()=>[],moveFile:async()=>"",dirSize:async()=>187000000,canInstall:()=>true,openInstallSettings(){},installApk:async()=>{},setPrivacy(){},stopDownload(){},download:()=>new Promise(()=>{}),preload(){},setRoom(){},setConnections(){}})`;
 const root = '/storage/emulated/0/Download/ReelOFF';
 const MB = 1024 * 1024;
 const job = (id, title, status, extra = {}, file = {}) => ({
@@ -58,14 +58,20 @@ export default async ({ open, shot }) => {
         '@reeloff_downloads_v1': JSON.stringify(jobs),
       },
     });
-    // Alamat yang tidak pernah dijawab: unduhan tetap berstatus "Mengunduh".
-    await page.route('https://archive.org/download/tahan/**', () => {});
     await page.getByRole('tab', { name: 'Unduhan', exact: true }).click();
     await page.getByText('Menunggu Wi-Fi').first().waitFor();
     await page.getByRole('button', { name: 'Unduh sekarang' }).first().click();
     await page.getByText('Berjalan', { exact: true }).waitFor();
     await page.waitForTimeout(800);
     await shot(page, `unduhan-isi-${theme}`);
+
+    await page.getByRole('button', { name: 'Batalkan', exact: true }).first().click();
+    await page.getByText('Batalkan unduhan?').waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, `unduhan-batal-${theme}`);
+    await page.getByText('Lanjut mengunduh').click();
+    await page.waitForTimeout(400);
+    assert.equal(await page.getByText('Batalkan unduhan?').count(), 0);
 
     // Ketuk yang selesai: tab Lokal, lalu pemutar.
     await page.getByRole('button', { name: 'Video Selesai', exact: true }).click();
@@ -82,9 +88,44 @@ export default async ({ open, shot }) => {
       '@reeloff_downloads_v1': JSON.stringify([job('g', 'Video Lanjut', 'waiting')]),
     },
   });
-  await wifi.route('https://archive.org/download/tahan/**', () => {});
   await wifi.getByRole('tab', { name: 'Unduhan', exact: true }).click();
   await wifi.getByText('Mengunduh', { exact: true }).waitFor();
   assert.equal(await wifi.getByText('Menunggu Wi-Fi').count(), 0);
   await wifi.context().close();
+
+  // Berurutan lewat pengunduh Android: kemajuan, selesai, dan yang gagal karena jaringan.
+  const jalan = await open({
+    files: files
+      .replace(
+        'download:()=>new Promise(()=>{})',
+        `addListener:(n,f)=>{window.__lapor=f},download:(id,url,path,n)=>{window.__minta=[path,n];return new Promise((ya,tidak)=>{window.__ya=ya;window.__tidak=tidak})}`
+      )
+      .replace('moveFile:async()=>""', 'moveFile:async(a,b)=>{window.__pindah=[a,b]}'),
+    storage: {
+      '@reeloff_downloads_v1': JSON.stringify([
+        job('h', 'Video #1 Baru', 'paused', {}, { state: { mode: 'blocks' } }),
+      ]),
+    },
+  });
+  await jalan.getByRole('tab', { name: 'Unduhan', exact: true }).click();
+  await jalan.getByRole('button', { name: 'Lanjutkan', exact: true }).click();
+  await jalan.waitForFunction(() => window.__minta);
+  assert.deepEqual(await jalan.evaluate(() => window.__minta), [
+    `${root}/Video/.Video #1 Baru.mp4.unduhan`,
+    10,
+  ]);
+  await jalan.evaluate(() => window.__lapor({ id: 'h:0', bytes: 20971520, total: 41943040 }));
+  await jalan.getByText('20,0 MB / 40,0 MB', { exact: false }).waitFor();
+  await jalan.evaluate(() => window.__tidak(new Error('Sambungan jaringan terputus')));
+  await jalan.getByText('Gagal · periksa internet').waitFor();
+  await jalan.evaluate(() => (window.__minta = null));
+  await jalan.getByRole('button', { name: 'Ulangi', exact: true }).click();
+  await jalan.waitForFunction(() => window.__minta);
+  await jalan.evaluate(() => window.__ya('done'));
+  await jalan.getByText('Selesai', { exact: true }).first().waitFor();
+  assert.deepEqual(await jalan.evaluate(() => window.__pindah), [
+    `${root}/Video/.Video #1 Baru.mp4.unduhan`,
+    `${root}/Video/Video #1 Baru.mp4`,
+  ]);
+  await jalan.context().close();
 };

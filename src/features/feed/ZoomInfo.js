@@ -1,7 +1,8 @@
 import { useEffect, useImperativeHandle, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { sizeText } from './zoomMath';
+import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
 import { OVER, RADIUS, SIZE, SPACE } from '../../ui/tokens';
 import { formatBytes } from '../downloads/downloadPlan';
@@ -45,9 +46,7 @@ export default function ZoomInfo({ ref, state, size, progress, busy, onPixel, st
   return (
     <View style={[styles.wrap, style]} pointerEvents="box-none">
       <View style={styles.pill}>
-        {(state === 'loading' || (state === 'ready' && busy)) && (
-          <ActivityIndicator size="small" color={OVER.white} />
-        )}
+        {(state === 'loading' || (state === 'ready' && busy)) && <Spinner color={OVER.white} />}
         <Txt kind="caption" weight={600} color={OVER.white} style={styles.digits}>
           {text}
         </Txt>

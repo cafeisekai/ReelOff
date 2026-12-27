@@ -1,29 +1,31 @@
-// Plain helpers for the download manager: how a file is cut into blocks, where it is saved,
+// Plain helpers for the download manager: how connections are shared, where a file is saved,
 // and how progress is shown. No React, no network: tested with Node.
 
-export const MIN_SEGMENT_TOTAL = 6 * 1024 * 1024; // smaller files are fetched in one piece
 const MB = 1024 * 1024;
 
-/** Block size by file size: small blocks keep progress and retries fine-grained, big ones cut overhead. */
-export function chooseBlockSize(total) {
-  if (total < 32 * MB) return 2 * MB;
-  if (total < 256 * MB) return 4 * MB;
-  return 8 * MB;
+// Internet Archive limits the speed of each connection, not of the phone: many connections are
+// faster, up to a total that stays polite to the server.
+export const MAX_CONNECTIONS = 12;
+export const MAX_FILES = 6;
+const TURBO = 2; // mode turbo: dua kali lipat
+
+/** How many connections a file of `size` bytes can use well. */
+function wanted(size) {
+  if (!size) return 4;
+  if (size < 2 * MB) return 2;
+  return size < 16 * MB ? 4 : 10;
 }
 
-/** The ranges of a file of `total` bytes: [{ i, start, end }] with `end` inclusive. */
-export function planBlocks(total, blockSize) {
-  const blocks = [];
-  for (let start = 0, i = 0; start < total; start += blockSize, i++) {
-    blocks.push({ i, start, end: Math.min(start + blockSize, total) - 1 });
-  }
-  return blocks;
-}
-
-/** How many connections one file gets, by size. */
-export function connectionsFor(total) {
-  if (!total || total < MIN_SEGMENT_TOTAL) return 1;
-  return total >= 64 * MB ? 4 : 3;
+/**
+ * Connections for the next file, or 0 when it has to wait. `running` = connections of the files
+ * downloading now. Many small pictures run side by side; a big video takes most of the budget.
+ */
+export function connectionsFor(size, running, turbo = false) {
+  const times = turbo ? TURBO : 1;
+  if (running.length >= MAX_FILES * times) return 0;
+  const free = MAX_CONNECTIONS * times - running.reduce((n, c) => n + c, 0);
+  const want = wanted(size) * times;
+  return free >= Math.min(2, want) ? Math.min(want, free) : 0;
 }
 
 export const subfolderFor = (kind) => (kind === 'video' ? 'Video' : 'Gambar');

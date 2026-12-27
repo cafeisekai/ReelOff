@@ -74,9 +74,9 @@ function Photos({ name, photos, square }) {
 
 /**
  * Halaman satu pemeran atau kreator: foto, nama, nama lain, bio, dan semua medianya.
- * square = bentuk kreator. `picture` menggantikan foto bila labelnya memang tidak ada.
+ * square = bentuk kreator. `cast` = pemeran yang tampil di media kreator. `picture` menggantikan foto bila labelnya memang tidak ada.
  */
-export default function LabelProfile({ label, name, media, square, picture }) {
+export default function LabelProfile({ label, name, media, cast, square, picture }) {
   const person = useMemo(() => (label ? toPerson(label) : null), [label]);
   return (
     <ProfilePage
@@ -105,6 +105,7 @@ export default function LabelProfile({ label, name, media, square, picture }) {
         )
       }
       media={media}
+      cast={cast}
     />
   );
 }

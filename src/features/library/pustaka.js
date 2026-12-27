@@ -77,6 +77,23 @@ export function personMedia(db, series, hidden, id) {
   return pick(db, series, hidden, (all) => all.some((p) => (p.labels || []).includes(id)));
 }
 
+/**
+ * Pemeran yang tampil di `media` (baris dari creatorMedia): [{ label, count }], yang paling sering di
+ * depan. Daftar putar dihitung satu, sama dengan jumlah media di halamannya.
+ */
+export function castOf(db, series, media) {
+  const count = new Map();
+  for (const m of media) {
+    const parts = (m.part_no != null && series.get(m.series_id)) || [m];
+    for (const id of new Set(parts.flatMap((p) => p.labels || []))) {
+      if (db.labels[id]?.type === 'character') count.set(id, (count.get(id) || 0) + 1);
+    }
+  }
+  return [...count]
+    .map(([id, n]) => ({ label: db.labels[id], count: n }))
+    .sort((a, b) => b.count - a.count || a.label.name.localeCompare(b.label.name));
+}
+
 function pick(db, series, hidden, match) {
   const out = [];
   for (const m of Object.values(db.media)) {

@@ -3,7 +3,6 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Modal,
   PanResponder,
@@ -24,7 +23,9 @@ import { useVideoGestures } from './useVideoGestures';
 import { playlistCount } from '../../data/items';
 import { prepareStream } from '../../data/network';
 import Icon from '../../ui/Icon';
+import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
+import { ToastHost } from '../../ui/toast';
 import { OVER, RADIUS, SPACE } from '../../ui/tokens';
 
 // Pause indicator: a frosted circle with a rounded play glyph that pops in.
@@ -61,6 +62,7 @@ export default function VideoPlayer({
   playlist,
   onZoomLock,
   onSeekLock,
+  onCalm,
   scrub,
   setScrub,
   captionTop,
@@ -120,8 +122,10 @@ export default function VideoPlayer({
     p.bufferOptions = isRemote
       ? {
           preferredForwardBufferDuration: stream.bufferSeconds,
-          minBufferForPlayback: 1.5,
-          prioritizeTimeOverSizeThreshold: true,
+          minBufferForPlayback: 1,
+          // Video berkualitas sangat tinggi dibatasi ukurannya, supaya memori HP aman.
+          maxBufferBytes: stream.bufferMb * 1024 * 1024,
+          prioritizeTimeOverSizeThreshold: false,
         }
       : {
           preferredForwardBufferDuration: 1, // Look ahead only 1s
@@ -184,6 +188,28 @@ export default function VideoPlayer({
     return restart();
   };
   endedRef.current = handleEnded;
+
+  // Cadangan di depan sudah cukup? Setelah itu video berikutnya disiapkan (VideoFeed). Dua batas
+  // berbeda, supaya tidak bolak-balik.
+  const calmRef = useRef(null);
+  useEffect(() => {
+    if (!isRemote || !isActive) return undefined;
+    calmRef.current = null;
+    const check = () => {
+      const total = player.duration || 0;
+      const end = player.bufferedPosition ?? 0;
+      const ahead = end - (player.currentTime || 0);
+      const complete = total > 0 && end >= total - 0.5;
+      const calm =
+        complete || ahead >= (calmRef.current ? stream.calmSeconds / 2 : stream.calmSeconds);
+      if (calm === calmRef.current) return;
+      calmRef.current = calm;
+      onCalm?.(calm);
+    };
+    check();
+    const timer = setInterval(check, 1000);
+    return () => clearInterval(timer);
+  }, [isRemote, isActive, player, stream, onCalm]);
 
   const [burstHeart, heart] = useHeartBurst();
 
@@ -492,7 +518,7 @@ export default function VideoPlayer({
 
       {isRemote && isBuffering && !playError && (
         <View style={styles.center} pointerEvents="none">
-          <ActivityIndicator size="large" color={OVER.dim} />
+          <Spinner size={36} color={OVER.dim} />
         </View>
       )}
 
@@ -525,6 +551,7 @@ export default function VideoPlayer({
           supportedOrientations={['landscape', 'landscape-left', 'landscape-right']}
           onRequestClose={exitFullscreen}>
           {body}
+          <ToastHost />
         </Modal>
       </>
     );

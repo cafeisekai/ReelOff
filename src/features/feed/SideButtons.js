@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { creatorTarget, sortCreators } from './feedMath';
 import { AVATAR_BOX, RAIL_BUTTON, RAIL_WIDTH, SHADOW } from './layout';
@@ -11,6 +11,7 @@ import { useNav } from '../../shell/nav';
 import Avatar from '../../ui/Avatar';
 import Icon from '../../ui/Icon';
 import Sheet, { SheetRow } from '../../ui/Sheet';
+import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
 import { toast } from '../../ui/toast';
 import { OVER, SIZE, SPACE } from '../../ui/tokens';
@@ -172,7 +173,7 @@ export default function SideButtons({
                 icon="circle-arrow-down"
                 title="Unduh"
                 onPress={download}
-                right={busy ? <ActivityIndicator color={OVER.dim} /> : null}
+                right={busy ? <Spinner color={OVER.dim} /> : null}
               />
             )}
             <SheetRow

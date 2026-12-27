@@ -3,6 +3,21 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.5.0
+
+- Awal video berikutnya disiapkan begitu video yang ditonton punya cadangan cukup (`Pemanas.kt`):
+  seluruh indeksnya, yang bisa 6 MB untuk video panjang, ditambah beberapa detik isi.
+- Video diambil lewat 16 sambungan (sebelumnya 8). Ukuran potongan mengikuti kecepatan sambungan,
+  potongan yang macet diambil alih, dan alamat server penyimpanan diingat 15 menit.
+- Pengunduh ditulis ulang (`UnduhFile.kt`): sampai 10 sambungan per file, langsung menulis ke folder
+  tujuan tanpa digabung atau disalin, dan memakai bagian yang sudah ada di cache pemutar.
+- Unduhan tetap jalan saat layar mati atau aplikasi di latar (`LayananUnduh.kt`), dan lanjut sendiri
+  setelah internet tersambung lagi. Unduhan mengalah bila video yang ditonton butuh jaringan.
+- Mode turbo di Pengaturan: 24 sambungan, cadangan dua menit, tiga video berikutnya disiapkan.
+- Halaman Kreator: tab Pemeran, Video, dan Gambar.
+- Dialog, pesan singkat, sakelar, dan lingkaran memuat bawaan Android diganti gaya ReelOFF.
+- Unduhan 3.4 yang masih dijeda diulang dari awal, karena bentuk potongannya lain.
+
 ## 3.4.0
 
 - Tombol HD menampilkan file asli pada resolusi sebenarnya, sampai 16K ke atas. Hanya bagian yang
