@@ -20,6 +20,8 @@ export const PREFS = {
   // null = folder unduhan ReelOFF.
   localFolders: { key: '@reeloff_local_folders', init: null, read: paths },
   dataSaver: { key: '@reeloff_data_saver', init: false, read: bool },
+  // Semua jaringan dipakai sebisanya; mematikan dan dimatikan oleh hemat data.
+  turbo: { key: '@reeloff_turbo', init: false, read: bool },
   cacheLimitMb: { key: '@reeloff_cache_limit_mb', init: 1024, read: oneOf(512, 1024, 2048) },
   recents: { key: '@reeloff_recents', init: 'blur', read: oneOf('show', 'blur', 'blank') },
   viewLiked: { key: '@reeloff_view_liked', init: 'grid', read: oneOf('grid', 'list') },

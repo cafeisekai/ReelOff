@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import Icon from '../../ui/Icon';
+import Toggle from '../../ui/Toggle';
 import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
-import { OVER, RADIUS, SPACE } from '../../ui/tokens';
+import { RADIUS, SPACE } from '../../ui/tokens';
 
 /** Judul kelompok dan kartunya. */
 export function Group({ title, children }) {
@@ -48,18 +49,7 @@ export function Row({ icon, title, sub, value, active, toggle, onPress, onLongPr
           {value}
         </Txt>
       )}
-      {isToggle ? (
-        <View pointerEvents="none">
-          <Switch
-            value={toggle}
-            trackColor={{ false: c.line, true: c.on }}
-            thumbColor={OVER.white}
-            activeThumbColor={OVER.white}
-          />
-        </View>
-      ) : (
-        <Icon name="chevron-right" size={18} color="muted" />
-      )}
+      {isToggle ? <Toggle value={toggle} /> : <Icon name="chevron-right" size={18} color="muted" />}
     </Pressable>
   );
 }

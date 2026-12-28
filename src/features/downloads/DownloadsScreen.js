@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Alert, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { STATUS_TEXT, failureText, fileItem, findLocal, groupJobs, thumbOf } from './antrian';
@@ -20,16 +20,20 @@ import Empty from '../../ui/Empty';
 import Header, { IconButton } from '../../ui/Header';
 import Icon from '../../ui/Icon';
 import Txt from '../../ui/Txt';
+import { ask } from '../../ui/dialog';
 import { useTheme } from '../../ui/theme';
 import { toast } from '../../ui/toast';
 import { RADIUS, SIZE, SPACE } from '../../ui/tokens';
 import { useLocal } from '../local/LocalProvider';
 
 const confirmCancel = (id) =>
-  Alert.alert('Batalkan unduhan?', 'Bagian yang sudah terunduh dihapus.', [
-    { text: 'Tidak', style: 'cancel' },
-    { text: 'Batalkan', style: 'destructive', onPress: () => cancelJob(id) },
-  ]);
+  ask({
+    title: 'Batalkan unduhan?',
+    text: 'Bagian yang sudah terunduh dihapus.',
+    action: 'Batalkan unduhan',
+    cancel: 'Lanjut mengunduh',
+    onConfirm: () => cancelJob(id),
+  });
 
 function Job({ job, thumb, onPlay }) {
   const { c } = useTheme();

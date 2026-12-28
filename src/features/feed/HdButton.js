@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { SHADOW } from './layout';
 import { useOriginalAction } from './originalBridge';
+import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
 import { OVER, RADIUS, SIZE } from '../../ui/tokens';
 
@@ -20,7 +21,7 @@ export default function HdButton() {
       style={styles.button}
       onPress={action.toggle}>
       {action.loading ? (
-        <ActivityIndicator size="small" color={OVER.white} />
+        <Spinner color={OVER.white} />
       ) : (
         <Txt
           kind="nav"

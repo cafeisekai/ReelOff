@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 // Alat Android milik ReelOFF: menulis ke folder pilihan (expo-file-system menolak membuat
 // file baru di luar folder aplikasi), membaca MediaStore, memasang pembaruan, dan menutup
@@ -29,11 +30,14 @@ class ReeloffFilesModule : Module() {
 
   private var installer: ApkInstaller? = null
   private var cover: RecentsCover? = null
+  private val unduhan = ConcurrentHashMap<String, UnduhFile>()
+  @Volatile private var lega = true
 
   private fun installer() = installer ?: ApkInstaller(context) { appContext.currentActivity }.also { installer = it }
 
   override fun definition() = ModuleDefinition {
     Name("ReeloffFiles")
+    Events("onDownload")
 
     OnCreate {
       SumberSejajar.pasang()
@@ -43,6 +47,8 @@ class ReeloffFilesModule : Module() {
     }
 
     OnDestroy {
+      Pemanas.ganti(emptyList(), 0)
+      unduhan.values.forEach { it.close() }
       cover?.unregister()
       cover = null
       installer?.dispose()
@@ -55,8 +61,52 @@ class ReeloffFilesModule : Module() {
 
     // Sambungan bersamaan ke Internet Archive untuk video berikutnya; 1 = cara biasa.
     Function("setConnections") { jumlah: Int ->
-      SumberSejajar.sambungan = jumlah.coerceIn(1, 12)
+      SumberSejajar.sambungan = jumlah.coerceIn(1, 24)
     }
+
+    // Awal video berikutnya diambil ke cache pemutar. Daftar kosong = berhenti sekarang juga.
+    Function("preload") { alamat: List<String>, isi: List<Double>, sambungan: Int ->
+      Pemanas.ganti(alamat.zip(isi) { a, b -> Pemanas.Tugas(a, b.toLong()) }, sambungan)
+    }
+
+    // Lebar 1 cm di layar ini, dalam dp.
+    Function("dpPerCm") {
+      val m = context.resources.displayMetrics
+      (m.xdpi / 2.54f / m.density).toDouble()
+    }
+
+    // False selama video yang ditonton masih mengejar cadangannya: unduhan mengalah.
+    Function("setRoom") { cukup: Boolean -> lega = cukup }
+
+    // Selesai = "done", dihentikan = "stopped"; yang sudah terunduh tetap ada di samping file tujuan.
+    AsyncFunction("download") { id: String, alamat: String, path: String, sambungan: Int, promise: Promise ->
+      val file = File(plainPath(path))
+      val simpanan = Sediaan.cari(context, alamat)
+      val u = UnduhFile(SumberSejajar.klien, alamat, file, sambungan.coerceIn(1, 24), simpanan) { lega }
+      unduhan.put(id, u)?.close()
+      Thread({
+        try {
+          val beres = u.jalankan { ada, total ->
+            sendEvent("onDownload", mapOf("id" to id, "bytes" to ada.toDouble(), "total" to total.toDouble()))
+          }
+          unduhan.remove(id, u)
+          promise.resolve(if (beres) "done" else "stopped")
+        } catch (e: Exception) {
+          unduhan.remove(id, u)
+          promise.reject("DOWNLOAD", e.message ?: e.toString(), e)
+        }
+      }, "reeloff-unduh-utama").start()
+    }
+
+    Function("stopDownload") { id: String -> unduhan[id]?.close() }
+
+    AsyncFunction("discardDownload") { path: String -> UnduhFile.hapus(File(plainPath(path))) }
+
+    // Selama ada unduhan, layanan ini menjaga aplikasi tetap bekerja walau layarnya ditutup.
+    Function("downloadNotice") { judul: String, isi: String, persen: Int ->
+      LayananUnduh.tampilkan(context, judul, isi, persen)
+    }
+    Function("endDownloadNotice") { LayananUnduh.selesai(context) }
 
     // Gambar asli (sampai 16K ke atas) yang dibaca per bagian.
     View(GambarAsliView::class) {
@@ -83,14 +133,17 @@ class ReeloffFilesModule : Module() {
     }
 
     AsyncFunction("moveFile") { fromUri: String, toPath: String ->
-      val from = File(Uri.parse(fromUri).path ?: throw IOException("Alamat file tidak sah"))
+      val from = File(plainPath(fromUri))
       val to = File(toPath)
       val parent = to.parentFile
       if (parent != null && !parent.isDirectory && !parent.mkdirs()) {
         throw IOException("Folder tidak bisa dibuat: ${parent.path}")
       }
-      from.copyTo(to, overwrite = true)
-      from.delete()
+      // Di folder yang sama cukup ganti nama, tanpa menyalin isinya.
+      if (!from.renameTo(to)) {
+        from.copyTo(to, overwrite = true)
+        from.delete()
+      }
       // Supaya langsung muncul di galeri.
       appContext.reactContext?.let {
         MediaScannerConnection.scanFile(it, arrayOf(to.absolutePath), null, null)

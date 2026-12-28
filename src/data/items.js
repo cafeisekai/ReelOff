@@ -3,7 +3,7 @@
 // Item = {
 //   id, source: 'cloud' | 'local', kind: 'video' | 'image', type: 'video' | 'gif' | 'image',
 //   uri, originalUri?, posterUri, thumbUri, filename, channelName (nama folder),
-//   width?, height?, size?, duration? (detik, lokal), timestamp? (md),
+//   width?, height?, size?, duration? (detik), timestamp? (md),
 //   dim?, labels: [{ id, type, name }], creators: [{ id, name, avatarUrl }],
 //   partBase?, partNo?, partStrong?, partTotal?,  // bagian dari daftar putar
 //   images?: [Item],  // album: playlist yang semua isinya gambar diam

@@ -32,6 +32,7 @@ def salin = tasks.register('salinSumber', Copy) {
     include '**/HitungGambar.kt', '**/PembacaGambar.kt', '**/KanvasGambar.kt'
     include '**/UnduhSejajar.kt', '**/SimpananGambar.kt'
     include '**/ApkInstaller.kt', '**/SudahDiperbarui.kt'
+    include '**/UnduhFile.kt', '**/IndeksVideo.kt', '**/LayananUnduh.kt'
   }
   into layout.buildDirectory.dir('sumber/main')
 }

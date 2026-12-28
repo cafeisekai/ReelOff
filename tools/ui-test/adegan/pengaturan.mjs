@@ -70,6 +70,54 @@ export default async ({ open, shot }) => {
     await page.context().close();
   }
 
+  // Kabar dan pesan singkat memakai gaya ReelOFF, bukan bawaan Android.
+  const pesan = await open({ files });
+  await pesan.route('https://github.com/**', (r) => r.abort());
+  await pesan.getByRole('tab', { name: 'Pengaturan', exact: true }).click();
+  await pesan.getByRole('button', { name: 'Versi', exact: true }).click();
+  await pesan.getByText('Tidak bisa mengecek').nth(1).waitFor();
+  await pesan.waitForTimeout(300);
+  await shot(pesan, 'pengaturan-pesan');
+  await pesan.context().close();
+
+  // Mode turbo dan hemat data saling mematikan, dan setelannya sampai ke mesin video.
+  const turbo = await open({
+    files: files.replace(
+      'setPrivacy(){}',
+      'setPrivacy(){},setConnections:(n)=>{window.__sambungan=n}'
+    ),
+    first: 'm001',
+    storage: { '@reeloff_data_saver': '1' },
+  });
+  await turbo.getByRole('tab', { name: 'Pengaturan', exact: true }).click();
+  const sakelar = (name) => turbo.getByRole('switch', { name, exact: true });
+  await sakelar('Mode turbo').click();
+  await turbo.waitForTimeout(400);
+  await shot(turbo, 'pengaturan-turbo');
+  const simpan = (k) => turbo.evaluate((n) => localStorage.getItem(n), k);
+  assert.deepEqual(
+    [await simpan('@reeloff_turbo'), await simpan('@reeloff_data_saver')],
+    ['1', '0']
+  );
+  await sakelar('Hemat data seluler').click();
+  await turbo.waitForTimeout(200);
+  assert.deepEqual(
+    [await simpan('@reeloff_turbo'), await simpan('@reeloff_data_saver')],
+    ['0', '1']
+  );
+  await turbo.context().close();
+  const cepat = await open({
+    files: files.replace(
+      'setPrivacy(){}',
+      'setPrivacy(){},setRoom(){},setConnections:(n)=>{window.__sambungan=n},preload:(a)=>{if(a.length)window.__siap=a.length}'
+    ),
+    first: 'm001',
+    storage: { '@reeloff_turbo': '1' },
+  });
+  await cepat.waitForFunction(() => window.__sambungan === 24);
+  await cepat.waitForFunction(() => window.__siap > 0);
+  await cepat.context().close();
+
   // Data seluler + hemat data: bertanya dulu sebelum mengunduh pembaruan.
   const hemat = await open({
     files,

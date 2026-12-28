@@ -5,7 +5,7 @@ import { applyPage, emptyDb, seriesOf, toFeedItem, toPerson } from '../../src/da
 import { hashtagsOf } from '../../src/data/items.js';
 import { flagOf, labelText } from '../../src/data/negara.js';
 import { buildIndex, matchLabels, search, selectedName } from '../../src/data/pencarian.js';
-import { personMedia } from '../../src/features/library/pustaka.js';
+import { castOf, creatorMedia, personMedia } from '../../src/features/library/pustaka.js';
 
 // Bendera.
 for (const [names, flag] of [
@@ -132,6 +132,22 @@ assert.deepEqual(
 );
 assert.deepEqual(personMedia(db, series, new Set(['a']), 12).length, 1);
 assert.deepEqual(personMedia(db, series, new Set(), 99), []);
+
+// Pemeran di halaman kreator: daftar putar dihitung satu, hanya label pemeran.
+{
+  const all = Object.values(db.media).filter((m) => ['a', 's1'].includes(m.id));
+  assert.deepEqual(
+    castOf(db, series, all)
+      .filter((x) => x.label.id === 12)
+      .map((x) => x.count),
+    [2]
+  );
+  assert.ok(
+    castOf(db, series, creatorMedia(db, series, new Set(), null)).every(
+      (x) => x.label.type === 'character'
+    )
+  );
+}
 
 // Keterangan video: negara berbendera, pemeran membuka halamannya.
 assert.deepEqual(hashtagsOf(toFeedItem(db, db.media.a, series)), [

@@ -41,6 +41,7 @@ export default function VideoItem({
   onSlideChange,
   onZoomLock,
   onSeekLock,
+  onCalm,
   onScrubbing,
   onPanel,
 }) {
@@ -141,6 +142,7 @@ export default function VideoItem({
           playlist={playlist}
           onZoomLock={onZoomLock}
           onSeekLock={onSeekLock}
+          onCalm={onCalm}
           scrub={scrub}
           setScrub={setScrub}
           captionTop={focusMode ? null : feedHeight - captionBottom - captionHeight}

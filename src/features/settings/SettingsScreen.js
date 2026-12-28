@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Group, Row } from './Rows';
@@ -10,6 +10,7 @@ import { exportToFolder, exportViaShare, importFromPicker } from '../../data/bac
 import { useNav, useScreenActive } from '../../shell/nav';
 import Sheet, { SheetRow } from '../../ui/Sheet';
 import Txt from '../../ui/Txt';
+import { tell } from '../../ui/dialog';
 import { useTheme } from '../../ui/theme';
 import { toast } from '../../ui/toast';
 import { SPACE } from '../../ui/tokens';
@@ -76,7 +77,17 @@ export default function SettingsScreen({ onRestored }) {
   const toggleDataSaver = () => {
     const on = !prefs.dataSaver;
     setPref('dataSaver', on);
+    if (on) setPref('turbo', false);
     if (!on) setTimeout(releaseWaiting, 100); // setelah tersimpan
+  };
+
+  const toggleTurbo = () => {
+    const on = !prefs.turbo;
+    setPref('turbo', on);
+    if (on && prefs.dataSaver) {
+      setPref('dataSaver', false);
+      setTimeout(releaseWaiting, 100); // setelah tersimpan
+    }
   };
 
   const chooseFolder = async () => {
@@ -85,7 +96,7 @@ export default function SettingsScreen({ onRestored }) {
       await reload();
     } catch (e) {
       if (!cancelled(e))
-        Alert.alert(
+        tell(
           'Folder unduhan',
           'Folder itu tidak bisa dipakai. Pilih folder di penyimpanan internal atau kartu SD.'
         );
@@ -106,9 +117,9 @@ export default function SettingsScreen({ onRestored }) {
     setBusy(true);
     try {
       const name = await task();
-      Alert.alert('Cadangan siap', `${done}\n${name}`);
+      tell('Cadangan siap', `${done}\n${name}`);
     } catch (e) {
-      if (!cancelled(e)) Alert.alert('Gagal mencadangkan', 'Cadangan belum tersimpan. Coba lagi.');
+      if (!cancelled(e)) tell('Gagal mencadangkan', 'Cadangan belum tersimpan. Coba lagi.');
     } finally {
       setBusy(false);
     }
@@ -118,11 +129,11 @@ export default function SettingsScreen({ onRestored }) {
     setBusy(true);
     try {
       const count = await importFromPicker();
-      Alert.alert('Berhasil dipulihkan', `${count} pengaturan dipulihkan.`);
+      tell('Berhasil dipulihkan', `${count} pengaturan dipulihkan.`);
       onRestored?.();
     } catch (e) {
-      if (e instanceof BackupError) Alert.alert('Cadangan tidak bisa dibuka', e.message);
-      else if (!cancelled(e)) Alert.alert('Gagal memulihkan', 'File itu tidak bisa dibaca.');
+      if (e instanceof BackupError) tell('Cadangan tidak bisa dibuka', e.message);
+      else if (!cancelled(e)) tell('Gagal memulihkan', 'File itu tidak bisa dibaca.');
     } finally {
       setBusy(false);
     }
@@ -188,6 +199,13 @@ export default function SettingsScreen({ onRestored }) {
             sub="Unduhan menunggu Wi-Fi"
             toggle={prefs.dataSaver}
             onPress={toggleDataSaver}
+          />
+          <Row
+            icon="zap"
+            title="Mode turbo"
+            sub="Paling lancar, tetapi boros kuota dan baterai"
+            toggle={prefs.turbo}
+            onPress={toggleTurbo}
           />
           <Row icon="database" title="Penyimpanan dan cache" onPress={() => open('cache')} />
         </Group>

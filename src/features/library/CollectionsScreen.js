@@ -2,12 +2,12 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import ConfirmSheet from './ConfirmSheet';
 import NameForm from './NameForm';
 import { usePrefs } from '../../data/PrefsProvider';
 import { LIKED_ID } from '../../data/collections';
 import { useCollections } from '../../data/useCollections';
 import { useNav } from '../../shell/nav';
+import ConfirmSheet from '../../ui/ConfirmSheet';
 import Header from '../../ui/Header';
 import Icon from '../../ui/Icon';
 import { ViewToggle } from '../../ui/MediaGrid';

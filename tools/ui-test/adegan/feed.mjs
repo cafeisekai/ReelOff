@@ -165,11 +165,11 @@ export default async ({ open, shot }) => {
   await shot(page, 'feed-gif');
   await page.context().close();
 
-  // Unduhan berjalan: permintaan ukuran file ditahan supaya statusnya tetap berjalan.
-  page = await open({ first: 'm001' });
-  await page.route('https://archive.org/**', (r) =>
-    r.request().headers().range === 'bytes=0-0' ? undefined : r.fallback()
-  );
+  // Unduhan berjalan: pengunduh Android tiruan yang tidak pernah selesai.
+  page = await open({
+    first: 'm001',
+    files: `({hasAllFilesAccess:()=>true,list:async()=>[],setPrivacy(){},stopDownload(){},download:()=>new Promise(()=>{})})`,
+  });
   await tap(page, 'Menu');
   await page.getByRole('button', { name: /Unduh$/ }).click();
   await wait(page, 800);

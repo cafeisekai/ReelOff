@@ -121,7 +121,11 @@ async function open({
     hasTouch: true,
   });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(`${e.message}`));
+  page.on('pageerror', (e) => {
+    // Chrome membatalkan play() saat sumber video diganti; pemutar Android tidak begitu.
+    if (/play\(\) request was interrupted/.test(e.message)) return;
+    errors.push(`${e.name}: ${e.message}`);
+  });
   await page.addInitScript(
     ({ storage, files, network, init }) => {
       for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v);
@@ -220,7 +224,7 @@ for (const name of names) {
     console.log(`LULUS   ${name}`);
   } catch (e) {
     gagal += 1;
-    console.log(`GAGAL   ${name}: ${e.message}`);
+    console.log(`GAGAL   ${name}: ${e.stack || e.message}`);
   }
 }
 await browser.close();

@@ -30,13 +30,19 @@ class SimpananGambar(private val folder: File, private val klien: OkHttpClient, 
 
   private val gembok = ConcurrentHashMap<String, Any>()
 
+  private fun namaDari(alamat: String) =
+    MessageDigest.getInstance("SHA-1").digest(alamat.toByteArray()).joinToString("") { "%02x".format(it) }
+
+  /** File yang sudah lengkap tersimpan, atau null. */
+  fun ada(alamat: String): File? = File(folder, namaDari(alamat)).takeIf { it.isFile }
+
   fun ambil(
     alamat: String,
     sejajar: Int,
     unduhan: Unduhan = Unduhan(),
     kemajuan: (terunduh: Long, total: Long) -> Unit = { _, _ -> },
   ): File {
-    val nama = MessageDigest.getInstance("SHA-1").digest(alamat.toByteArray()).joinToString("") { "%02x".format(it) }
+    val nama = namaDari(alamat)
     synchronized(gembok.getOrPut(nama) { Any() }) {
       val hasil = File(folder, nama)
       if (hasil.isFile) {

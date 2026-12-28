@@ -8,6 +8,7 @@ import VideoItem from './VideoItem';
 import { railBottom } from './layout';
 import { getActiveMedia, setActiveMedia } from '../../data/activeMedia';
 import { playlistCount } from '../../data/items';
+import { setCalm } from '../../data/network';
 import { usePlayersAllowed } from '../../data/playerGate';
 import { nextPart } from '../../data/playlist';
 import { useCollections } from '../../data/useCollections';
@@ -112,12 +113,30 @@ export default function VideoFeed({
     };
   }, [live]);
 
+  // Video yang ditonton didahulukan. Begitu cadangannya cukup (atau yang tampil gambar), awal video
+  // berikutnya diambil, supaya geseran berikutnya langsung tampil.
+  // `next` diisi layar penuh: part daftar putar berikutnya.
+  const [calmed, setCalmed] = useState(null);
+  const liveId = live?.id;
+  const onCalm = useCallback(
+    (calm, next) => setCalmed(calm ? { id: liveId, next } : null),
+    [liveId]
+  );
+  const playsRemote = live?.kind === 'video' && live.source === 'cloud';
+  const calm = !!live && (!playsRemote || calmed?.id === liveId);
+  const upNext = calmed?.next;
+  useEffect(() => {
+    if (!liveId) return undefined;
+    setCalm(calm, upNext || videos.slice(activeVideoIndex + 1, activeVideoIndex + 4));
+    return () => setCalm(true);
+  }, [liveId, calm, upNext, videos, activeVideoIndex]);
+
   // ---- Playlist (inside the playlist screen): jump to another part ---------
   // All parts are in the list there, so playing a part is just scrolling to it.
   const playPart = useCallback(
-    (_from, part) => {
+    (_from, part, animated = true) => {
       const at = videos.findIndex((v) => v.id === part.id);
-      if (at >= 0) flatListRef.current?.scrollToIndex({ index: at, animated: true });
+      if (at >= 0) flatListRef.current?.scrollToIndex({ index: at, animated });
     },
     [videos]
   );
@@ -184,6 +203,7 @@ export default function VideoFeed({
         }}
         onZoomLock={setZoomLock}
         onSeekLock={setSeekLock}
+        onCalm={onCalm}
         onScrubbing={setScrubbing}
         onPanel={setPanelOpen}
       />
@@ -198,6 +218,7 @@ export default function VideoFeed({
       focusMode,
       toggleFocus,
       playlistProps,
+      onCalm,
     ]
   );
 

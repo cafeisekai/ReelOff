@@ -26,7 +26,9 @@ import LicensesScreen from '../features/settings/LicensesScreen';
 import SettingsScreen from '../features/settings/SettingsScreen';
 import NotesScreen from '../features/update/NotesScreen';
 import UpdateHost from '../features/update/UpdateHost';
+import { DialogHost } from '../ui/dialog';
 import { FeedTheme, useTheme } from '../ui/theme';
+import { ToastHost } from '../ui/toast';
 
 const SCREENS = {
   search: SearchScreen,
@@ -143,6 +145,8 @@ export default function AppShell({ onRestored }) {
       <HistoryRecorder />
       <PrivacyGuard />
       <UpdateHost />
+      <DialogHost />
+      <ToastHost />
     </View>
   );
 }

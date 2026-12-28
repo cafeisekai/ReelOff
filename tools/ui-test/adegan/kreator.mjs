@@ -32,6 +32,16 @@ export default async ({ open, shot }) => {
     await page.waitForTimeout(900);
     await shot(page, `kreator-halaman-${theme}`);
     assert.equal(page.photos.filter((p) => p.endsWith('/asli')).length, 0);
+    // Tab pertamanya Pemeran; ketuk membuka halaman pemeran, yang tetap punya tab Semua.
+    assert.equal(await page.getByRole('tab', { name: 'Semua', exact: true }).count(), 0);
+    const cast = page.getByTestId('pemeran-kreator');
+    await cast.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await shot(page, `kreator-pemeran-${theme}`);
+    await cast.getByRole('button').first().click();
+    await page.getByRole('tab', { name: 'Semua', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Kembali', exact: true }).last().click();
+    await page.waitForTimeout(400);
     await page.getByLabel('Buka foto 1').click();
     await page.waitForTimeout(700);
     assert.deepEqual(

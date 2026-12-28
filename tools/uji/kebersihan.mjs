@@ -21,8 +21,12 @@ const find = (re, skip = () => false) =>
     );
 
 assert.deepEqual(find(/discord|pikpak/i), []);
+// Tidak ada tampilan bawaan Android: pakai ui/dialog, ui/toast, ui/Toggle, dan ui/Spinner.
 assert.deepEqual(
-  find(/ToastAndroid/, (f) => f === 'src/ui/toast.js'),
+  find(
+    /ToastAndroid|\bAlert\b|ActivityIndicator|<Switch|AlertDialog/,
+    (f) => f === 'src/ui/dialog.js'
+  ),
   []
 );
 assert.deepEqual(

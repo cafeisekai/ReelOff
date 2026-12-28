@@ -43,6 +43,7 @@ export const OVER = {
   chip: 'rgba(40,40,40,0.75)', // chip Layar penuh, tombol kaca
   shade0: 'rgba(0,0,0,0)', // gradasi di belakang keterangan
   shade1: 'rgba(0,0,0,0.55)',
+  toast: 'rgba(66,66,66,0.97)', // pesan singkat
   textShadow: 'rgba(0,0,0,0.6)',
   scrim: 'rgba(0,0,0,0.5)', // latar di belakang lembar bawah
   select: 'rgba(255,43,84,0.35)', // lapisan kartu terpilih

@@ -39,10 +39,18 @@ export const STATUS_TEXT = {
   cancelled: 'Dibatalkan',
 };
 
+/** Gagal karena jaringan (bukan ditolak server): layak dilanjutkan sendiri saat tersambung lagi. */
+export const isOffline = (error) =>
+  /jaringan|unable to resolve|failed to connect|timeout|timed out|reset|abort|unreachable/i.test(
+    error || ''
+  );
+
 /** Alasan gagal dengan kata-kata biasa (pesan asli mesin terlalu teknis untuk layar). */
 export function failureText(error) {
   if (/izin/i.test(error)) return 'Gagal · izin galeri ditolak';
-  if (/http|jaringan|network|fetch|connect/i.test(error)) return 'Gagal · periksa internet';
+  if (/penuh/i.test(error)) return 'Gagal · penyimpanan HP penuh';
+  if (isOffline(error) || /http|network|fetch|connect/i.test(error))
+    return 'Gagal · periksa internet';
   return 'Gagal · coba ulangi';
 }
 

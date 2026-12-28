@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import OriginalImage from './OriginalImage';
 import ZoomInfo from './ZoomInfo';
@@ -10,6 +10,7 @@ import { clearOriginalAction, setOriginalAction } from './originalBridge';
 import { useOriginal } from './useOriginal';
 import { isSaving } from '../../data/network';
 import Icon from '../../ui/Icon';
+import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
 import { OVER, SPACE } from '../../ui/tokens';
 
@@ -103,7 +104,7 @@ export default function ZoomPicture({
           )}
           {!previewLoaded && !previewFailed && (
             <View style={styles.center} pointerEvents="none">
-              <ActivityIndicator size="large" color={OVER.dim} />
+              <Spinner size={36} color={OVER.dim} />
             </View>
           )}
           {previewFailed && !asli.ready && (

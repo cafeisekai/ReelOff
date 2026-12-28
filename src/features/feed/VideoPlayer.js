@@ -1,12 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
-  Modal,
-  PanResponder,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -14,16 +11,20 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import FullscreenControls from './FullscreenControls';
+import Fullscreen from './Fullscreen';
 import { useHeartBurst } from './HeartBurst';
 import SeekBar, { SeekClock } from './SeekBar';
 import ZoomableView from './ZoomableView';
 import { chipTop } from './feedMath';
+import { neighbours } from './fullscreenMath';
+import { handOver, takeOver } from './handover';
 import { CHIP_HEIGHT, FIT_TOGGLE, RAIL_HEIGHT, RAIL_WIDTH, SHADOW, railBottom } from './layout';
 import { useVideoGestures } from './useVideoGestures';
+import { getActiveMedia, setActiveMedia } from '../../data/activeMedia';
 import { playlistCount } from '../../data/items';
 import { prepareStream } from '../../data/network';
 import Icon from '../../ui/Icon';
+import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
 import { OVER, RADIUS, SPACE } from '../../ui/tokens';
 
@@ -45,7 +46,11 @@ function PlayBadge() {
   );
 }
 
-const CONTROLS_HIDE_MS = 3000;
+const NONE = [];
+
+// Video ReelOFF alamatnya tetap, jadi bagian yang sudah termuat disimpan di HP.
+const sourceOf = (item) =>
+  item.source === 'cloud' ? { uri: item.uri, useCaching: true } : item.uri;
 
 /** Satu-satunya pemutar yang terpasang: video yang sedang tampil. */
 export default function VideoPlayer({
@@ -61,12 +66,17 @@ export default function VideoPlayer({
   playlist,
   onZoomLock,
   onSeekLock,
+  onCalm,
   scrub,
   setScrub,
   captionTop,
   panelOpen,
 }) {
   const isRemote = asset.source === 'cloud';
+  // Layar penuh: part daftar putar bisa berganti tanpa menutup layar penuh. `shown` = yang diputar.
+  const [part, setPart] = useState(null);
+  const [parts, setParts] = useState(NONE);
+  const shown = part || asset;
   const [contentFit, setContentFit] = useState(defaultFit);
   // Rasio di Pengaturan berubah (atau baru selesai dibaca): item yang sudah tampil ikut berubah.
   useEffect(() => {
@@ -78,19 +88,12 @@ export default function VideoPlayer({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isFastForwarding, setIsFastForwarding] = useState(false);
-  // Geser di bilah layar penuh.
-  const [isSeeking, setIsSeeking] = useState(false);
-  // Fullscreen is our own: the screen is rotated to landscape and the same
-  // player is shown in a Modal, so every gesture (swipe seek, tap, double tap,
-  // long press, seek bar) keeps working. The platform's native fullscreen is a
-  // separate window that our gesture layer cannot receive touches from.
+  // Fullscreen is our own: the screen is rotated to landscape and the same player is shown in a
+  // Modal (Fullscreen.js). The platform's native fullscreen is a separate window that our
+  // gesture layer cannot receive touches from.
   const [isFullscreen, setIsFullscreen] = useState(false);
   const isFullscreenRef = useRef(false);
-  // In fullscreen the exit button and the control panel fade out after a few seconds
-  // and come back whenever the screen is touched, so they never sit on top of the video.
-  const [controlsVisible, setControlsVisible] = useState(true);
-  const controlsOpacity = useRef(new Animated.Value(1)).current;
-  const controlsTimer = useRef(null);
+  const fullscreenEnded = useRef(null);
   const { width: windowWidth } = useWindowDimensions();
   // Real pixel size: from the media metadata when we have it, otherwise filled
   // in from the decoder once the video track is known.
@@ -99,19 +102,17 @@ export default function VideoPlayer({
   );
   const videoOpacity = useRef(new Animated.Value(0)).current;
   const progressInterval = useRef(null);
-  const resumeAfterSeek = useRef(false);
+  const [startAt] = useState(() => takeOver(asset.id));
+  const pendingStart = useRef(startAt);
 
   // A part of a split video does not loop: when it ends the next part follows (see
   // `handleEnded`). Everything else loops as before.
   const isPart = !!playlist?.autoNext && asset.partNo != null;
   const endedRef = useRef(null);
 
-  // Video ReelOFF alamatnya tetap, jadi bagian yang sudah termuat disimpan di HP.
-  const videoSource = asset.source === 'cloud' ? { uri: asset.uri, useCaching: true } : asset.uri;
-
   // useState: sekali saja, sebelum pemutar memuat alamatnya.
   const [stream] = useState(() => (isRemote ? prepareStream() : null));
-  const player = useVideoPlayer(videoSource, (p) => {
+  const player = useVideoPlayer(sourceOf(asset), (p) => {
     p.loop = !isPart;
     p.play();
 
@@ -120,8 +121,10 @@ export default function VideoPlayer({
     p.bufferOptions = isRemote
       ? {
           preferredForwardBufferDuration: stream.bufferSeconds,
-          minBufferForPlayback: 1.5,
-          prioritizeTimeOverSizeThreshold: true,
+          minBufferForPlayback: 1,
+          // Video berkualitas sangat tinggi dibatasi ukurannya, supaya memori HP aman.
+          maxBufferBytes: stream.bufferMb * 1024 * 1024,
+          prioritizeTimeOverSizeThreshold: false,
         }
       : {
           preferredForwardBufferDuration: 1, // Look ahead only 1s
@@ -138,6 +141,10 @@ export default function VideoPlayer({
       }
       if (payload.status === 'readyToPlay') {
         setIsBuffering(false);
+        if (pendingStart.current > 0) {
+          p.currentTime = pendingStart.current;
+          pendingStart.current = 0;
+        }
         // DISSOLVE IN: Fade the video layer in over the thumbnail for instant feel
         Animated.timing(videoOpacity, {
           toValue: 1,
@@ -173,6 +180,7 @@ export default function VideoPlayer({
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
   const handleEnded = async () => {
+    if (fullscreenEnded.current) return fullscreenEnded.current();
     const restart = () => {
       player.currentTime = 0;
       player.play();
@@ -185,13 +193,41 @@ export default function VideoPlayer({
   };
   endedRef.current = handleEnded;
 
+  // Di layar penuh, yang berikutnya adalah part daftar putar, bukan media berikutnya di feed.
+  const upNext = useMemo(() => {
+    const { index } = neighbours(parts, shown.id);
+    return index >= 0 ? parts.slice(index + 1, index + 4) : undefined;
+  }, [parts, shown.id]);
+
+  // Cadangan di depan sudah cukup? Setelah itu video berikutnya disiapkan (VideoFeed). Dua batas
+  // berbeda, supaya tidak bolak-balik.
+  const calmRef = useRef(null);
+  useEffect(() => {
+    if (!isRemote || !isActive) return undefined;
+    calmRef.current = null;
+    const check = () => {
+      const total = player.duration || 0;
+      const end = player.bufferedPosition ?? 0;
+      const ahead = end - (player.currentTime || 0);
+      const complete = total > 0 && end >= total - 0.5;
+      const calm =
+        complete || ahead >= (calmRef.current ? stream.calmSeconds / 2 : stream.calmSeconds);
+      if (calm === calmRef.current) return;
+      calmRef.current = calm;
+      onCalm?.(calm, upNext);
+    };
+    check();
+    const timer = setInterval(check, 1000);
+    return () => clearInterval(timer);
+  }, [isRemote, isActive, player, stream, onCalm, upNext]);
+
   const [burstHeart, heart] = useHeartBurst();
 
   // Progress tracking
   useEffect(() => {
     if (isActive && !isPausedByUser) {
       progressInterval.current = setInterval(() => {
-        if (player && !isSeeking) {
+        if (player) {
           setCurrentTime(player.currentTime || 0);
         }
       }, 100);
@@ -200,7 +236,7 @@ export default function VideoPlayer({
       };
     }
     return undefined;
-  }, [isActive, isPausedByUser, player, isSeeking]);
+  }, [isActive, isPausedByUser, player]);
 
   // PanResponders are created once, so they must read the latest values through
   // a ref instead of closing over the first render's (stale) state.
@@ -222,81 +258,56 @@ export default function VideoPlayer({
     burstHeart,
   });
 
-  // Bilah seek di layar penuh (perilaku 2.0: posisi langsung mengikuti jari).
-  const progressBarRef = useRef(null);
-  const seekToPosition = useCallback(
-    (pageX) => {
-      const total = latest.current.duration;
-      if (total <= 0) return;
-      progressBarRef.current?.measure((x, y, w, h, px) => {
-        if (!w) return;
-        const relativeX = Math.max(0, Math.min(pageX - px, w));
-        const seekTime = (relativeX / w) * total;
-        player.currentTime = seekTime;
-        setCurrentTime(seekTime);
-      });
-    },
-    [player]
-  );
-
-  const progressPanResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => {
-        setIsSeeking(true);
-        resumeAfterSeek.current = player.playing;
-        if (player.playing) player.pause();
-        seekToPosition(e.nativeEvent.pageX);
-      },
-      onPanResponderMove: (e) => {
-        seekToPosition(e.nativeEvent.pageX);
-      },
-      onPanResponderRelease: (e) => {
-        seekToPosition(e.nativeEvent.pageX);
-        setIsSeeking(false);
-        if (resumeAfterSeek.current) player.play();
-      },
-      onPanResponderTerminate: () => {
-        setIsSeeking(false);
-        if (resumeAfterSeek.current) player.play();
-      },
-    })
-  ).current;
-
-  const showControls = useCallback(() => {
-    setControlsVisible(true);
-    if (controlsTimer.current) clearTimeout(controlsTimer.current);
-    controlsTimer.current = setTimeout(() => setControlsVisible(false), CONTROLS_HIDE_MS);
-  }, []);
-
-  // Fullscreen controls stay up while paused or scrubbing, and fade out after a few
-  // idle seconds while playing.
-  const fsShown = controlsVisible || isPausedByUser;
+  // Daftar putar untuk layar penuh. Yang bukan video dilewati.
+  const playlistRef = useRef(playlist);
+  playlistRef.current = playlist;
   useEffect(() => {
-    Animated.timing(controlsOpacity, {
-      toValue: fsShown ? 1 : 0,
-      duration: 220,
-      useNativeDriver: true,
-    }).start();
-  }, [fsShown, controlsOpacity]);
+    const list = playlistRef.current;
+    if (!isFullscreen || !(list?.autoNext || playlistCount(asset) > 1)) return undefined;
+    let alive = true;
+    list
+      .fetchParts(asset)
+      .then((all) => {
+        const videos = all.filter((p) => p.kind === 'video');
+        if (alive && videos.length > 1) setParts(videos);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      setParts(NONE);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFullscreen, asset.id]);
 
+  // Yang habis diputar ditangani layar penuh atau handleEnded, bukan pengulangan bawaan pemutar.
   useEffect(() => {
-    if (!isFullscreen) {
-      if (controlsTimer.current) clearTimeout(controlsTimer.current);
-      return;
-    }
-    if (isSeeking) {
-      // Never fade the panel away under the finger while scrubbing.
-      if (controlsTimer.current) clearTimeout(controlsTimer.current);
-      setControlsVisible(true);
-    } else {
-      showControls();
-    }
-  }, [isFullscreen, isSeeking, showControls]);
+    player.loop = !isPart && !isFullscreen;
+  }, [player, isPart, isFullscreen]);
 
-  useEffect(() => () => controlsTimer.current && clearTimeout(controlsTimer.current), []);
+  const playPart = (next) => {
+    if (next.id === shown.id) return;
+    setPart(next.id === asset.id ? null : next);
+    setCurrentTime(0);
+    setDuration(0);
+    setPlayError(false);
+    setIsBuffering(isRemote);
+    setIsPausedByUser(false);
+    if (isRemote) prepareStream();
+    player
+      .replaceAsync(sourceOf(next))
+      .then(() => player.play())
+      .catch(() => setPlayError(true));
+  };
+
+  // Riwayat tontonan mencatat part yang benar-benar diputar.
+  useEffect(() => {
+    if (!part) return undefined;
+    const before = getActiveMedia();
+    setActiveMedia(part);
+    return () => {
+      if (getActiveMedia() === part) setActiveMedia(before);
+    };
+  }, [part]);
 
   const enterFullscreen = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -318,6 +329,7 @@ export default function VideoPlayer({
   };
 
   const exitFullscreen = async () => {
+    const at = player.currentTime || 0;
     isFullscreenRef.current = false;
     setIsFullscreen(false);
     StatusBar.setHidden(false);
@@ -326,6 +338,12 @@ export default function VideoPlayer({
     } catch (e) {
       console.warn('Could not rotate back to portrait:', e);
     }
+    if (!part) return;
+    // Ditutup di part lain: feed menyusul ke part itu, dan videonya lanjut dari posisi terakhir.
+    handOver(part.id, at);
+    player.pause();
+    if (playlist.onOpen) playlist.onOpen(part);
+    else playlist.playPart(asset, part, false);
   };
 
   // Never leave the phone stuck in landscape if this item goes away mid-fullscreen.
@@ -338,37 +356,13 @@ export default function VideoPlayer({
     };
   }, []);
 
-  const togglePlayback = () => {
-    Haptics.selectionAsync();
-    if (player.playing) {
-      player.pause();
-      setIsPausedByUser(true);
-    } else {
-      player.play();
-      setIsPausedByUser(false);
-    }
-    showControls();
-  };
-
-  const skipBy = (seconds) => {
-    Haptics.selectionAsync();
-    const total = latest.current.duration;
-    const next = Math.max(
-      0,
-      Math.min((player.currentTime || 0) + seconds, Math.max(0, total - 0.1))
-    );
-    player.currentTime = next;
-    setCurrentTime(next);
-    showControls();
-  };
-
   const toggleFit = (e) => {
     e.stopPropagation();
     setContentFit((prev) => (prev === 'cover' ? 'contain' : 'cover'));
   };
 
   const fullscreenChip =
-    isActive && !focusMode && !isFullscreen && !scrub && !panelOpen && contentFit === 'contain'
+    isActive && !focusMode && !scrub && !panelOpen && contentFit === 'contain'
       ? chipTop({
           pageW: windowWidth,
           pageH: feedHeight,
@@ -380,32 +374,79 @@ export default function VideoPlayer({
       : null;
   const hasBox = !!playlist && playlistCount(asset) > 1;
 
-  const body = (
-    <View style={[styles.fill, isFullscreen && styles.fullscreen]}>
+  const picture = (fit) => (
+    <Animated.View style={[styles.video, { opacity: videoOpacity }]}>
+      <VideoView
+        style={styles.video}
+        player={player}
+        showsControls={false}
+        nativeControls={false}
+        contentFit={fit}
+        fullscreenOptions={{ enable: false }}
+      />
+    </Animated.View>
+  );
+
+  const status = (
+    <>
+      {isRemote && isBuffering && !playError && (
+        <View style={styles.center} pointerEvents="none">
+          <Spinner size={36} color={OVER.dim} />
+        </View>
+      )}
+
+      {playError && (
+        <View style={styles.center} pointerEvents="none">
+          <Icon name="cloud-off" size={42} color={OVER.dim} />
+          <Txt kind="caption" color={OVER.dim} style={styles.errorText}>
+            {isRemote
+              ? 'Video gagal diputar.\nPeriksa internet, lalu segarkan.'
+              : 'Video gagal diputar.\nFile mungkin sudah dipindah atau dihapus.'}
+          </Txt>
+        </View>
+      )}
+    </>
+  );
+
+  // Fullscreen moves the picture into a Modal; the feed slot stays black.
+  if (isFullscreen) {
+    return (
+      <>
+        <View style={styles.placeholder} />
+        <Fullscreen
+          player={player}
+          item={shown}
+          parts={parts}
+          duration={duration}
+          currentTime={currentTime}
+          setCurrentTime={setCurrentTime}
+          paused={isPausedByUser}
+          setPaused={setIsPausedByUser}
+          fast={playbackSpeed}
+          getParts={playlist?.fetchParts}
+          renderPicture={picture}
+          onPart={playPart}
+          onExit={exitFullscreen}
+          endedRef={fullscreenEnded}>
+          {status}
+        </Fullscreen>
+      </>
+    );
+  }
+
+  return (
+    <View style={styles.fill}>
       {/* Pinch to zoom the picture (the buttons, caption and seek bar stay where they are). */}
       <ZoomableView
         style={StyleSheet.absoluteFill}
         resetKey={isActive}
         onLockChange={onZoomLock}
         natural={{ w: asset.width, h: asset.height }}>
-        <Animated.View style={[styles.video, { opacity: videoOpacity }]}>
-          <VideoView
-            style={styles.video}
-            player={player}
-            showsControls={false}
-            nativeControls={false}
-            // Fullscreen always shows the whole picture (no cropping).
-            contentFit={isFullscreen ? 'contain' : contentFit}
-            fullscreenOptions={{ enable: false }}
-          />
-        </Animated.View>
+        {picture(contentFit)}
 
         {/* Full-screen gestures: swipe left/right = seek, tap = pause, double tap = like,
           hold = focus mode (hide/show buttons). They all keep working in focus mode. */}
-        <View
-          style={StyleSheet.absoluteFill}
-          onTouchStart={isFullscreen ? showControls : undefined}
-          {...swipeHandlers}>
+        <View style={StyleSheet.absoluteFill} {...swipeHandlers}>
           <Pressable testID="video" style={StyleSheet.absoluteFill} {...pressHandlers}>
             {isFastForwarding && (
               <View style={styles.fastForward} pointerEvents="none">
@@ -417,18 +458,13 @@ export default function VideoPlayer({
             {isPausedByUser && isActive && !focusMode && !scrub && (
               <View style={styles.pauseOverlay}>
                 <PlayBadge />
-                {!isFullscreen && (
-                  <Pressable
-                    accessibilityLabel="Ganti rasio"
-                    style={[
-                      styles.fitToggle,
-                      { bottom: railBottom(hasBox) + RAIL_HEIGHT + SPACE.m },
-                    ]}
-                    hitSlop={8}
-                    onPress={toggleFit}>
-                    <Icon name="proportions" size={22} color={OVER.white} />
-                  </Pressable>
-                )}
+                <Pressable
+                  accessibilityLabel="Ganti rasio"
+                  style={[styles.fitToggle, { bottom: railBottom(hasBox) + RAIL_HEIGHT + SPACE.m }]}
+                  hitSlop={8}
+                  onPress={toggleFit}>
+                  <Icon name="proportions" size={22} color={OVER.white} />
+                </Pressable>
               </View>
             )}
           </Pressable>
@@ -450,91 +486,29 @@ export default function VideoPlayer({
         </View>
       )}
 
-      {!isFullscreen && (
-        <SeekBar
-          player={player}
-          duration={duration}
-          currentTime={currentTime}
-          scrub={scrub}
-          setScrub={(value) => {
-            if (!value) setCurrentTime(player.currentTime || 0);
-            setScrub(value);
-          }}
-          onLockChange={onSeekLock}
-        />
-      )}
+      <SeekBar
+        player={player}
+        duration={duration}
+        currentTime={currentTime}
+        scrub={scrub}
+        setScrub={(value) => {
+          if (!value) setCurrentTime(player.currentTime || 0);
+          setScrub(value);
+        }}
+        onLockChange={onSeekLock}
+      />
 
-      {isFullscreen && (
-        <FullscreenControls
-          opacity={controlsOpacity}
-          shown={fsShown}
-          hideButtons={focusMode}
-          onExit={exitFullscreen}
-          onTouch={showControls}
-          onSkip={skipBy}
-          onTogglePlay={togglePlayback}
-          paused={isPausedByUser}
-          currentTime={currentTime}
-          duration={duration}
-          isSeeking={isSeeking}
-          barRef={progressBarRef}
-          barHandlers={progressPanResponder.panHandlers}
-        />
-      )}
+      {scrub && <SeekClock target={scrub.target} duration={duration} style={styles.clockBottom} />}
 
-      {scrub && (
-        <SeekClock
-          target={scrub.target}
-          duration={duration}
-          style={isFullscreen ? styles.clockMiddle : styles.clockBottom}
-        />
-      )}
-
-      {isRemote && isBuffering && !playError && (
-        <View style={styles.center} pointerEvents="none">
-          <ActivityIndicator size="large" color={OVER.dim} />
-        </View>
-      )}
-
-      {playError && (
-        <View style={styles.center} pointerEvents="none">
-          <Icon name="cloud-off" size={42} color={OVER.dim} />
-          <Txt kind="caption" color={OVER.dim} style={styles.errorText}>
-            {isRemote
-              ? 'Video gagal diputar.\nPeriksa internet, lalu segarkan.'
-              : 'Video gagal diputar.\nFile mungkin sudah dipindah atau dihapus.'}
-          </Txt>
-        </View>
-      )}
+      {status}
 
       {heart}
     </View>
   );
-
-  // Fullscreen moves the whole player UI into a Modal; the feed slot stays black.
-  if (isFullscreen) {
-    return (
-      <>
-        <View style={styles.placeholder} />
-        <Modal
-          visible
-          animationType="none"
-          transparent={false}
-          statusBarTranslucent
-          navigationBarTranslucent
-          supportedOrientations={['landscape', 'landscape-left', 'landscape-right']}
-          onRequestClose={exitFullscreen}>
-          {body}
-        </Modal>
-      </>
-    );
-  }
-  return body;
 }
 
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
-  fullscreen: { flex: 1, backgroundColor: OVER.black },
   placeholder: { ...StyleSheet.absoluteFillObject, backgroundColor: OVER.black },
   video: { width: '100%', height: '100%' },
   center: {
@@ -584,7 +558,6 @@ const styles = StyleSheet.create({
     backgroundColor: OVER.chip,
   },
   clockBottom: { bottom: 40 },
-  clockMiddle: { top: '42%' },
   fastForward: {
     position: 'absolute',
     right: 30,

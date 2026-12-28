@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import Icon from './Icon';
+import Spinner from './Spinner';
 import Txt from './Txt';
 import { useTheme } from './theme';
 import { OVER, RADIUS, SIZE, SPACE } from './tokens';
@@ -31,7 +32,7 @@ export default function Empty({ icon, title, text, action, onAction, loading }) 
   return (
     <View style={styles.wrap}>
       {loading ? (
-        <ActivityIndicator size="large" color={c.muted} />
+        <Spinner size={36} color={c.muted} />
       ) : (
         icon && <Icon name={icon} size={56} color="muted" />
       )}
