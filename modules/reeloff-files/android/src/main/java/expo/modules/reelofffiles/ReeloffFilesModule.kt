@@ -69,6 +69,12 @@ class ReeloffFilesModule : Module() {
       Pemanas.ganti(alamat.zip(isi) { a, b -> Pemanas.Tugas(a, b.toLong()) }, sambungan)
     }
 
+    // Lebar 1 cm di layar ini, dalam dp.
+    Function("dpPerCm") {
+      val m = context.resources.displayMetrics
+      (m.xdpi / 2.54f / m.density).toDouble()
+    }
+
     // False selama video yang ditonton masih mengejar cadangannya: unduhan mengalah.
     Function("setRoom") { cukup: Boolean -> lega = cukup }
 

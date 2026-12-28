@@ -16,6 +16,10 @@ Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis 
 - Mode turbo di Pengaturan: 24 sambungan, cadangan dua menit, tiga video berikutnya disiapkan.
 - Halaman Kreator: tab Pemeran, Video, dan Gambar.
 - Dialog, pesan singkat, sakelar, dan lingkaran memuat bawaan Android diganti gaya ReelOFF.
+- Layar penuh baru (`Fullscreen.js`): ketuk hanya menampilkan kontrol, seek 10 detik per cm, tahan
+  2 detik di sisi kanan atau kiri untuk kecepatan 0,25x sampai 4x, kunci layar, tombol sebelumnya dan
+  berikutnya, panel daftar putar, dan panel pintasan yang berlaku selama layar penuh dibuka.
+- Keluar dari layar penuh di part lain membuka part itu dan melanjutkan posisinya.
 - Unduhan 3.4 yang masih dijeda diulang dari awal, karena bentuk potongannya lain.
 
 ## 3.4.0

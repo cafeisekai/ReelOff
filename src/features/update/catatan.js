@@ -3,6 +3,7 @@ export default {
   version: '3.5.0',
   items: [
     ['Video lebih cepat mulai', 'Video berikutnya sudah disiapkan sebelum kamu menggeser.'],
+    ['Layar penuh baru', 'Tahan sisi layar untuk kecepatan, kunci layar, dan daftar putar.'],
     [
       'Unduhan lebih kencang',
       'Tetap jalan saat layar mati, dan lanjut sendiri bila internet putus.',
