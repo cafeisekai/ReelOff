@@ -21,7 +21,7 @@ const AUTO_ORIGINAL_SCALE = 1.5;
  * One picture that can be pinched and dragged, at two quality levels: the feed shows a light
  * preview; the original (full resolution, up to 16K) is loaded when the HD button is used or the
  * picture is zoomed in, and replaces the preview once it has arrived. `image` is
- * { uri, posterUri, width, height, filename }. While the picture is the one being looked at
+ * { uri, posterUri, width, height, filename }. `onPress(event, zoom)`: `zoom` = ref ZoomableView. While the picture is the one being looked at
  * (`selected` and `active`), its HD action is available to the buttons (originalBridge).
  */
 export default function ZoomPicture({
@@ -83,7 +83,7 @@ export default function ZoomPicture({
         }}>
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onPress}
+          onPress={(e) => onPress?.(e, asli.zoom.ref.current)}
           onLongPress={onLongPress}
           delayLongPress={400}>
           <Image

@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import { Animated, PanResponder, PixelRatio, StyleSheet, View } from 'react-native';
 
-import { alignToPixel, fitScale, snapToPixel, zoomLimit } from './zoomMath';
+import { QUICK_ZOOM, alignToPixel, fitScale, focusOn, snapToPixel, zoomLimit } from './zoomMath';
 
 const MIN_SCALE = 0.75; // a little rubber band below 1; it springs back on release
 const ZOOMED = 1.05; // above this the picture counts as zoomed in
@@ -23,9 +23,11 @@ const middle = (t) => ({ x: (t[0].pageX + t[1].pageX) / 2, y: (t[0].pageY + t[1]
  * Taps still reach the children: only two-finger gestures, and one-finger drags while
  * zoomed, are taken over.
  *
- * `exact` = `natural` is the real file on screen: zooming then stops at exactly 1:1, and near it
+ * `exact` = `natural` is the real file on screen: zooming then stops at 150%, and near 1:1
  * the picture is lined up with the pixels of the screen. `onZoom(percent, zoomed)` reports the
- * zoom while it changes (100 = 1:1). The ref offers zoomTo(scale), or zoomTo('pixel') for 1:1.
+ * zoom while it changes (100 = 1:1). The ref offers zoomTo(scale), zoomTo('pixel')
+ * for 1:1, and quick(pageX, pageY) for a double tap: 75% closer at that point, or back to normal from
+ * any zoom.
  */
 export default function ZoomableView({
   ref,
@@ -145,6 +147,16 @@ export default function ZoomableView({
         if (s <= ZOOMED) animate(1, 0, 0, 220);
         else animate(...toPixel(s, ...limit(s, (st.x * s) / st.s, (st.y * s) / st.s)), 260);
         lock(s > ZOOMED);
+      }),
+    quick: (pageX, pageY) =>
+      measure(() => {
+        const out = st.s > ZOOMED;
+        const s = out ? 1 : QUICK_ZOOM;
+        const x = pageX - st.ox + st.w / 2;
+        const y = pageY - st.oy + st.h / 2;
+        animate(s, ...limit(s, focusOn(x, st.w, s), focusOn(y, st.h, s)), 220);
+        lock(!out);
+        scaleCb.current?.(s);
       }),
   }));
 

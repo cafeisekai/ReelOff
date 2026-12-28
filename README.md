@@ -108,7 +108,8 @@ Catatan: riwayat tontonan tidak ikut dalam file cadangan.
 | :--------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
 | Geser atas / bawah                                         | Pindah ke media berikutnya atau sebelumnya                                                                                                  |
 | Ketuk sekali pada video                                    | Jeda atau lanjut                                                                                                                            |
-| Ketuk dua kali                                             | Suka, dengan animasi hati                                                                                                                   |
+| Ketuk dua kali pada video                                  | Suka, dengan animasi hati                                                                                                                   |
+| Ketuk dua kali pada gambar                                 | Zoom 75% di titik itu. Ketuk dua kali lagi untuk kembali                                                                                    |
 | Tahan di kiri atau tengah layar (sekitar 0,4 detik)        | Mode fokus: tombol hilang. Tahan lagi untuk memunculkannya                                                                                  |
 | Tahan di seperempat kanan layar, saat video sedang diputar | Maju cepat selama ditahan. Kecepatannya diatur di Pengaturan                                                                                |
 | Geser kiri / kanan di video                                | Maju atau mundur. Satu usapan selebar layar sekitar 90 detik, atau seluruh video kalau lebih pendek. Posisi baru dipakai saat jari diangkat |

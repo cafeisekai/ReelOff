@@ -16,7 +16,7 @@ export default async ({ open, shot }) => {
 
     const box = page.getByLabel('Kotak cari');
     await box.fill('#lala');
-    await page.getByText('Nama lain: Lala').waitFor();
+    await page.getByText('@Lala').waitFor();
     await box.fill('#a');
     await page.waitForTimeout(700);
     await box.evaluate((el) => el.blur());
@@ -26,7 +26,7 @@ export default async ({ open, shot }) => {
 
     // Hanya versi kecil dan sedang yang diminta sebelum foto diketuk.
     await page.getByRole('button', { name: /^Pemeran A, / }).click();
-    await page.getByText('Nama lain: Lala, Lili').waitFor();
+    await page.getByText('@Lala @Lili').waitFor();
     await page.waitForTimeout(900);
     await shot(page, `pemeran-halaman-${theme}`);
     assert.ok(page.photos.includes('foto1/sedang'));
@@ -42,7 +42,7 @@ export default async ({ open, shot }) => {
     );
     await shot(page, `pemeran-asli-${theme}`);
     await page.getByRole('button', { name: 'Kembali', exact: true }).last().click();
-    await page.getByText('Nama lain: Lala, Lili').waitFor();
+    await page.getByText('@Lala @Lili').waitFor();
     await page.context().close();
   }
 
@@ -51,7 +51,7 @@ export default async ({ open, shot }) => {
   let page = await open({ first: 'm001' });
   await shot(page, 'pemeran-keterangan');
   await page.getByRole('link', { name: '#Pemeran A' }).first().click();
-  await page.getByText('Nama lain: Lala, Lili').waitFor();
+  await page.getByText('@Lala @Lili').waitFor();
   await page.context().close();
   page = await open({ first: 'm004' });
   await page.getByRole('button', { name: '… lainnya' }).first().click();
@@ -72,7 +72,7 @@ export default async ({ open, shot }) => {
   await page.getByLabel('Cari', { exact: true }).first().click();
   await page.getByRole('button', { name: /^Pemeran A, / }).click();
   await page.waitForTimeout(700);
-  assert.equal(await page.getByText('Nama lain', { exact: false }).count(), 0);
+  assert.equal(await page.getByText('@', { exact: false }).count(), 0);
   assert.equal(page.photos.length, 0);
   await shot(page, 'pemeran-server-lama');
 };

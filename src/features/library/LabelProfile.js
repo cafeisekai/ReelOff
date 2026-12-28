@@ -93,7 +93,7 @@ export default function LabelProfile({ label, name, media, cast, square, picture
           <>
             {person.alias.length > 0 && (
               <Txt kind="caption" color="muted" style={styles.center}>
-                Nama lain: {person.alias.join(', ')}
+                {person.alias.map((a) => `@${a}`).join(' ')}
               </Txt>
             )}
             {!!person.bio && (
