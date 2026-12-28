@@ -5,13 +5,13 @@ import { PanResponder } from 'react-native';
 import { cmWidth, holdMove, holdStart, swipeTarget } from './fullscreenMath';
 import Files from '../../data/files';
 
-const HOLD_MS = 2000;
+const HOLD_MS = 1200;
 const TAP_MS = 600;
 const SLOP = 12;
 
 /**
  * Gestur layar penuh. Ketuk = kontrol tampil atau sembunyi (tidak pernah menjeda), geser mendatar =
- * seek 10 detik per cm, tahan 2 detik di sisi kanan atau kiri = percepat atau perlambat; selama
+ * seek 10 detik per cm, tahan 1,2 detik di sisi kanan atau kiri = percepat atau perlambat; selama
  * ditahan, geser jari memilih kecepatan lain.
  */
 export function useFullscreenGestures(options) {

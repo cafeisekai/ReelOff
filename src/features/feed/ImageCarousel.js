@@ -157,8 +157,9 @@ function Page({
 }
 
 /**
- * Swipe sideways through the images of one post. The taps (like, fit toggle, focus mode)
- * are handled by the caller through `onPress` / `onLongPress`, which receive the event.
+ * Swipe sideways through the images of one post. The taps (zoom, fit toggle, focus mode)
+ * are handled by the caller through `onPress` / `onLongPress`, which receive the event
+ * and, for a press, the zoom of the picture that was tapped.
  */
 export default function ImageCarousel({
   images,

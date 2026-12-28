@@ -110,7 +110,6 @@ export default function VideoItem({
         <ImageItem
           asset={asset}
           defaultFit={defaultFit}
-          onDoubleTapLike={onDoubleTapLike}
           onToggleFocus={onToggleFocus}
           isActive={isActive}
           onSlideChange={onSlideChange}

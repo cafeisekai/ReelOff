@@ -8,8 +8,10 @@ import {
   previewFor,
 } from '../../src/features/feed/imageTiers.js';
 import {
+  QUICK_ZOOM,
   alignToPixel,
   fitScale,
+  focusOn,
   snapToPixel,
   zoomLimit,
 } from '../../src/features/feed/zoomMath.js';
@@ -20,19 +22,26 @@ const W = 1220 / D;
 const H = 2712 / D;
 const limitFor = (w, h, cover) => zoomLimit(fitScale(w, h, W, H, D, cover), true);
 
-// Batas zoom versi asli tepat 1:1.
-near(limitFor(4320, 7680), 4320 / 1220);
-near(limitFor(7680, 4320), 7680 / 1220);
-near(limitFor(15360, 8640), 15360 / 1220);
-near(limitFor(16384, 16384), 16384 / 1220);
-near(limitFor(30000, 4000), 30000 / 1220); // panorama: tidak dibatasi 16x
-near(limitFor(7680, 4320, true), Math.max(3, 4320 / 2712));
+// Batas zoom versi asli 150% dari 1:1.
+near(limitFor(4320, 7680), (4320 * 1.5) / 1220);
+near(limitFor(7680, 4320), (7680 * 1.5) / 1220);
+near(limitFor(15360, 8640), (15360 * 1.5) / 1220);
+near(limitFor(16384, 16384), (16384 * 1.5) / 1220);
+near(limitFor(30000, 4000), (30000 * 1.5) / 1220); // panorama: tidak dibatasi 16x
+near(limitFor(7680, 4320, true), Math.max(3, (4320 * 1.5) / 2712));
 assert.equal(limitFor(1000, 1500), 3, 'gambar kecil tetap bisa diperbesar');
 // Video dan pratinjau: seperti sebelumnya.
 assert.equal(zoomLimit(0, true), 4);
 assert.equal(zoomLimit(fitScale(1600, 900, W, H, D), false), 4);
 assert.equal(zoomLimit(1 / 40, false), 16);
 assert.equal(fitScale(undefined, 10, W, H, D), 0);
+
+// Ketuk dua kali: titik yang diketuk tetap di tempatnya.
+assert.equal(QUICK_ZOOM, 1.75);
+for (const at of [0, 100, 206, 412]) {
+  const t = focusOn(at, 412, QUICK_ZOOM);
+  near((at - 206) * QUICK_ZOOM + 206 + t, at);
+}
 
 // Mendekati 1:1 dibulatkan, selain itu dibiarkan.
 assert.equal(snapToPixel(9.8, 0.1), 1 / 0.1);

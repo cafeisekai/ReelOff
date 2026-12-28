@@ -67,16 +67,16 @@ export default async ({ open, shot }) => {
   const moved = (await video(page, 'currentTime')) - before;
   assert.ok(moved > 18 && moved < 23, `2 cm = 20 detik, ternyata ${moved}`);
 
-  // Tahan 2 detik: kanan cepat, kiri lambat; dilepas kembali normal.
+  // Tahan 1,2 detik: kanan cepat, kiri lambat; dilepas kembali normal.
   for (const [x, rate, name] of [
     [760, 1.5, 'cepat'],
     [150, 0.5, 'lambat'],
   ]) {
     await page.mouse.move(x, 200);
     await page.mouse.down();
-    await wait(page, 1500);
+    await wait(page, 900);
     assert.equal(await page.getByTestId('fs-kecepatan').count(), 0);
-    await wait(page, 800);
+    await wait(page, 500);
     assert.equal(await video(page, 'playbackRate'), rate);
     await page.mouse.move(x + 74, 200, { steps: 3 });
     await wait(page, 200);

@@ -2,15 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useHeartBurst } from './HeartBurst';
 import ImageCarousel from './ImageCarousel';
 import ZoomPicture from './ZoomPicture';
 
-// Still image: double-tap to like, long-press to hide UI.
+// Gambar: ketuk = ganti rasio, ketuk dua kali = zoom cepat (atau kembali), tahan = mode fokus.
 export default function ImageItem({
   asset,
   defaultFit,
-  onDoubleTapLike,
   onToggleFocus,
   isActive,
   onSlideChange,
@@ -23,17 +21,15 @@ export default function ImageItem({
   }, [defaultFit]);
   // The pictures of a carousel; of one post.
   const images = asset.images;
-  const [burstHeart, heart] = useHeartBurst();
   const lastTap = useRef(null);
 
-  const handleTap = (e) => {
+  const handleTap = (e, zoom) => {
     const now = Date.now();
-    const { locationX, locationY } = e.nativeEvent;
+    const { pageX, pageY } = e.nativeEvent;
     if (lastTap.current && now - lastTap.current < 300) {
       lastTap.current = null;
-      onDoubleTapLike();
-      burstHeart(locationX, locationY);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      zoom?.quick(pageX, pageY);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } else {
       lastTap.current = now;
       setTimeout(() => {
@@ -73,7 +69,6 @@ export default function ImageItem({
           onLockChange={onZoomLock}
         />
       )}
-      {heart}
     </View>
   );
 }

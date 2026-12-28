@@ -42,7 +42,7 @@ export default function LabelList({ labels, all, onPick, empty, bottomSpace }) {
             <Txt numberOfLines={1}>{labelText(item.type, item.name)}</Txt>
             {!!item.alias && (
               <Txt kind="caption" color="muted" numberOfLines={1}>
-                Nama lain: {item.alias}
+                @{item.alias}
               </Txt>
             )}
           </View>

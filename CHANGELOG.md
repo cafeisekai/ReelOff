@@ -3,6 +3,14 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.5.1
+
+- Ketuk dua kali pada gambar kini zoom 75% di titik yang diketuk, dan kembali ke ukuran awal dari
+  zoom berapa pun. Menyukai gambar lewat tombol hati. Video tetap seperti semula.
+- Gambar versi asli bisa diperbesar sampai 150% (sebelumnya berhenti di 1:1).
+- Layar penuh: menahan layar untuk kecepatan cukup 1,2 detik.
+- Nama lain Pemeran dan Kreator ditulis @nama.
+
 ## 3.5.0
 
 - Awal video berikutnya disiapkan begitu video yang ditonton punya cadangan cukup (`Pemanas.kt`):

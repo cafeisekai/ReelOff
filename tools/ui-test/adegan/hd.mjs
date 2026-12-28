@@ -42,4 +42,25 @@ export default async ({ open, shot }) => {
   assert.equal(await page.getByLabel('Zoom 1 banding 1').count(), 0);
   await shot(page, 'hd-siap');
   await page.context().close();
+
+  // Ketuk dua kali: 75% lebih besar di titik itu, lalu kembali. Tidak menyukai gambarnya.
+  page = await open({ first: 'm003', sync: resize('m003', 2600, 4000) });
+  const twice = async (x, y) => {
+    await page.mouse.click(x, y, { clickCount: 2, delay: 20 });
+    await page.waitForTimeout(700);
+  };
+  await twice(120, 300);
+  assert.ok(Math.abs((await scaleOf(page)) - 1.75) < 0.01, `${await scaleOf(page)}`);
+  await shot(page, 'hd-ketuk-dua-kali');
+  await twice(250, 500);
+  assert.ok(Math.abs((await scaleOf(page)) - 1) < 0.01);
+  assert.equal(await page.getByRole('tab', { name: 'Disukai' }).getByTestId('dot').count(), 0);
+  // Dari zoom berapa pun kembali ke ukuran awal.
+  await twice(120, 300);
+  await page.getByLabel('Zoom 1 banding 1').click();
+  await page.waitForTimeout(700);
+  assert.ok((await scaleOf(page)) > 3);
+  await twice(200, 400);
+  assert.ok(Math.abs((await scaleOf(page)) - 1) < 0.01);
+  await page.context().close();
 };
