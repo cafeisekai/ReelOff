@@ -22,3 +22,18 @@ index 7e213f77a03a743097b77f4398ed96ea8bd98927..88bc56c725fc8b1d20681d2e0130da4d
    } else {
      DefaultDataSource.Factory(context)
    }
+diff --git a/android/src/main/java/expo/modules/video/player/VideoPlayerLoadControl.kt b/android/src/main/java/expo/modules/video/player/VideoPlayerLoadControl.kt
+index 4ffe72b..4fee16d 100644
+--- a/android/src/main/java/expo/modules/video/player/VideoPlayerLoadControl.kt
++++ b/android/src/main/java/expo/modules/video/player/VideoPlayerLoadControl.kt
+@@ -50,7 +50,9 @@ class VideoPlayerLoadControl : DefaultLoadControl() {
+       (bufferOptions.minBufferForPlayback * 1000).toLong()
+     }
+     bufferForPlaybackMs = safeBufferForPlayback
+-    bufferForPlaybackAfterRebufferMs = safeBufferForPlayback
++    // ReelOFF: sesudah macet, tunggu cadangan yang cukup supaya tidak macet berulang. Video lokal
++    // (cadangannya hanya 1 detik) tidak berubah.
++    bufferForPlaybackAfterRebufferMs = if (targetBufferMs >= 8000) maxOf(safeBufferForPlayback, 3500L) else safeBufferForPlayback
+ 
+     updateAllocator()
+   }

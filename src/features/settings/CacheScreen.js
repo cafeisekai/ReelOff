@@ -25,10 +25,17 @@ const LIMITS = [
 const IMAGE_CACHE = 'image_manager_disk_cache';
 // File gambar asli dari tombol HD (SimpananGambar.kt).
 const ORIGINAL_CACHE = 'gambar-asli';
+// Indeks video (GudangIndeks.kt), terpisah dari cache expo-video.
+const INDEX_CACHE = 'indeks-video';
 
-function videoSize() {
+const dirSize = (name) => {
+  const cache = decodeURIComponent((Paths.cache.uri || Paths.cache).replace(/^file:\/\//, ''));
+  return Files.dirSize(`${cache.replace(/\/$/, '')}/${name}`);
+};
+
+async function videoSize() {
   try {
-    return getCurrentVideoCacheSize();
+    return getCurrentVideoCacheSize() + (await dirSize(INDEX_CACHE).catch(() => 0));
   } catch (_) {
     return null;
   }
@@ -36,11 +43,10 @@ function videoSize() {
 
 async function imageSize() {
   try {
-    const cache = decodeURIComponent(
-      (Paths.cache.uri || Paths.cache).replace(/^file:\/\//, '')
-    ).replace(/\/$/, '');
-    const parts = [IMAGE_CACHE, ORIGINAL_CACHE].map((name) => Files.dirSize(`${cache}/${name}`));
-    return (await Promise.all(parts)).reduce((a, b) => a + b, 0);
+    return (await Promise.all([IMAGE_CACHE, ORIGINAL_CACHE].map(dirSize))).reduce(
+      (a, b) => a + b,
+      0
+    );
   } catch (_) {
     return null;
   }
@@ -56,7 +62,7 @@ export default function CacheScreen() {
   const [message, setMessage] = useState('');
 
   const measure = useCallback(
-    async () => setSizes({ video: videoSize(), image: await imageSize() }),
+    async () => setSizes({ video: await videoSize(), image: await imageSize() }),
     []
   );
   useEffect(() => {
@@ -88,6 +94,7 @@ export default function CacheScreen() {
     run(
       async () => {
         await withoutPlayers(clearVideoCacheAsync);
+        await Files?.clearIndexes?.();
         await Image.clearDiskCache();
         await Image.clearMemoryCache();
         await Files?.clearOriginals?.();

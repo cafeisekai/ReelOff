@@ -225,6 +225,10 @@ export function mergeOrder(previous, ids, rand = Math.random) {
   return [...kept, ...added];
 }
 
+/** Memindahkan `id` ke depan bila ada di daftar. */
+export const putFirst = (ids, id) =>
+  ids.includes(id) ? [id, ...ids.filter((x) => x !== id)] : ids;
+
 // Di layar: character = "Pemeran", actor = "Kreator".
 export const LABEL_TYPES = ['country', 'character', 'actor', 'tag'];
 export const MEDIA_TYPES = ['video', 'gif', 'image'];

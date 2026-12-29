@@ -52,6 +52,8 @@ class UnduhSejajar(
   private val mulai: Long,
   private val panjang: Long, // -1 = sampai akhir file
   private val jumlah: Int,
+  /** Selama ini (ms) gangguan jaringan ditunggu dan dicoba terus, bukan dilaporkan gagal. */
+  private val sabar: Long = 0,
 ) : Closeable {
   private class Potongan(val awal: Long, ukuran: Int) {
     val isi = ByteArray(ukuran)
@@ -75,10 +77,15 @@ class UnduhSejajar(
   private var tutup = false
   private var alamatAkhir = alamat
   private var haus = true // pemutar sedang menunggu isi
+  @Volatile private var maju = System.nanoTime() // kapan terakhir ada isi yang datang
   private var laju = 0.0 // byte per detik satu sambungan
 
   /** Byte yang akan diberikan, diketahui setelah [buka]. */
   var sisa = 0L
+    private set
+
+  /** Ukuran seluruh file, diketahui setelah [buka]. */
+  var ukuranFile = 0L
     private set
 
   /** False bila server tidak mendukung pengambilan per bagian: pakai cara biasa. */
@@ -94,8 +101,8 @@ class UnduhSejajar(
         r.close()
         return false
       }
-      val ukuranFile = total.groupValues[3].toLong()
       synchronized(gembok) {
+        ukuranFile = total.groupValues[3].toLong()
         akhir = if (panjang < 0) ukuranFile else min(ukuranFile, mulai + panjang)
         sisa = akhir - mulai
         alamatAkhir = r.request.url.toString()
@@ -119,6 +126,7 @@ class UnduhSejajar(
   private fun bukaDikenal(t: AlamatIa.Tujuan): Boolean = synchronized(gembok) {
     akhir = if (panjang < 0) t.total else min(t.total, mulai + panjang)
     sisa = akhir - mulai
+    ukuranFile = t.total
     alamatAkhir = t.url
     berikut = mulai
     aktif = jumlah
@@ -212,6 +220,7 @@ class UnduhSejajar(
     }
     val ukuran = min(akhir - berikut, besar).toInt()
     nomor++
+    maju = System.nanoTime()
     Potongan(berikut, ukuran).also {
       jendela.addLast(it)
       berikut += ukuran
@@ -278,8 +287,10 @@ class UnduhSejajar(
       } catch (e: IOException) {
         synchronized(gembok) { if (tutup) throw e }
         if (p.terisi >= p.ukuran) return // sudah diambil alih
-        if (++coba > ULANG) throw e
-        synchronized(gembok) { if (!tutup) gembok.wait(TUNDA shl coba) }
+        // Penolakan server cepat dilaporkan; internet yang putus ditunggu.
+        val tunggu = e !is Ditolak && System.nanoTime() - maju < sabar * 1_000_000
+        if (++coba > ULANG && !tunggu) throw e
+        synchronized(gembok) { if (!tutup) gembok.wait(min(TUNDA_MAKS, TUNDA shl min(coba, 4))) }
       } finally {
         r?.close()
         c?.let(::lepas)
@@ -302,6 +313,7 @@ class UnduhSejajar(
         val n = min(dibaca, p.ukuran - p.terisi)
         if (n <= 0) return
         p.gerak = System.nanoTime()
+        maju = p.gerak
         System.arraycopy(sementara, 0, p.isi, p.terisi, n)
         p.terisi += n
         if (p === jendela.firstOrNull()) gembok.notifyAll()
@@ -333,12 +345,21 @@ class UnduhSejajar(
     private const val MACET = 2_500_000_000L
     private const val ULANG = 4
     private const val TUNDA = 200L
+    private const val TUNDA_MAKS = 1500L
     private val RENTANG = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
 
     /**
      * HTTP/2 menggabungkan semua permintaan ke satu sambungan, padahal yang dibatasi IA justru per sambungan.
      * Sambungan disimpan sebentar supaya geser video dan video berikutnya tidak menyambung dari nol.
      */
+    /** Jaringan HP berganti: sambungan lama sudah mati, jadi diputus sekarang, bukan ditunggu 10 detik. */
+    fun jaringanBerganti(klien: OkHttpClient) {
+      Thread {
+        klien.dispatcher.cancelAll()
+        klien.connectionPool.evictAll()
+      }.start()
+    }
+
     fun klienSejajar(): OkHttpClient = OkHttpClient.Builder()
       .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
       .connectionPool(okhttp3.ConnectionPool(32, 2, TimeUnit.MINUTES))

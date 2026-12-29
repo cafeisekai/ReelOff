@@ -115,21 +115,25 @@ export default function VideoFeed({
 
   // Video yang ditonton didahulukan. Begitu cadangannya cukup (atau yang tampil gambar), awal video
   // berikutnya diambil, supaya geseran berikutnya langsung tampil.
-  // `next` diisi layar penuh: part daftar putar berikutnya.
+  // Layar penuh mengisi `current` dan `next` dengan part daftar putarnya.
   const [calmed, setCalmed] = useState(null);
   const liveId = live?.id;
   const onCalm = useCallback(
-    (calm, next) => setCalmed(calm ? { id: liveId, next } : null),
+    (calm, media) => setCalmed(calm ? { id: liveId, media } : null),
     [liveId]
   );
   const playsRemote = live?.kind === 'video' && live.source === 'cloud';
   const calm = !!live && (!playsRemote || calmed?.id === liveId);
-  const upNext = calmed?.next;
+  const shown = calmed?.media;
   useEffect(() => {
     if (!liveId) return undefined;
-    setCalm(calm, upNext || videos.slice(activeVideoIndex + 1, activeVideoIndex + 4));
+    setCalm(calm, {
+      current: live,
+      next: videos.slice(activeVideoIndex + 1, activeVideoIndex + 9),
+      ...shown,
+    });
     return () => setCalm(true);
-  }, [liveId, calm, upNext, videos, activeVideoIndex]);
+  }, [live, liveId, calm, shown, videos, activeVideoIndex]);
 
   // ---- Playlist (inside the playlist screen): jump to another part ---------
   // All parts are in the list there, so playing a part is just scrolling to it.

@@ -4,10 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { fetchSyncPage } from './cloudApi';
-import { emptyDb, feedIds, isAlbum, mergeOrder, seriesOf, syncDb, toFeedItem } from './cloudData';
+import {
+  emptyDb,
+  feedIds,
+  isAlbum,
+  mergeOrder,
+  putFirst,
+  seriesOf,
+  syncDb,
+  toFeedItem,
+} from './cloudData';
+import { setOpener } from './network';
 import { toast } from '../ui/toast';
 
 const HIDDEN_KEY = '@reeloff_cloud_hidden';
+// Media pertama untuk pembukaan aplikasi berikutnya. Dipilih sekarang supaya bisa disiapkan dulu.
+const OPENER_KEY = '@reeloff_opener';
 const RESYNC_AFTER_MS = 30 * 60 * 1000;
 const dbFile = () => new File(Paths.document, 'reeloff-cloud.json');
 
@@ -39,6 +51,8 @@ export function useCloudFeed(enabled) {
   const busy = useRef(false);
   const lastSync = useRef(0);
   const reshuffle = useRef(false);
+  const opener = useRef(null); // pembuka sesi ini
+  const [nextOpener, setNextOpener] = useState(null);
 
   const sync = useCallback(async (shuffle = false) => {
     if (busy.current || !dbRef.current) return;
@@ -72,7 +86,12 @@ export function useCloudFeed(enabled) {
   useEffect(() => {
     if (!enabled || dbRef.current) return;
     (async () => {
-      const [saved, raw] = await Promise.all([loadDb(), AsyncStorage.getItem(HIDDEN_KEY)]);
+      const [saved, raw, first] = await Promise.all([
+        loadDb(),
+        AsyncStorage.getItem(HIDDEN_KEY),
+        AsyncStorage.getItem(OPENER_KEY),
+      ]);
+      opener.current = first;
       if (raw) setHidden(new Set(JSON.parse(raw)));
       dbRef.current = saved;
       setDb(saved);
@@ -94,7 +113,10 @@ export function useCloudFeed(enabled) {
     if (!db) return;
     const fresh = reshuffle.current;
     reshuffle.current = false;
-    setOrder((prev) => mergeOrder(fresh ? [] : prev, feedIds(db, series, hidden)));
+    setOrder((prev) => {
+      const next = mergeOrder(fresh ? [] : prev, feedIds(db, series, hidden));
+      return prev.length ? next : putFirst(next, opener.current);
+    });
     if (fresh) setFeedVersion((v) => v + 1);
   }, [db, series, hidden]);
 
@@ -105,6 +127,17 @@ export function useCloudFeed(enabled) {
         : [],
     [db, order, series]
   );
+
+  // Urutannya acak, jadi yang mana pun boleh jadi pembuka berikutnya, asal bukan yang sekarang.
+  useEffect(() => {
+    if (nextOpener || order.length < 2) return;
+    const id = order[1 + Math.floor(Math.random() * (order.length - 1))];
+    setNextOpener(id);
+    AsyncStorage.setItem(OPENER_KEY, id).catch(() => {});
+  }, [order, nextOpener]);
+  useEffect(() => {
+    setOpener(db?.media[nextOpener] ? toFeedItem(db, db.media[nextOpener], series) : null);
+  }, [db, series, nextOpener]);
 
   // Tombol segarkan: ambil perubahan, lalu acak ulang.
   const refresh = useCallback(() => sync(true), [sync]);
