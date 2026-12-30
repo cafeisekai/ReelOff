@@ -50,6 +50,11 @@ class UjiBilah {
       adegan.onActivity { a = it }
       harus("sebelum layar penuh", true, a.window.decorView)
 
+      // Cara lama: tanpa penyembunyi, garisnya terlihat di atas video.
+      val lama = buka(a, false)
+      harus("layar penuh cara lama", true, lama.window!!.decorView)
+      diUtama { lama.dismiss() }
+
       val penuh = buka(a, true)
       harus("layar penuh", false, penuh.window!!.decorView)
 
@@ -57,9 +62,6 @@ class UjiBilah {
       harus("lembar di atas layar penuh", false, lembar.window!!.decorView)
       diUtama { lembar.dismiss() }
 
-      val biasa = buka(a, false)
-      harus("jendela tanpa penyembunyi", true, biasa.window!!.decorView)
-      diUtama { biasa.dismiss() }
       harus("kembali ke layar penuh", false, penuh.window!!.decorView)
 
       alat.uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close()
