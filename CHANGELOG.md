@@ -3,6 +3,18 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.6.0
+
+- Video yang gagal karena jaringan dicoba lagi sendiri dan lanjut dari posisi terakhir. Internet putus
+  sampai 60 detik ditunggu tanpa memuat ulang pemutar; lebih lama dari itu dilanjutkan begitu HP
+  tersambung lagi. Pindah Wi-Fi ke data seluler memutus sambungan lama saat itu juga.
+- Setelah macet, video menunggu cadangan 3,5 detik (sebelumnya 1 detik) supaya tidak macet berulang.
+  Mulai awal dan seek tetap 1 detik. Ada di `patches/expo-video.patch`.
+- Indeks video disimpan terpisah (`GudangIndeks.kt`, maksimal 200 MB) dan disiapkan untuk 5 video
+  berikutnya. Video yang indeksnya tersimpan membaca isi dari internet bersamaan (`BacaIndeks.kt`).
+- Video pertama untuk pembukaan aplikasi berikutnya dipilih dan disiapkan sejak sekarang.
+- Satu menit sebelum part habis, 20 detik awal part berikutnya disiapkan.
+
 ## 3.5.1
 
 - Ketuk dua kali pada gambar kini zoom 75% di titik yang diketuk, dan kembali ke ukuran awal dari

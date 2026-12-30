@@ -40,7 +40,7 @@ class ReeloffFilesModule : Module() {
     Events("onDownload")
 
     OnCreate {
-      SumberSejajar.pasang()
+      SumberSejajar.pasang(File(context.cacheDir, "indeks-video"))
       appContext.reactContext?.let { react ->
         cover = RecentsCover(react.applicationContext) { appContext.currentActivity }.also { it.register() }
       }
@@ -68,6 +68,11 @@ class ReeloffFilesModule : Module() {
     Function("preload") { alamat: List<String>, isi: List<Double>, sambungan: Int ->
       Pemanas.ganti(alamat.zip(isi) { a, b -> Pemanas.Tugas(a, b.toLong()) }, sambungan)
     }
+
+    // Wi-Fi berganti ke data seluler, atau internet baru kembali.
+    Function("networkChanged") { UnduhSejajar.jaringanBerganti(SumberSejajar.klien) }
+
+    AsyncFunction("clearIndexes") { SumberSejajar.gudang?.kosongkan() }
 
     // Lebar 1 cm di layar ini, dalam dp.
     Function("dpPerCm") {

@@ -19,10 +19,12 @@ import { chipTop } from './feedMath';
 import { neighbours } from './fullscreenMath';
 import { handOver, takeOver } from './handover';
 import { CHIP_HEIGHT, FIT_TOGGLE, RAIL_HEIGHT, RAIL_WIDTH, SHADOW, railBottom } from './layout';
+import { retryDelay } from './pemulihan';
 import { useVideoGestures } from './useVideoGestures';
 import { getActiveMedia, setActiveMedia } from '../../data/activeMedia';
 import { playlistCount } from '../../data/items';
-import { prepareStream } from '../../data/network';
+import { isOnline, onNetworkChange, prepareStream, useOnline } from '../../data/network';
+import { Button } from '../../ui/Empty';
 import Icon from '../../ui/Icon';
 import Spinner from '../../ui/Spinner';
 import Txt from '../../ui/Txt';
@@ -47,6 +49,16 @@ function PlayBadge() {
 }
 
 const NONE = [];
+const ENDING_S = 60;
+
+/** Membawa pemutar ke posisi awal yang diminta, dan melupakannya begitu sudah sampai. */
+function reachStart(player, pending) {
+  if (!(pending.current > 0)) return;
+  const last = player.duration > 1 ? player.duration - 1 : Infinity; // 0 = belum diketahui
+  const goal = Math.min(pending.current, last);
+  if ((player.currentTime || 0) >= goal - 1.5) pending.current = 0;
+  else player.currentTime = goal;
+}
 
 // Video ReelOFF alamatnya tetap, jadi bagian yang sudah termuat disimpan di HP.
 const sourceOf = (item) =>
@@ -84,6 +96,8 @@ export default function VideoPlayer({
   }, [defaultFit]);
   const [isBuffering, setIsBuffering] = useState(isRemote);
   const [playError, setPlayError] = useState(false);
+  const [recovering, setRecovering] = useState(false); // gagal, akan dicoba lagi sendiri
+  const online = useOnline();
   const [isPausedByUser, setIsPausedByUser] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -104,6 +118,7 @@ export default function VideoPlayer({
   const progressInterval = useRef(null);
   const [startAt] = useState(() => takeOver(asset.id));
   const pendingStart = useRef(startAt);
+  const failRef = useRef(null);
 
   // A part of a split video does not loop: when it ends the next part follows (see
   // `handleEnded`). Everything else loops as before.
@@ -137,14 +152,11 @@ export default function VideoPlayer({
       if (payload.status === 'loading') setIsBuffering(true);
       if (payload.status === 'error') {
         setIsBuffering(false);
-        setPlayError(true);
+        failRef.current?.(payload.error?.message);
       }
       if (payload.status === 'readyToPlay') {
         setIsBuffering(false);
-        if (pendingStart.current > 0) {
-          p.currentTime = pendingStart.current;
-          pendingStart.current = 0;
-        }
+        reachStart(p, pendingStart);
         // DISSOLVE IN: Fade the video layer in over the thumbnail for instant feel
         Animated.timing(videoOpacity, {
           toValue: 1,
@@ -175,6 +187,61 @@ export default function VideoPlayer({
     };
   });
 
+  // Video gagal karena jaringan: dicoba lagi sendiri dan lanjut dari detik terakhir. Selama HP
+  // tidak punya internet, percobaannya menunggu sampai tersambung lagi.
+  const retry = useRef({ tries: 0, timer: null, at: startAt }).current;
+  const pausedRef = useRef(false);
+  pausedRef.current = isPausedByUser;
+  const reload = () => {
+    clearTimeout(retry.timer);
+    retry.timer = null;
+    retry.tries += 1;
+    pendingStart.current = retry.at;
+    setPlayError(false);
+    setIsBuffering(true);
+    prepareStream();
+    player
+      .replaceAsync(sourceOf(shown))
+      .then(() => !pausedRef.current && player.play())
+      .catch((e) => failRef.current?.(e?.message));
+  };
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  failRef.current = (message) => {
+    const wait = isRemote ? retryDelay(retry.tries, message) : null;
+    setRecovering(wait != null);
+    if (wait == null) return setPlayError(true);
+    clearTimeout(retry.timer);
+    // Tanpa internet: dilanjutkan onNetworkChange; tetap dicek sesekali kalau kabarnya terlewat.
+    retry.timer = setTimeout(() => reloadRef.current(), isOnline() ? wait : 30000);
+    return undefined;
+  };
+  useEffect(() => {
+    const off = onNetworkChange(() => {
+      if (retry.timer && isOnline()) {
+        retry.tries = 0;
+        reloadRef.current();
+      }
+    });
+    return () => {
+      off();
+      clearTimeout(retry.timer);
+      failRef.current = null;
+    };
+  }, [retry]);
+  // Posisi yang dipilih pemakai: juga tujuan bila pemutarnya sedang atau akan dimuat ulang.
+  const moveTo = (at) => {
+    retry.at = at;
+    if (pendingStart.current > 0) pendingStart.current = at;
+    setCurrentTime(at);
+  };
+  const forgetFailure = () => {
+    clearTimeout(retry.timer);
+    Object.assign(retry, { tries: 0, timer: null, at: 0 });
+    setRecovering(false);
+    setPlayError(false);
+  };
+
   // End of a part: play the next one, or start this one over when it is the last part
   // (or the next one cannot be found).
   const isActiveRef = useRef(isActive);
@@ -194,10 +261,14 @@ export default function VideoPlayer({
   endedRef.current = handleEnded;
 
   // Di layar penuh, yang berikutnya adalah part daftar putar, bukan media berikutnya di feed.
-  const upNext = useMemo(() => {
+  // Menjelang habis, yang berikutnya disiapkan lebih banyak karena pasti segera diputar.
+  const [ending, setEnding] = useState(false);
+  const followed = isPart || parts.length > 1;
+  const media = useMemo(() => {
     const { index } = neighbours(parts, shown.id);
-    return index >= 0 ? parts.slice(index + 1, index + 4) : undefined;
-  }, [parts, shown.id]);
+    if (index < 0) return ending ? { ending } : undefined;
+    return { current: shown, next: parts.slice(index + 1, index + 9), ending };
+  }, [parts, shown, ending]);
 
   // Cadangan di depan sudah cukup? Setelah itu video berikutnya disiapkan (VideoFeed). Dua batas
   // berbeda, supaya tidak bolak-balik.
@@ -209,17 +280,18 @@ export default function VideoPlayer({
       const total = player.duration || 0;
       const end = player.bufferedPosition ?? 0;
       const ahead = end - (player.currentTime || 0);
+      setEnding(followed && total > 0 && total - (player.currentTime || 0) < ENDING_S);
       const complete = total > 0 && end >= total - 0.5;
       const calm =
         complete || ahead >= (calmRef.current ? stream.calmSeconds / 2 : stream.calmSeconds);
       if (calm === calmRef.current) return;
       calmRef.current = calm;
-      onCalm?.(calm, upNext);
+      onCalm?.(calm, media);
     };
     check();
     const timer = setInterval(check, 1000);
     return () => clearInterval(timer);
-  }, [isRemote, isActive, player, stream, onCalm, upNext]);
+  }, [isRemote, isActive, player, stream, onCalm, media, followed]);
 
   const [burstHeart, heart] = useHeartBurst();
 
@@ -228,7 +300,16 @@ export default function VideoPlayer({
     if (isActive && !isPausedByUser) {
       progressInterval.current = setInterval(() => {
         if (player) {
-          setCurrentTime(player.currentTime || 0);
+          const at = player.currentTime || 0;
+          if (player.status === 'readyToPlay') reachStart(player, pendingStart);
+          if (player.status === 'readyToPlay' && !pendingStart.current && !retry.timer) {
+            // Sudah berjalan lagi beberapa detik: kegagalan berikutnya dihitung dari awal.
+            if (retry.tries && at > retry.at + 5) retry.tries = 0;
+            if (!retry.tries) retry.at = at;
+            setRecovering(false);
+          }
+          // Selama dimuat ulang pemutar mulai dari 0: bilah posisinya tetap di tempat.
+          if (!(retry.at > 0 && (retry.timer || pendingStart.current > 0))) setCurrentTime(at);
         }
       }, 100);
       return () => {
@@ -236,7 +317,7 @@ export default function VideoPlayer({
       };
     }
     return undefined;
-  }, [isActive, isPausedByUser, player]);
+  }, [isActive, isPausedByUser, player, retry]);
 
   // PanResponders are created once, so they must read the latest values through
   // a ref instead of closing over the first render's (stale) state.
@@ -249,7 +330,7 @@ export default function VideoPlayer({
     windowWidth,
     playbackSpeed,
     latest,
-    setCurrentTime,
+    setCurrentTime: moveTo,
     setIsPausedByUser,
     setIsFastForwarding,
     setScrub,
@@ -289,14 +370,16 @@ export default function VideoPlayer({
     setPart(next.id === asset.id ? null : next);
     setCurrentTime(0);
     setDuration(0);
-    setPlayError(false);
+    forgetFailure();
+    pendingStart.current = 0;
+    setEnding(false);
     setIsBuffering(isRemote);
     setIsPausedByUser(false);
     if (isRemote) prepareStream();
     player
       .replaceAsync(sourceOf(next))
       .then(() => player.play())
-      .catch(() => setPlayError(true));
+      .catch((e) => failRef.current?.(e?.message));
   };
 
   // Riwayat tontonan mencatat part yang benar-benar diputar.
@@ -389,20 +472,37 @@ export default function VideoPlayer({
 
   const status = (
     <>
-      {isRemote && isBuffering && !playError && (
+      {isRemote && (isBuffering || recovering) && !playError && (
         <View style={styles.center} pointerEvents="none">
           <Spinner size={36} color={OVER.dim} />
+          {(recovering || !online) && (
+            <Txt kind="caption" color={OVER.white} style={[styles.errorText, SHADOW]}>
+              {online ? 'Menyambung lagi…' : 'Menunggu internet…'}
+            </Txt>
+          )}
         </View>
       )}
 
       {playError && (
-        <View style={styles.center} pointerEvents="none">
+        <View style={styles.center} pointerEvents="box-none">
           <Icon name="cloud-off" size={42} color={OVER.dim} />
           <Txt kind="caption" color={OVER.dim} style={styles.errorText}>
             {isRemote
-              ? 'Video gagal diputar.\nPeriksa internet, lalu segarkan.'
+              ? 'Video gagal diputar.\nPeriksa internet, lalu coba lagi.'
               : 'Video gagal diputar.\nFile mungkin sudah dipindah atau dihapus.'}
           </Txt>
+          {isRemote && (
+            <View style={styles.again}>
+              <Button
+                title="Coba lagi"
+                onPress={() => {
+                  retry.tries = 0;
+                  setRecovering(true);
+                  reload();
+                }}
+              />
+            </View>
+          )}
         </View>
       )}
     </>
@@ -419,7 +519,7 @@ export default function VideoPlayer({
           parts={parts}
           duration={duration}
           currentTime={currentTime}
-          setCurrentTime={setCurrentTime}
+          setCurrentTime={moveTo}
           paused={isPausedByUser}
           setPaused={setIsPausedByUser}
           fast={playbackSpeed}
@@ -492,7 +592,7 @@ export default function VideoPlayer({
         currentTime={currentTime}
         scrub={scrub}
         setScrub={(value) => {
-          if (!value) setCurrentTime(player.currentTime || 0);
+          if (!value) moveTo(player.currentTime || 0);
           setScrub(value);
         }}
         onLockChange={onSeekLock}
@@ -517,6 +617,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 150,
   },
+  again: { width: 180, marginTop: SPACE.l },
   errorText: { textAlign: 'center', marginTop: SPACE.m, paddingHorizontal: 40 },
   pauseOverlay: {
     ...StyleSheet.absoluteFillObject,

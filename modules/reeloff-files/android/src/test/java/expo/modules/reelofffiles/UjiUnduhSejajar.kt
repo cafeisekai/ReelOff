@@ -28,6 +28,7 @@ internal class Server(val isi: ByteArray, val laju: Int = 0, val jeda: Long = 0)
   @Volatile var tanpaRentang = false
   @Volatile var alih = false
   val putus = AtomicInteger() // sekian balasan berikutnya diputus di tengah
+  @Volatile var luring = false // internet putus: sambungan lama dan baru langsung mati
   val sibuk = AtomicInteger() // sekian balasan berikutnya 503
   @Volatile var matiSetelah = Long.MAX_VALUE // permintaan mulai dari posisi ini selalu 404
 
@@ -38,7 +39,7 @@ internal class Server(val isi: ByteArray, val laju: Int = 0, val jeda: Long = 0)
   private fun layani(s: Socket) = s.use {
     val masuk = s.getInputStream().bufferedReader()
     val keluar = s.getOutputStream()
-    while (true) {
+    while (!luring) {
       val jalur = masuk.readLine()?.split(' ')?.getOrNull(1) ?: return@use
       var dari = 0L
       var sampai = isi.size - 1L
@@ -47,6 +48,7 @@ internal class Server(val isi: ByteArray, val laju: Int = 0, val jeda: Long = 0)
         if (b.isEmpty()) break
         Regex("(?i)range: bytes=(\\d+)-(\\d+)").find(b)?.let { dari = it.groupValues[1].toLong(); sampai = minOf(sampai, it.groupValues[2].toLong()) }
       }
+      if (luring) return@use
       if (jeda > 0) Thread.sleep(jeda)
       if (alih && jalur == "/video.mp4") {
         dialihkan.incrementAndGet()
@@ -69,6 +71,7 @@ internal class Server(val isi: ByteArray, val laju: Int = 0, val jeda: Long = 0)
         val diam = dari > 0 && macet.getAndUpdate { maxOf(0, it - 1) } > 0
         while (i < ujung) {
           if (diam && i > dari + n / 2) Thread.sleep(8000)
+          if (luring) return@use
           val k = minOf(8192, ujung - i)
           keluar.write(isi, i, k)
           i += k
@@ -148,6 +151,32 @@ class UjiUnduhSejajar {
       assertArrayEquals(isi, u.habiskan())
       val detik = (System.nanoTime() - t) / 1e9
       assertTrue("$detik detik; menunggu yang macet = 8 detik", detik < 6)
+    }
+  }
+
+  @Test fun internet_putus_ditunggu_lalu_lanjut() {
+    val pelan = Server(isi, 400_000)
+    UnduhSejajar(klien, pelan.alamat, emptyMap(), 0, -1, 4, 30_000).use { u ->
+      assertTrue(u.buka())
+      thread { Thread.sleep(500); pelan.luring = true; Thread.sleep(6000); pelan.luring = false }
+      val t = System.nanoTime()
+      assertArrayEquals(isi, u.habiskan())
+      assertTrue((System.nanoTime() - t) / 1e9 > 6)
+    }
+  }
+
+  @Test fun internet_putus_terlalu_lama_dilaporkan() {
+    val pelan = Server(isi, 400_000)
+    UnduhSejajar(klien, pelan.alamat, emptyMap(), 0, -1, 4, 5_000).use { u ->
+      assertTrue(u.buka())
+      thread { Thread.sleep(300); pelan.luring = true }
+      val t = System.nanoTime()
+      try {
+        u.habiskan()
+        fail()
+      } catch (_: IOException) {
+        assertTrue((System.nanoTime() - t) / 1e9 in 4.0..15.0)
+      }
     }
   }
 
