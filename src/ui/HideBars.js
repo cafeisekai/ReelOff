@@ -4,7 +4,7 @@ import { Platform, StyleSheet } from 'react-native';
 
 import Files from '../data/files';
 
-// Tampilan kosong (BilahTersembunyi.kt) yang menyembunyikan bilah sistem di jendela tempat ia dipasang.
+// Tampilan kosong (BilahTersembunyiView.kt) yang menyembunyikan bilah sistem di jendela tempat ia dipasang.
 const HiddenBars =
   Files && Platform.OS === 'android' ? requireNativeView('ReeloffFiles', 'BilahTersembunyi') : null;
 
