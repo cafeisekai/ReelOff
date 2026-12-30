@@ -3,6 +3,12 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.6.1
+
+- Garis gestur (atau tombol navigasi) Android ikut sembunyi selama layar penuh, termasuk saat lembar
+  "Simpan ke koleksi" terbuka di atasnya. Sebelumnya hanya bilah status yang disembunyikan. Usap dari
+  tepi untuk memunculkannya sebentar (`BilahTersembunyi.kt`).
+
 ## 3.6.0
 
 - Video yang gagal karena jaringan dicoba lagi sendiri dan lanjut dari posisi terakhir. Internet putus

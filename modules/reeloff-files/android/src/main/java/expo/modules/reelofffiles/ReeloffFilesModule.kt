@@ -121,6 +121,9 @@ class ReeloffFilesModule : Module() {
       OnViewDestroys { view: GambarAsliView -> view.lepas() }
     }
 
+    // Layar penuh tanpa bilah status dan garis gestur.
+    View(BilahTersembunyi::class) {}
+
     AsyncFunction("clearOriginals") Coroutine { ->
       withContext(Dispatchers.IO) { GambarAsliView.simpanan(context).kosongkan() }
     }
