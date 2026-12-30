@@ -196,8 +196,10 @@ class UjiUnduhSejajar {
     unduh(s = besar).use { u ->
       assertTrue(u.buka())
       Thread.sleep(1500)
-      val diminta = besar.rentang.sumOf { it.second - it.first + 1 }
-      assertTrue("$diminta", diminta < 7_000_000)
+      // Titik terjauh, bukan jumlah permintaan: bagian yang diambil alih sambungan lain diminta dua kali.
+      // Batasnya 768 KB per sambungan, ditambah satu potongan terbesar yang boleh melewatinya.
+      val terjauh = synchronized(besar.rentang) { besar.rentang.maxOf { it.second } } + 1
+      assertTrue("$terjauh", terjauh < 8 * 768 * 1024 + UnduhSejajar.UKURAN_MAKS)
     }
   }
 
