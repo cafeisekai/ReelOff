@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import NameForm from './NameForm';
+import { useData } from '../../data/DataProvider';
 import { usePrefs } from '../../data/PrefsProvider';
 import { LIKED_ID } from '../../data/collections';
+import { openRecords } from '../../data/kunci';
 import { useCollections } from '../../data/useCollections';
 import { useNav } from '../../shell/nav';
 import ConfirmSheet from '../../ui/ConfirmSheet';
@@ -26,6 +28,7 @@ export default function CollectionsScreen() {
   const { open } = useNav();
   const { prefs, setPref } = usePrefs();
   const { collections, recordsOf, create, rename, remove, move } = useCollections();
+  const { locked } = useData();
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState(null); // { id, mode: 'menu' | 'rename' }
   const [doomed, setDoomed] = useState(null);
@@ -40,7 +43,7 @@ export default function CollectionsScreen() {
 
   const renderItem = ({ item }) => {
     const isNew = item === NEW;
-    const cover = isNew ? null : recordsOf(item.id)[0]?.thumb;
+    const cover = isNew ? null : openRecords(recordsOf(item.id), locked).shown[0]?.thumb;
     const art = grid ? { width: cardWidth, height: cardWidth } : styles.rowArt;
     return (
       <Pressable

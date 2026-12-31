@@ -25,6 +25,7 @@ import { useNav } from '../../shell/nav';
 import Empty from '../../ui/Empty';
 import MediaGrid from '../../ui/MediaGrid';
 import { useTheme } from '../../ui/theme';
+import Locked from '../kunci/Locked';
 
 const DEBOUNCE_MS = 200;
 const PAGE = 40; // kartu yang disiapkan sekali jalan
@@ -33,7 +34,7 @@ export default function SearchScreen({ labelId, dim, none }) {
   const { c } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
   const nav = useNav();
-  const { db, series, hidden } = useData();
+  const { db, series, hidden, locked } = useData();
   const { prefs, setPref } = usePrefs();
   const { likedKeys } = useCollections();
 
@@ -136,7 +137,9 @@ export default function SearchScreen({ labelId, dim, none }) {
             : null
         }
       />
-      {!index ? (
+      {locked ? (
+        <Locked />
+      ) : !index ? (
         <Empty loading />
       ) : mode === 'chips' ? (
         <LabelChips

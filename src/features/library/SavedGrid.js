@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { cloudReady, localReady, missingKeys, playable, resolveRecords, toggled } from './pustaka';
 import { useData, useResolve } from '../../data/DataProvider';
 import { usePrefs } from '../../data/PrefsProvider';
+import { openRecords } from '../../data/kunci';
 import { useCollections } from '../../data/useCollections';
 import { useBack, useNav } from '../../shell/nav';
 import ConfirmSheet from '../../ui/ConfirmSheet';
@@ -14,6 +15,7 @@ import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
 import { toast } from '../../ui/toast';
 import { SIZE, SPACE } from '../../ui/tokens';
+import Locked, { LockedNote } from '../kunci/Locked';
 import { useLocal } from '../local/LocalProvider';
 
 /**
@@ -39,7 +41,7 @@ export default function SavedGrid({
   const [selected, setSelected] = useState(null);
   const [confirm, setConfirm] = useState(false);
 
-  const records = recordsOf(id);
+  const { shown: records, closed } = openRecords(recordsOf(id), cloud.locked);
   const entries = resolveRecords(records, resolve, {
     cloud: cloudReady(cloud),
     local: localReady(local),
@@ -108,6 +110,7 @@ export default function SavedGrid({
           </View>
         )
       )}
+      {!selected && !!records.length && <LockedNote count={closed} />}
       {!selected && gone.size > 0 && (
         <View style={[styles.gone, { backgroundColor: c.input }]}>
           <Txt kind="caption" style={styles.flex}>
@@ -123,7 +126,7 @@ export default function SavedGrid({
         onLongPress={hold}
         selected={selected || undefined}
         missing={gone}
-        empty={empty}
+        empty={closed ? <Locked /> : empty}
         bottomSpace={bottomSpace}
       />
       <ConfirmSheet

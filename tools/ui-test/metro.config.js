@@ -10,7 +10,7 @@ const MOCK = {
   'expo-file-system/legacy': t('legacy.js'),
   'expo-media-library': t('kosong.js'),
   'expo-notifications': t('kosong.js'),
-  'expo-secure-store': t('kosong.js'),
+  'expo-secure-store': t('secure-store.js'),
   'expo-network': t('network.js'),
 };
 config.resolver.resolveRequest = (ctx, name, platform) => {

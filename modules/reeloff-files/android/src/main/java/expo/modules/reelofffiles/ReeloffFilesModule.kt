@@ -2,6 +2,7 @@ package expo.modules.reelofffiles
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.media.MediaScannerConnection
@@ -124,6 +125,12 @@ class ReeloffFilesModule : Module() {
     // Layar penuh tanpa bilah status dan garis gestur.
     View(BilahTersembunyiView::class) {
       Name("BilahTersembunyi")
+    }
+
+    // Tombol Tempel di kunci koleksi. Isinya hanya diberikan ke kotak isian.
+    AsyncFunction("readClipboard") {
+      val papan = context.getSystemService(ClipboardManager::class.java)
+      papan?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() ?: ""
     }
 
     AsyncFunction("clearOriginals") Coroutine { ->

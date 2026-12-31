@@ -9,7 +9,9 @@ ReelOFF adalah aplikasi Android yang dibuat dengan Expo 54 dan React Native 0.81
 JavaScript (tanpa TypeScript). Aplikasi ini bicara dengan tiga hal:
 
 - **Server ReelOFF** (Worker dan D1 di `api.cafeisekai.stream`). Repo-nya terpisah dan privat. Aplikasi
-  hanya membaca data dari sana lewat satu pintu: `GET /v1/sync`.
+  hanya membaca data dari sana lewat satu pintu: `GET /v1/sync`. Bila server mewajibkannya, kunci
+  koleksi milik pemakai ikut dikirim ke sana (dan ke `/v1/viewer` untuk mengujinya), tidak ke alamat
+  lain.
 - **Folder di HP.** Tab Lokal membaca daftar video dan gambar lewat modul Android sendiri di
   `modules/reeloff-files/`.
 - **Penyimpanan di HP.** Suka, koleksi, riwayat, dan pengaturan disimpan di HP. Tidak ada akun.

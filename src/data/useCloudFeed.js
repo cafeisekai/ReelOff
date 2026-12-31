@@ -14,12 +14,17 @@ import {
   syncDb,
   toFeedItem,
 } from './cloudData';
+import { LOCK_TEXT } from './kunci';
+import { keyVersion, loadKey, onKeyChange } from './kunciStore';
 import { setOpener } from './network';
 import { toast } from '../ui/toast';
 
 const HIDDEN_KEY = '@reeloff_cloud_hidden';
 // Media pertama untuk pembukaan aplikasi berikutnya. Dipilih sekarang supaya bisa disiapkan dulu.
 const OPENER_KEY = '@reeloff_opener';
+// 'missing' atau 'invalid' selama server menolak. Diingat supaya koleksi tidak terbuka lagi hanya
+// karena aplikasi dibuka ulang tanpa internet.
+const LOCK_KEY = '@reeloff_cloud_lock';
 const RESYNC_AFTER_MS = 30 * 60 * 1000;
 const dbFile = () => new File(Paths.document, 'reeloff-cloud.json');
 
@@ -41,7 +46,8 @@ function saveDb(db) {
 }
 
 export function useCloudFeed(enabled) {
-  const [db, setDb] = useState(null);
+  const [saved, setDb] = useState(null);
+  const [locked, setLocked] = useState(null);
   const [hidden, setHidden] = useState(() => new Set());
   const [order, setOrder] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -53,51 +59,91 @@ export function useCloudFeed(enabled) {
   const reshuffle = useRef(false);
   const opener = useRef(null); // pembuka sesi ini
   const [nextOpener, setNextOpener] = useState(null);
+  const lock = useRef(null);
+  // Selama terkunci, daftar yang tersimpan tetap ada tetapi tidak diberikan ke layar mana pun.
+  const db = locked ? null : saved;
 
-  const sync = useCallback(async (shuffle = false) => {
-    if (busy.current || !dbRef.current) return;
-    busy.current = true;
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await syncDb(dbRef.current, fetchSyncPage);
-      lastSync.current = Date.now();
-      dbRef.current = result.db;
-      if (result.changed) {
-        saveDb(result.db);
-        reshuffle.current = shuffle;
-        setDb(result.db);
-      } else if (shuffle) {
-        // Tidak ada perubahan, jadi `db` tidak berganti: acak ulang di sini.
-        setOrder((prev) => mergeOrder([], prev));
-        setFeedVersion((v) => v + 1);
-      }
-      if (shuffle) toast(`Daftar diperbarui · ${Object.keys(result.db.media).length} media`);
-    } catch (e) {
-      setError(e?.message || String(e));
-      if (shuffle) toast('Tidak bisa menyegarkan. Periksa internet lalu coba lagi.', true);
-    } finally {
-      busy.current = false;
-      setLoading(false);
-    }
+  const changeLock = useCallback((reason) => {
+    if (lock.current === reason) return;
+    lock.current = reason;
+    setLocked(reason);
+    (reason ? AsyncStorage.setItem(LOCK_KEY, reason) : AsyncStorage.removeItem(LOCK_KEY)).catch(
+      () => {}
+    );
   }, []);
+
+  const sync = useCallback(
+    async function run(shuffle = false) {
+      if (busy.current || !dbRef.current) return;
+      busy.current = true;
+      setLoading(true);
+      setError(null);
+      const { key, version } = await loadKey();
+      // Jawaban untuk kunci lama tidak berlaku bila kuncinya sudah diganti di tengah jalan.
+      const current = () => version === keyVersion();
+      try {
+        const result = await syncDb(dbRef.current, (rev, id) => fetchSyncPage(rev, id, key));
+        lastSync.current = Date.now();
+        if (current()) changeLock(null);
+        dbRef.current = result.db;
+        if (result.changed) {
+          saveDb(result.db);
+          reshuffle.current = shuffle;
+          setDb(result.db);
+        } else if (shuffle) {
+          // Tidak ada perubahan, jadi `db` tidak berganti: acak ulang di sini.
+          setOrder((prev) => mergeOrder([], prev));
+          setFeedVersion((v) => v + 1);
+        }
+        if (shuffle) toast(`Daftar diperbarui · ${Object.keys(result.db.media).length} media`);
+      } catch (e) {
+        setError(e?.message || String(e));
+        if (e?.locked && current()) changeLock(e.locked);
+        if (shuffle)
+          toast(
+            LOCK_TEXT[e?.locked]?.toast ||
+              'Tidak bisa menyegarkan. Periksa internet lalu coba lagi.',
+            true
+          );
+      } finally {
+        busy.current = false;
+        setLoading(false);
+        if (!current()) run();
+      }
+    },
+    [changeLock]
+  );
+
+  useEffect(
+    () =>
+      onKeyChange((has) => {
+        // Kunci baru sudah diuji sebelum disimpan, jadi koleksi langsung dibuka.
+        if (has) changeLock(null);
+        else if (lock.current) changeLock('missing');
+        lastSync.current = 0;
+        sync();
+      }),
+    [sync, changeLock]
+  );
 
   // Daftar yang tersimpan tampil dulu, lalu perubahan diambil.
   useEffect(() => {
     if (!enabled || dbRef.current) return;
     (async () => {
-      const [saved, raw, first] = await Promise.all([
+      const [stored, raw, first, reason] = await Promise.all([
         loadDb(),
         AsyncStorage.getItem(HIDDEN_KEY),
         AsyncStorage.getItem(OPENER_KEY),
+        AsyncStorage.getItem(LOCK_KEY),
       ]);
       opener.current = first;
       if (raw) setHidden(new Set(JSON.parse(raw)));
-      dbRef.current = saved;
-      setDb(saved);
+      if (LOCK_TEXT[reason]) changeLock(reason);
+      dbRef.current = stored;
+      setDb(stored);
       sync();
     })();
-  }, [enabled, sync]);
+  }, [enabled, sync, changeLock]);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -171,7 +217,8 @@ export function useCloudFeed(enabled) {
 
   return {
     items,
-    loading: enabled && (loading || !db),
+    loading: enabled && (loading || !saved),
+    locked,
     loadingMore: false,
     error,
     notice: null,

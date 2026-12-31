@@ -33,7 +33,7 @@ export default function PlayerScreen({ asset, items, startId, title, collectionI
   const [removed, setRemoved] = useState(() => new Set());
   const [focusMode, setFocusMode] = useState(false);
   const isPlaylist = !items;
-  const { fetchParts, partCount } = cloud;
+  const { fetchParts, partCount, locked } = cloud;
 
   // Daftar part diambil sekali; sinkron ulang di belakang tidak mengocok yang sedang diputar.
   useEffect(() => {
@@ -49,7 +49,11 @@ export default function PlayerScreen({ asset, items, startId, title, collectionI
   }, [asset?.id]);
 
   const source = isPlaylist ? parts : items;
-  const videos = useMemo(() => source?.filter((v) => !removed.has(v.id)), [source, removed]);
+  // Koleksi dikunci selagi ditonton: yang dari server keluar dari daftar, yang di HP tetap diputar.
+  const videos = useMemo(
+    () => source?.filter((v) => !removed.has(v.id) && !(locked && v.source !== 'local')),
+    [source, removed, locked]
+  );
   const playlist = useMemo(
     () =>
       isPlaylist
