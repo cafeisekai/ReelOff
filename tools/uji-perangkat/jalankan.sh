@@ -20,9 +20,16 @@ adb push build/v2.apk /data/local/tmp/baru.apk
 adb shell appops set $APP REQUEST_INSTALL_PACKAGES allow
 adb shell pm grant $APP android.permission.POST_NOTIFICATIONS
 uji() { adb shell am instrument -w -e pemasang ya -e class "uji.UjiPemasang#$1" $APP.test/androidx.test.runner.AndroidJUnitRunner; }
+# Bilah sistem diuji lagi dengan garis gestur, seperti di HP pemakai.
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
+sleep 6
+keluar=$(adb shell am instrument -w -e class uji.UjiBilah $APP.test/androidx.test.runner.AndroidJUnitRunner)
+echo "$keluar"
+BILAH=$(echo "$keluar" | grep -c '^OK')
 versi() { adb shell dumpsys package $APP | grep -m1 versionCode | grep -o 'versionCode=[0-9]*'; }
 catat() { echo "$1" | tee -a build/ukur.txt; }
 gagal() { catat "PEMASANG GAGAL: $1"; hasil=1; }
+[ "$BILAH" = 1 ] && catat 'bilah: lulus dengan garis gestur' || { gagal 'bilah dengan garis gestur'; echo "$keluar" | head -20 >> build/galat.txt; }
 for t in dibatalkanLaluDiulang sesiLamaDibuang fileRusakDitolak; do
   keluar=$(uji $t); echo "$keluar"
   if echo "$keluar" | grep -q '^OK (1 test)'; then catat "pemasang $t: lulus"; else gagal $t; echo "$keluar" | head -20 >> build/galat.txt; fi

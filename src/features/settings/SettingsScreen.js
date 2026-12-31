@@ -4,9 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Group, Row } from './Rows';
 import { CHOICES } from './pilihan';
+import { useData } from '../../data/DataProvider';
 import { usePrefs } from '../../data/PrefsProvider';
 import { BackupError } from '../../data/backup';
 import { exportToFolder, exportViaShare, importFromPicker } from '../../data/backupIO';
+import { useKey } from '../../data/kunciStore';
 import { useNav, useScreenActive } from '../../shell/nav';
 import Sheet, { SheetRow } from '../../ui/Sheet';
 import Txt from '../../ui/Txt';
@@ -24,6 +26,7 @@ import {
   requestNotifications,
   saveRoot,
 } from '../downloads/downloadSettings';
+import { openKeySheet } from '../kunci/bukaLembar';
 import { manualCheck } from '../update/cek';
 import { VERSION } from '../update/versi';
 
@@ -41,6 +44,9 @@ export default function SettingsScreen({ onRestored }) {
   const { open } = useNav();
   const active = useScreenActive();
   const { prefs, setPref } = usePrefs();
+  const { locked } = useData();
+  const owner = useKey();
+  const badKey = owner && (owner.bad || locked === 'invalid');
   const [sheet, setSheet] = useState(null); // nama di CHOICES, 'export', atau 'import'
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState(null);
@@ -157,6 +163,17 @@ export default function SettingsScreen({ onRestored }) {
           {choiceRow('theme', 'contrast')}
           {choiceRow('fit', 'proportions')}
           {choiceRow('speed', 'gauge')}
+        </Group>
+
+        <Group title="Feed">
+          <Row
+            icon="lock"
+            title="Kunci koleksi"
+            sub={badKey ? `Kunci “${owner.name}” salah atau sudah dicabut` : null}
+            value={badKey ? 'Tidak berlaku' : owner?.name || 'Belum diisi'}
+            active={!!owner && !badKey}
+            onPress={openKeySheet}
+          />
         </Group>
 
         <Group title="Lokal">

@@ -9,6 +9,7 @@ import { clearDot, useDots } from '../data/dots';
 import DownloadsScreen from '../features/downloads/DownloadsScreen';
 import HomeScreen from '../features/feed/HomeScreen';
 import PlayerScreen from '../features/feed/PlayerScreen';
+import KeySheet from '../features/kunci/KeySheet';
 import CollectionScreen from '../features/library/CollectionScreen';
 import CollectionsScreen from '../features/library/CollectionsScreen';
 import CreatorScreen from '../features/library/CreatorScreen';
@@ -145,6 +146,7 @@ export default function AppShell({ onRestored }) {
       <HistoryRecorder />
       <PrivacyGuard />
       <UpdateHost />
+      <KeySheet />
       <DialogHost />
       <ToastHost />
     </View>

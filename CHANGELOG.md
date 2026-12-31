@@ -3,6 +3,22 @@
 Catatan perubahan ReelOFF. Yang terbaru ada di atas. Catatan lengkap tiap rilis ada di
 [docs/rilis](docs/rilis/).
 
+## 3.7.0
+
+- Kunci koleksi: Pengaturan > Feed > Kunci koleksi untuk mengisi, menempel, mengganti, dan menghapus.
+  Kunci diuji lewat `GET /v1/viewer` sebelum disimpan di penyimpanan terenkripsi HP, tidak ikut
+  cadangan, dan hanya dikirim ke `/v1/sync` dan `/v1/viewer` (`cloudApi.js`, `kunciStore.js`).
+- Bila server menolak (401 dengan `reason`), isi koleksi di Feed, Pencarian, halaman Kreator dan
+  Pemeran, Disukai, Koleksi, dan Riwayat diganti ajakan mengisi kunci. Tidak ada yang dihapus. Tab
+  Lokal tetap jalan. Internet putus atau server galat tidak menutup koleksi.
+- Selama server belum mewajibkan kunci, tidak ada yang berubah.
+
+## 3.6.1
+
+- Garis gestur (atau tombol navigasi) Android ikut sembunyi selama layar penuh, termasuk saat lembar
+  "Simpan ke koleksi" terbuka di atasnya. Sebelumnya hanya bilah status yang disembunyikan. Usap dari
+  tepi untuk memunculkannya sebentar (`BilahTersembunyi.kt`).
+
 ## 3.6.0
 
 - Video yang gagal karena jaringan dicoba lagi sendiri dan lanjut dari posisi terakhir. Internet putus

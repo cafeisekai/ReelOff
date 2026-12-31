@@ -8,6 +8,7 @@ import { SeekClock } from './SeekBar';
 import ZoomableView from './ZoomableView';
 import { NORMAL, SPEEDS, neighbours } from './fullscreenMath';
 import { useFullscreenGestures } from './useFullscreenGestures';
+import { HideBars } from '../../ui/HideBars';
 import { ToastHost } from '../../ui/toast';
 import { OVER, SPACE } from '../../ui/tokens';
 import CollectionSaveSheet from '../library/CollectionSaveSheet';
@@ -161,6 +162,7 @@ export default function Fullscreen({
       navigationBarTranslucent
       supportedOrientations={['landscape', 'landscape-left', 'landscape-right']}
       onRequestClose={() => (page ? setPage(null) : onExit())}>
+      <HideBars />
       <View style={styles.screen} testID="layar-penuh">
         <ZoomableView
           style={StyleSheet.absoluteFill}

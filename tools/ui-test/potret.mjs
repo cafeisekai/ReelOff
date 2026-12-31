@@ -104,6 +104,8 @@ const likeAndroid = () => {
 /**
  * first: id media yang tampil pertama di feed (selain itu urutannya tetap seperti data).
  * storage: isi AsyncStorage. files: kode JS untuk window.__files (modul Android tiruan).
+ * server({ path, key }): jawaban /v1/sync dan /v1/viewer sebagai { status, json }, 'putus' untuk
+ * sambungan yang gagal, atau undefined untuk jawaban biasa. page.withKey = alamat yang menerima kunci.
  */
 async function open({
   theme = 'dark',
@@ -113,6 +115,7 @@ async function open({
   network,
   sync = syncPage,
   init,
+  server: reply,
 } = {}) {
   const ctx = await browser.newContext({
     viewport: { width: 412, height: 896 },
@@ -139,10 +142,41 @@ async function open({
   const all = sync.items;
   const at = first ? all.findIndex((i) => i.id === first) : -1;
   const items = at < 0 ? all : [all[at], ...all.filter((_, i) => i !== at)];
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': 'authorization, cache-control, range, *',
+  };
   page.syncCount = 0;
-  await page.route('**/v1/sync**', (r) => {
+  page.withKey = [];
+  page.asked = [];
+  page.on('request', (r) => {
+    const { authorization } = r.headers();
+    const { origin, pathname } = new URL(r.url());
+    page.asked.push(origin + pathname);
+    if (authorization) page.withKey.push([origin + pathname, authorization]);
+  });
+  // true bila adegan sudah menjawab permintaan ini.
+  const answered = async (r) => {
+    if (r.request().method() === 'OPTIONS') return false;
+    const [, key] = /^Bearer (.+)$/.exec(r.request().headers().authorization || '') || [];
+    const out = await reply?.({ path: new URL(r.request().url()).pathname, key });
+    if (!out) return false;
+    await (out === 'putus'
+      ? r.abort('internetdisconnected')
+      : r.fulfill({ status: out.status, headers: cors, json: out.json }));
+    return true;
+  };
+  // Bawaannya server lama: belum mengenal kunci.
+  await page.route('**/v1/viewer', async (r) => {
+    if (await answered(r)) return;
+    await r.fulfill({
+      status: r.request().method() === 'OPTIONS' ? 204 : 404,
+      headers: cors,
+    });
+  });
+  await page.route('**/v1/sync**', async (r) => {
     if (r.request().method() !== 'OPTIONS') page.syncCount += 1;
+    if (await answered(r)) return undefined;
     return r.fulfill({ headers: cors, json: { ...sync, items } });
   });
   await page.route('**/v1/avatar/**', (r) =>

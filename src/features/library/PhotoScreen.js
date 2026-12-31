@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useData } from '../../data/DataProvider';
 import { useNav } from '../../shell/nav';
 import Header from '../../ui/Header';
 import { useTheme } from '../../ui/theme';
@@ -11,11 +12,13 @@ import ZoomInfo from '../feed/ZoomInfo';
 import ZoomableView from '../feed/ZoomableView';
 import { previewFor } from '../feed/imageTiers';
 import { useOriginal } from '../feed/useOriginal';
+import { LockedScreen } from '../kunci/Locked';
 
 /** Foto pemeran atau kreator ukuran asli. Versi sedang tampil dulu selagi aslinya diambil. */
 export default function PhotoScreen({ photo, name }) {
   const { c } = useTheme();
   const { back } = useNav();
+  const { locked } = useData();
   const asli = useOriginal('loading');
   const preview = previewFor({ uri: photo.medium, width: photo.width, height: photo.height });
   const lastTap = useRef(0);
@@ -25,6 +28,7 @@ export default function PhotoScreen({ photo, name }) {
     lastTap.current = twice ? 0 : Date.now();
     if (twice) asli.zoom.ref.current?.quick(pageX, pageY);
   };
+  if (locked) return <LockedScreen />;
   return (
     <View style={[styles.flex, { backgroundColor: c.photo }]}>
       <View style={[styles.head, { backgroundColor: c.bg }]}>

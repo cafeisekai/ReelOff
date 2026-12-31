@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from './Header';
+import { KeepBarsHidden } from './HideBars';
 import Icon from './Icon';
 import Txt from './Txt';
 import { useTheme } from './theme';
@@ -44,6 +45,7 @@ export default function Sheet({ visible, onClose, title, children, footer, scrol
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}>
+      <KeepBarsHidden />
       <Animated.View style={[styles.scrim, { opacity: shown }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Tutup" />
       </Animated.View>

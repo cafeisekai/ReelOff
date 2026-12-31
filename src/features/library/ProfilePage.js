@@ -16,6 +16,7 @@ import PersonAvatar from '../../ui/PersonAvatar';
 import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
 import { SIZE, SPACE } from '../../ui/tokens';
+import { LockedScreen } from '../kunci/Locked';
 
 const KINDS = [
   ['video', 'play-isi', 'Video'],
@@ -59,7 +60,7 @@ export default function ProfilePage({ name, picture, about, media, cast }) {
   const { open, back } = useNav();
   const { prefs, setPref } = usePrefs();
   const { likedKeys } = useCollections();
-  const { db, series } = useData();
+  const { db, series, locked } = useData();
   const tabs = [cast ? CAST : ALL, ...KINDS];
   const [picked, setTab] = useState(null);
   // Tanpa pemeran berlabel, langsung ke jenis media yang ada isinya.
@@ -77,6 +78,8 @@ export default function ProfilePage({ name, picture, about, media, cast }) {
     const list = playList(db, series, rows);
     if (list.length) open('player', { items: list, startId: startId || list[0].id, title: name });
   };
+
+  if (locked) return <LockedScreen />;
 
   const header = (
     <View>

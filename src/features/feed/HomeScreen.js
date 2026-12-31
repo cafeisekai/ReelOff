@@ -11,11 +11,12 @@ import Empty from '../../ui/Empty';
 import { FeedTheme, useTheme } from '../../ui/theme';
 import { OVER, SIZE } from '../../ui/tokens';
 import { initDownloads } from '../downloads/downloadManager';
+import Locked from '../kunci/Locked';
 import LikedTab from '../library/LikedTab';
 import LocalTab from '../local/LocalTab';
 
 /**
- * Isi tab Feed: daftar dari server, atau keadaan memuat, kosong, dan gagal. Gagal menyinkronkan
+ * Isi tab Feed: daftar dari server, atau keadaan terkunci, memuat, kosong, dan gagal. Gagal menyinkronkan
  * selagi daftar tersimpan tampil tidak mengeluarkan pengguna dari feed.
  */
 function CloudFeed({ suspended, onFocusModeChange }) {
@@ -23,6 +24,7 @@ function CloudFeed({ suspended, onFocusModeChange }) {
   const cloud = useData();
   const { prefs } = usePrefs();
 
+  if (cloud.locked) return <Locked />;
   if (!cloud.items.length) {
     return cloud.loading ? (
       <Empty loading title="Memuat daftar" />

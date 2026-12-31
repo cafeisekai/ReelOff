@@ -5,9 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clearHistory, deleteHistory, useHistory } from './historyStore';
 import { playable, resolveRecords } from './pustaka';
-import { useResolve } from '../../data/DataProvider';
+import { useData, useResolve } from '../../data/DataProvider';
 import { usePrefs } from '../../data/PrefsProvider';
 import { displayName } from '../../data/items';
+import { openRecords } from '../../data/kunci';
 import { groupByDay, timeOfDay } from '../../data/riwayat';
 import { useNav } from '../../shell/nav';
 import ConfirmSheet from '../../ui/ConfirmSheet';
@@ -18,6 +19,7 @@ import Txt from '../../ui/Txt';
 import { useTheme } from '../../ui/theme';
 import { toast } from '../../ui/toast';
 import { RADIUS, SIZE, SPACE } from '../../ui/tokens';
+import Locked, { LockedNote } from '../kunci/Locked';
 
 export default function HistoryScreen() {
   const { c } = useTheme();
@@ -27,11 +29,13 @@ export default function HistoryScreen() {
   const resolve = useResolve();
   const list = useHistory();
   const [confirm, setConfirm] = useState(false);
-  const sections = useMemo(() => groupByDay(list || []), [list]);
+  const { locked } = useData();
+  const { shown, closed } = useMemo(() => openRecords(list || [], locked), [list, locked]);
+  const sections = useMemo(() => groupByDay(shown), [shown]);
 
   const play = (record) => {
     // Di sini tidak perlu membedakan "belum dimuat" dengan "hilang".
-    const items = playable(resolveRecords(list, resolve, { cloud: false, local: false }));
+    const items = playable(resolveRecords(shown, resolve, { cloud: false, local: false }));
     if (!items.some((i) => i.id === record.key)) return toast('Media ini belum bisa diputar');
     open('player', { items, startId: record.key, title: 'Riwayat' });
   };
@@ -95,6 +99,7 @@ export default function HistoryScreen() {
         </View>
         <Toggle value={prefs.history} />
       </Pressable>
+      {shown.length > 0 && <LockedNote count={closed} />}
       <SectionList
         sections={sections}
         keyExtractor={(r) => r.key}
@@ -107,12 +112,16 @@ export default function HistoryScreen() {
           </View>
         )}
         ListEmptyComponent={
-          <Empty
-            loading={!list}
-            icon="clock"
-            title={list && 'Belum ada riwayat'}
-            text={list && 'Media yang tampil minimal 3 detik muncul di sini.'}
-          />
+          closed ? (
+            <Locked />
+          ) : (
+            <Empty
+              loading={!list}
+              icon="clock"
+              title={list && 'Belum ada riwayat'}
+              text={list && 'Media yang tampil minimal 3 detik muncul di sini.'}
+            />
+          )
         }
         contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom }}
       />

@@ -12,6 +12,7 @@ export function DataProvider({ children }) {
 
 /**
  * { items (urutan acak feed), loading, error, feedVersion, refresh(), hideItem(id),
+ *   locked (null, 'missing', atau 'invalid': db null dan items kosong sampai kuncinya benar),
  *   fetchParts(item), partCount(item), itemById(id), db, series, hidden }
  */
 export const useData = () => useContext(DataContext);
