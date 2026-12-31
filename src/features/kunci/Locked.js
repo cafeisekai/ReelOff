@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { openKeySheet } from './keySheet';
+import { openKeySheet } from './bukaLembar';
 import { useData } from '../../data/DataProvider';
 import { LOCK_TEXT } from '../../data/kunci';
 import { useNav } from '../../shell/nav';

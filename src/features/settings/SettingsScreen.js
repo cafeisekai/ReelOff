@@ -26,7 +26,7 @@ import {
   requestNotifications,
   saveRoot,
 } from '../downloads/downloadSettings';
-import { openKeySheet } from '../kunci/keySheet';
+import { openKeySheet } from '../kunci/bukaLembar';
 import { manualCheck } from '../update/cek';
 import { VERSION } from '../update/versi';
 

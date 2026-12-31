@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { closeKeySheet, isKeySheetOpen, subscribeKeySheet } from './keySheet';
+import { closeKeySheet, isKeySheetOpen, subscribeKeySheet } from './bukaLembar';
 import Files from '../../data/files';
 import { CHECK_TEXT, MAX_KEY, cleanKey } from '../../data/kunci';
 import { recheckKey, removeKey, submitKey, useKey } from '../../data/kunciStore';
